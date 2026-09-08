@@ -1,6 +1,6 @@
-# [Project name]
+# Hokm Arena
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A Persian-first Telegram Hokm arena with live rooms, player progression, daily rewards, rankings, and a polished table experience.
 
 ## Run & Operate
 
@@ -22,23 +22,28 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/hokm-arena/src/App.tsx` — routed lobby, room browser, table, profile, and rankings experience.
+- `artifacts/hokm-arena/src/index.css` — Persian night-game visual system, RTL foundation, and table motion styles.
+- `artifacts/api-server/src/routes/hokm.ts` — room, profile, lobby, ranking, daily reward, server-authoritative table, and cosmetics API.
+- `lib/api-spec/openapi.yaml` — source of truth for the shared API contract.
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- The first phase keeps game-table interaction local while the server contract is established; authoritative realtime gameplay will land in the next phase.
+- The UI is RTL-first and uses Persian visual cues while keeping route and API identifiers stable for future English/localized surfaces.
+- The API currently uses small in-memory fixtures so the lobby is useful immediately; persistent economy and player data will move to PostgreSQL in the economy phase.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+The current phase includes an RTL lobby, daily reward claim, open-room browsing and creation, ranking preview, player progression profile, a playable classic table interaction with server-backed card selection and trick tracking, table chat, and a rotating cosmetics shop with ownership and purchases.
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- The user prefers English-only responses.
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- After changing `lib/api-spec/openapi.yaml`, run `pnpm --filter @workspace/api-spec run codegen` before consuming generated hooks or schemas.
 
 ## Pointers
 
