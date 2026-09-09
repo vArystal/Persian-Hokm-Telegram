@@ -184,6 +184,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GameTableState"
+  /tables/{tableId}/events:
+    get:
+      operationId: streamTableEvents
+      tags: [gameplay]
+      summary: Stream live table state events
+      parameters:
+        - $ref: "#/components/parameters/TableId"
+      responses:
+        "200":
+          description: Server-sent table state events
+          content:
+            text/event-stream:
+              schema:
+                type: string
   /tables/{tableId}/play:
     post:
       operationId: playCard

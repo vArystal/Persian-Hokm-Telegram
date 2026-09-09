@@ -1,5 +1,6 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { startTelegramBot } from "./telegram/bot";
 
 const rawPort = process.env["PORT"];
 
@@ -22,4 +23,16 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+
+  const token = process.env["TELEGRAM_BOT_TOKEN"];
+  if (token && process.env["TELEGRAM_BOT_MODE"] !== "off") {
+    startTelegramBot({
+      token,
+      webAppUrl: process.env["TELEGRAM_WEB_APP_URL"],
+    });
+  } else {
+    logger.info(
+      "Telegram bot disabled; set TELEGRAM_BOT_TOKEN to enable polling",
+    );
+  }
 });

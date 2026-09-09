@@ -235,6 +235,16 @@ export const GetTableStateResponse = zod.object({
 
 
 /**
+ * @summary Stream live table state events
+ */
+export const StreamTableEventsParams = zod.object({
+  "tableId": zod.coerce.string()
+})
+
+export const StreamTableEventsResponse = zod.unknown()
+
+
+/**
  * @summary Play one legal card from the current player's hand
  */
 export const PlayCardParams = zod.object({

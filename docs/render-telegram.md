@@ -1,0 +1,97 @@
+# Render free-tier launch guide
+
+This project is prepared for a small free-tier demo with two Render services:
+
+- `hokm-arena-api`: Express API plus the Telegram bot polling loop.
+- `hokm-arena-web`: static Vite frontend.
+
+The blueprint is in the repository root as `render.yaml`.
+
+## 1. Create the Telegram bot
+
+1. Open Telegram and message `@BotFather`.
+2. Run `/newbot`.
+3. Choose a display name, then a username ending in `bot`.
+4. Copy the token into Render as the secret `TELEGRAM_BOT_TOKEN`.
+5. Do not commit the token, put it in chat, or add it to `.env` files checked into Git.
+
+The bot uses long polling, so no Telegram webhook is required for this free-tier build.
+
+## 2. Deploy the Render Blueprint
+
+1. Push this repository to GitHub or GitLab.
+2. In Render, choose **New → Blueprint**.
+3. Select the repository and approve `render.yaml`.
+4. Enter the secret value for `TELEGRAM_BOT_TOKEN`.
+5. Let both services deploy.
+6. Copy the public URL of `hokm-arena-web`.
+7. Set `TELEGRAM_WEB_APP_URL` on `hokm-arena-api` to that URL.
+8. Redeploy the API service.
+
+`VITE_API_URL` is wired from the API service in the Blueprint. If Render shows it without the `https://` scheme, edit the web service environment variable to the complete API URL, for example:
+
+```text
+https://hokm-arena-api.onrender.com
+```
+
+## 3. Run the bot
+
+Open the bot in Telegram and send:
+
+```text
+/start
+```
+
+Implemented commands:
+
+- `/start` — welcome screen and Mini App button
+- `/rooms` — open-room summary
+- `/profile` — player summary
+- `/shop` — shop summary
+
+The inline buttons work without any paid Telegram service. The Mini App button only appears after `TELEGRAM_WEB_APP_URL` is set.
+
+## 4. Free-tier limitations
+
+This is a complete playable demo deployment, not a 24/7 production service:
+
+- Render free web services can sleep after inactivity.
+- When the API sleeps, Telegram polling pauses until the service wakes.
+- In-memory rooms, balances, cosmetics, and matches reset after a restart or sleep.
+- The API and bot are intentionally in one process to avoid requiring a paid background worker.
+- A persistent database, always-on bot worker, and Telegram Stars payments belong in the production upgrade.
+
+## 5. Local run
+
+Install and start the current Replit workflows:
+
+```bash
+pnpm install
+pnpm --filter @workspace/api-server run dev
+pnpm --filter @workspace/hokm-arena run dev
+```
+
+To run the bot locally, provide the token through the environment/secrets UI and set:
+
+```text
+TELEGRAM_BOT_MODE=polling
+TELEGRAM_WEB_APP_URL=https://your-public-frontend.example
+```
+
+The API must receive a `PORT` value. Vite also requires `BASE_PATH` and `PORT`.
+
+## 6. Deployment smoke checks
+
+After Render deploys, check:
+
+```bash
+curl https://your-api-host.onrender.com/api/healthz
+curl https://your-api-host.onrender.com/api/tables/arena-table/state
+curl https://your-api-host.onrender.com/api/shop/catalog
+```
+
+Expected health output:
+
+```json
+{"status":"ok"}
+```

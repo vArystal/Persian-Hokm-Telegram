@@ -1,4 +1,4 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Response } from "express";
 import {
   ClaimDailyRewardResponse,
   CreateRoomBody,
@@ -121,15 +121,87 @@ const tableState = {
   ],
   trumpSuit: "دل",
   currentTurn: "player-amir",
-  trick: 2,
-  totalTricks: 7,
-  teamScores: { blue: 2, red: 1 },
+  trick: 0,
+  totalTricks: 5,
+  teamScores: { blue: 0, red: 0 },
   lastPlayed: [] as Array<{
     card: (typeof tableCards)[number];
     playerId: string;
     playerName: string;
   }>,
   status: "در جریان",
+};
+
+type TableCard = (typeof tableCards)[number];
+type PlayedTableCard = {
+  card: TableCard;
+  playerId: string;
+  playerName: string;
+};
+
+const quickMatchHands: Record<string, TableCard[]> = {
+  "player-amir": tableState.hand,
+  "player-shayda": [
+    { id: "card-queen-hearts", rank: "بی‌بی", suit: "دل", color: "red" },
+    { id: "card-eight-hearts", rank: "۸", suit: "دل", color: "red" },
+    { id: "card-ace-clubs", rank: "آس", suit: "گشنیز", color: "black" },
+    { id: "card-six-diamonds", rank: "۶", suit: "خشت", color: "red" },
+    { id: "card-four-spades", rank: "۴", suit: "پیک", color: "black" },
+  ],
+  "player-navid": [
+    { id: "card-ace-diamonds", rank: "آس", suit: "خشت", color: "red" },
+    { id: "card-king-hearts", rank: "شاه", suit: "دل", color: "red" },
+    { id: "card-nine-clubs", rank: "۹", suit: "گشنیز", color: "black" },
+    { id: "card-three-spades", rank: "۳", suit: "پیک", color: "black" },
+    { id: "card-two-diamonds", rank: "۲", suit: "خشت", color: "red" },
+  ],
+  "player-sara": [
+    { id: "card-jack-hearts", rank: "سرباز", suit: "دل", color: "red" },
+    { id: "card-ten-hearts", rank: "۱۰", suit: "دل", color: "red" },
+    { id: "card-king-clubs", rank: "شاه", suit: "گشنیز", color: "black" },
+    { id: "card-seven-diamonds", rank: "۷", suit: "خشت", color: "red" },
+    { id: "card-five-spades", rank: "۵", suit: "پیک", color: "black" },
+  ],
+};
+
+const tableSubscribers = new Set<Response>();
+const rankValue: Record<string, number> = {
+  "۲": 2,
+  "۳": 3,
+  "۴": 4,
+  "۵": 5,
+  "۶": 6,
+  "۷": 7,
+  "۸": 8,
+  "۹": 9,
+  "۱۰": 10,
+  سرباز: 11,
+  "بی‌بی": 12,
+  شاه: 13,
+  آس: 14,
+};
+
+const teamForPlayer = (playerId: string) =>
+  playerId === "player-amir" || playerId === "player-shayda" ? "blue" : "red";
+
+const playerName = (playerId: string) =>
+  tableState.players.find((player) => player.id === playerId)?.name ?? playerId;
+
+const chooseAiCard = (hand: TableCard[], ledSuit: string) => {
+  const suited = hand.findIndex((card) => card.suit === ledSuit);
+  return hand.splice(suited >= 0 ? suited : 0, 1)[0];
+};
+
+const trickStrength = (played: PlayedTableCard, ledSuit: string) => {
+  const value = rankValue[played.card.rank] ?? 0;
+  if (played.card.suit === tableState.trumpSuit) return 100 + value;
+  if (played.card.suit === ledSuit) return value;
+  return 0;
+};
+
+const broadcastTableState = () => {
+  const payload = `event: table-state\ndata: ${JSON.stringify(tableState)}\n\n`;
+  for (const subscriber of tableSubscribers) subscriber.write(payload);
 };
 
 const shopItems = [
@@ -246,11 +318,35 @@ router.get("/tables/:tableId/state", (req, res) => {
   res.json(GetTableStateResponse.parse(state));
 });
 
+router.get("/tables/:tableId/events", (req, res) => {
+  const params = GetTableStateParams.parse(req.params);
+  if (params.tableId !== tableState.id && params.tableId !== "arena-table") {
+    res.status(404).json({ error: "Table not found" });
+    return;
+  }
+  res.status(200);
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.flushHeaders();
+  res.write(`event: table-state\ndata: ${JSON.stringify(tableState)}\n\n`);
+  tableSubscribers.add(res);
+  const heartbeat = setInterval(() => res.write(": heartbeat\n\n"), 20_000);
+  req.on("close", () => {
+    clearInterval(heartbeat);
+    tableSubscribers.delete(res);
+  });
+});
+
 router.post("/tables/:tableId/play", (req, res) => {
   const params = PlayCardParams.parse(req.params);
   const body = PlayCardBody.parse(req.body);
   if (params.tableId !== tableState.id && params.tableId !== "arena-table") {
     res.status(400).json({ error: "Table is not active" });
+    return;
+  }
+  if (tableState.status === "پایان دست") {
+    res.status(400).json({ error: "This quick match is already finished" });
     return;
   }
   const cardIndex = tableState.hand.findIndex((card) => card.id === body.cardId);
@@ -259,9 +355,28 @@ router.post("/tables/:tableId/play", (req, res) => {
     return;
   }
   const [card] = tableState.hand.splice(cardIndex, 1);
-  tableState.lastPlayed = [{ card, playerId: "player-amir", playerName: "تو" }];
+  const played: PlayedTableCard[] = [
+    { card, playerId: "player-amir", playerName: "تو" },
+  ];
+  const ledSuit = card.suit;
+  for (const aiId of ["player-sara", "player-shayda", "player-navid"]) {
+    const aiCard = chooseAiCard(quickMatchHands[aiId], ledSuit);
+    if (aiCard) played.push({ card: aiCard, playerId: aiId, playerName: playerName(aiId) });
+  }
+  const winner = played.reduce((best, candidate) =>
+    trickStrength(candidate, ledSuit) > trickStrength(best, ledSuit) ? candidate : best,
+  );
+  const winningTeam = teamForPlayer(winner.playerId);
+  tableState.teamScores[winningTeam] += 1;
+  tableState.lastPlayed = played;
   tableState.trick = Math.min(tableState.totalTricks, tableState.trick + 1);
-  tableState.currentTurn = "player-shayda";
+  tableState.currentTurn = "player-amir";
+  if (tableState.hand.length === 0) {
+    tableState.status = "پایان دست";
+    profile.coins += tableState.teamScores.blue > tableState.teamScores.red ? 250 : 50;
+    profile.xp += 120;
+  }
+  broadcastTableState();
   res.json(PlayCardResponse.parse(tableState));
 });
 

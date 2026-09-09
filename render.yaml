@@ -1,0 +1,42 @@
+services:
+  - type: web
+    name: hokm-arena-api
+    runtime: node
+    plan: free
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @workspace/api-server run build
+    startCommand: pnpm --filter @workspace/api-server run start
+    healthCheckPath: /api/healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: TELEGRAM_BOT_MODE
+        value: polling
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_WEB_APP_URL
+        sync: false
+
+  - type: web
+    name: hokm-arena-web
+    runtime: static
+    plan: free
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @workspace/hokm-arena run build
+    staticPublishPath: artifacts/hokm-arena/dist/public
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: BASE_PATH
+        value: /
+      - key: PORT
+        value: "10000"
+      - key: VITE_API_URL
+        fromService:
+          type: web
+          name: hokm-arena-api
+          property: host
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

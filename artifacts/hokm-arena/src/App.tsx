@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Link, Route, Switch, useLocation, useParams, Router as WouterRouter } from 'wouter';
 import {
@@ -13,6 +13,7 @@ import {
   useClaimDailyReward, useCreateRoom, useGetDailyReward, useGetLobbySummary,
   useGetMyProfile, useGetRoom, useGetShopCatalog, useGetTableState, useJoinRoom, useListRankings, useListRooms,
   usePlayCard, usePurchaseShopItem,
+  setBaseUrl,
 } from '@workspace/api-client-react';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -21,6 +22,8 @@ import NotFound from '@/pages/not-found';
 import './index.css';
 
 const queryClient = new QueryClient();
+const apiBaseUrl = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') ?? '';
+setBaseUrl(apiBaseUrl || null);
 
 const navItems = [
   { href: '/', label: 'میدان اصلی', icon: HomeIcon },
@@ -263,6 +266,14 @@ function Table() {
     { id: 'player-amir', name: 'تو', seat: 2, team: 'blue', connected: true, isHakem: false },
     { id: 'player-sara', name: 'سارا نادری', seat: 3, team: 'red', connected: true, isHakem: false },
   ];
+  useEffect(() => {
+    const source = new EventSource(`${apiBaseUrl}/api/tables/${id}/events`);
+    source.addEventListener('table-state', (event) => {
+      const nextState = JSON.parse((event as MessageEvent).data);
+      queryClient.setQueryData(getGetTableStateQueryKey(id), nextState);
+    });
+    return () => source.close();
+  }, [id]);
   const play = () => {
     if (selected === null) {
       setFeedback({ kind: 'error', message: 'اول یک کارت از دستت انتخاب کن.' });
@@ -317,12 +328,12 @@ function Table() {
               </div>
               <div className="flex justify-center gap-1 sm:gap-2">
                 {hand.map((card, index) => (
-                  <button key={card.id} data-testid={`button-card-${index}`} disabled={table?.currentTurn !== 'player-amir' || playCard.isPending} onClick={() => setSelected(index)} className={`playing-card flex h-[116px] w-[58px] flex-col items-center justify-between rounded-xl border-2 border-[hsl(var(--sidebar)/.18)] bg-[#fbf7ed] p-2 text-[#29304b] sm:h-[142px] sm:w-[78px] ${card.color === 'red' ? 'text-[#b44d5e]' : ''} ${selected === index ? 'selected' : ''} disabled:cursor-not-allowed disabled:opacity-55`}>
+                  <button key={card.id} data-testid={`button-card-${index}`} disabled={table?.status === 'پایان دست' || table?.currentTurn !== 'player-amir' || playCard.isPending} onClick={() => setSelected(index)} className={`playing-card flex h-[116px] w-[58px] flex-col items-center justify-between rounded-xl border-2 border-[hsl(var(--sidebar)/.18)] bg-[#fbf7ed] p-2 text-[#29304b] sm:h-[142px] sm:w-[78px] ${card.color === 'red' ? 'text-[#b44d5e]' : ''} ${selected === index ? 'selected' : ''} disabled:cursor-not-allowed disabled:opacity-55`}>
                     <span className="self-start text-xs font-extrabold sm:text-sm">{card.rank}</span><span className="font-display text-xl">{card.suit}</span><span className="self-end rotate-180 text-[10px] font-extrabold">{card.rank}</span>
                   </button>
                 ))}
               </div>
-              <button data-testid="button-play-card" disabled={playCard.isPending || table?.currentTurn !== 'player-amir'} onClick={play} className="mx-auto mt-4 flex items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-5 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] shadow-lg disabled:cursor-not-allowed disabled:opacity-50">{playCard.isPending ? 'در حال ثبت...' : 'بازی کردن'} <ArrowLeft size={14} /></button>
+              <button data-testid="button-play-card" disabled={playCard.isPending || table?.status === 'پایان دست' || table?.currentTurn !== 'player-amir'} onClick={play} className="mx-auto mt-4 flex items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-5 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] shadow-lg disabled:cursor-not-allowed disabled:opacity-50">{playCard.isPending ? 'در حال ثبت...' : table?.status === 'پایان دست' ? 'دست تمام شد' : 'بازی کردن'} <ArrowLeft size={14} /></button>
             </div>
           </div>
         </section>

@@ -892,6 +892,83 @@ export function useGetTableState<TData = Awaited<ReturnType<typeof getTableState
 
 
 
+export const getStreamTableEventsUrl = (tableId: string,) => {
+
+
+
+
+  return `/api/tables/${tableId}/events`
+}
+
+/**
+ * @summary Stream live table state events
+ */
+export const streamTableEvents = async (tableId: string, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
+
+  return customFetch<string>(getStreamTableEventsUrl(tableId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getStreamTableEventsQueryKey = (tableId: string,) => {
+    return [
+    `/api/tables/${tableId}/events`
+    ] as const;
+    }
+
+
+export const getStreamTableEventsQueryOptions = <TData = Awaited<ReturnType<typeof streamTableEvents>>, TError = ErrorType<unknown>>(tableId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof streamTableEvents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getStreamTableEventsQueryKey(tableId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof streamTableEvents>>> = ({ signal }) => streamTableEvents(tableId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: tableId !== null && tableId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof streamTableEvents>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type StreamTableEventsQueryResult = NonNullable<Awaited<ReturnType<typeof streamTableEvents>>>
+export type StreamTableEventsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Stream live table state events
+ */
+
+export function useStreamTableEvents<TData = Awaited<ReturnType<typeof streamTableEvents>>, TError = ErrorType<unknown>>(
+ tableId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof streamTableEvents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getStreamTableEventsQueryOptions(tableId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getPlayCardUrl = (tableId: string,) => {
 
 
