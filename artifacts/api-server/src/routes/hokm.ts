@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Response } from "express";
+import { hydrateMatch, hydrateProfile, initPersistence, saveMatch, saveProfile } from "../lib/persistence";
 import {
   ClaimDailyRewardResponse,
   CreateRoomBody,
@@ -36,7 +37,7 @@ type Room = {
   createdAt: string;
 };
 
-const profile = {
+export let profile = {
   id: "player-amir",
   displayName: "Amir",
   handle: "@amir_hokm",
@@ -100,15 +101,35 @@ let dailyReward = {
   nextReward: 600,
 };
 
-const tableCards = [
-  { id: "card-ace-hearts", rank: "آس", suit: "دل", color: "red" },
-  { id: "card-king-spades", rank: "شاه", suit: "پیک", color: "black" },
-  { id: "card-ten-diamonds", rank: "۱۰", suit: "خشت", color: "red" },
-  { id: "card-seven-clubs", rank: "۷", suit: "گشنیز", color: "black" },
-  { id: "card-five-hearts", rank: "۵", suit: "دل", color: "red" },
-];
+const suits = [
+  { name: "دل", color: "red" },
+  { name: "خشت", color: "red" },
+  { name: "پیک", color: "black" },
+  { name: "گشنیز", color: "black" },
+] as const;
+const ranks = ["۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹", "۱۰", "سرباز", "بی‌بی", "شاه", "آس"];
+const playerIds = ["player-amir", "player-sara", "player-shayda", "player-navid"];
+const deck = suits.flatMap((suit) =>
+  ranks.map((rank) => ({
+    id: `card-${suit.name}-${rank}`,
+    rank,
+    suit: suit.name,
+    color: suit.color,
+  })),
+);
+const dealtHands = Object.fromEntries(
+  playerIds.map((playerId) => [playerId, [] as Array<(typeof deck)[number]>]),
+) as Record<string, Array<(typeof deck)[number]>>;
+deck.forEach((card, index) => dealtHands[playerIds[index % playerIds.length]].push(card));
+const initialHands = Object.fromEntries(
+  Object.entries(dealtHands).map(([playerId, hand]) => [
+    playerId,
+    hand.map((card) => ({ ...card })),
+  ]),
+) as Record<string, Array<(typeof deck)[number]>>;
+const tableCards = dealtHands["player-amir"];
 
-const tableState = {
+export const tableState = {
   id: "arena-table",
   roomName: "میز شب‌نشینی",
   code: "۸۲۱۴",
@@ -122,7 +143,7 @@ const tableState = {
   trumpSuit: "دل",
   currentTurn: "player-amir",
   trick: 0,
-  totalTricks: 5,
+  totalTricks: 13,
   teamScores: { blue: 0, red: 0 },
   lastPlayed: [] as Array<{
     card: (typeof tableCards)[number];
@@ -141,27 +162,24 @@ type PlayedTableCard = {
 
 const quickMatchHands: Record<string, TableCard[]> = {
   "player-amir": tableState.hand,
-  "player-shayda": [
-    { id: "card-queen-hearts", rank: "بی‌بی", suit: "دل", color: "red" },
-    { id: "card-eight-hearts", rank: "۸", suit: "دل", color: "red" },
-    { id: "card-ace-clubs", rank: "آس", suit: "گشنیز", color: "black" },
-    { id: "card-six-diamonds", rank: "۶", suit: "خشت", color: "red" },
-    { id: "card-four-spades", rank: "۴", suit: "پیک", color: "black" },
-  ],
-  "player-navid": [
-    { id: "card-ace-diamonds", rank: "آس", suit: "خشت", color: "red" },
-    { id: "card-king-hearts", rank: "شاه", suit: "دل", color: "red" },
-    { id: "card-nine-clubs", rank: "۹", suit: "گشنیز", color: "black" },
-    { id: "card-three-spades", rank: "۳", suit: "پیک", color: "black" },
-    { id: "card-two-diamonds", rank: "۲", suit: "خشت", color: "red" },
-  ],
-  "player-sara": [
-    { id: "card-jack-hearts", rank: "سرباز", suit: "دل", color: "red" },
-    { id: "card-ten-hearts", rank: "۱۰", suit: "دل", color: "red" },
-    { id: "card-king-clubs", rank: "شاه", suit: "گشنیز", color: "black" },
-    { id: "card-seven-diamonds", rank: "۷", suit: "خشت", color: "red" },
-    { id: "card-five-spades", rank: "۵", suit: "پیک", color: "black" },
-  ],
+  "player-shayda": initialHands["player-shayda"].map((card) => ({ ...card })),
+  "player-navid": initialHands["player-navid"].map((card) => ({ ...card })),
+  "player-sara": initialHands["player-sara"].map((card) => ({ ...card })),
+};
+
+const resetTableState = () => {
+  for (const playerId of playerIds) {
+    quickMatchHands[playerId] = initialHands[playerId].map((card) => ({ ...card }));
+  }
+  Object.assign(tableState, {
+    hand: quickMatchHands["player-amir"],
+    currentTurn: "player-amir",
+    trick: 0,
+    totalTricks: 13,
+    teamScores: { blue: 0, red: 0 },
+    lastPlayed: [],
+    status: "در جریان",
+  });
 };
 
 const tableSubscribers = new Set<Response>();
@@ -212,6 +230,13 @@ const shopItems = [
   { id: "avatar-gordafarid", name: "گردآفرید", category: "آواتار", rarity: "حماسی", price: 3800, currency: "coins", owned: false, featured: false, description: "یک قهرمان برای هر دست سخت." },
   { id: "chat-tea", name: "چایخانه‌ی رفیقانه", category: "حباب گفتگو", rarity: "معمولی", price: 500, currency: "coins", owned: false, featured: false, description: "حبابی با حال‌وهوای استکان چای تازه‌دم." },
 ];
+
+export async function hydratePersistentState() {
+  await initPersistence();
+  profile = await hydrateProfile(profile);
+  const savedMatch = await hydrateMatch(tableState);
+  Object.assign(tableState, savedMatch);
+}
 
 const router: IRouter = Router();
 
@@ -304,10 +329,11 @@ router.get("/rewards/daily", (_req, res) => {
   res.json(GetDailyRewardResponse.parse(dailyReward));
 });
 
-router.post("/rewards/daily", (_req, res) => {
+router.post("/rewards/daily", async (_req, res) => {
   if (!dailyReward.claimed) {
     dailyReward = { ...dailyReward, claimed: true };
     profile.coins += dailyReward.rewardCoins;
+    await saveProfile(profile);
   }
   res.json(ClaimDailyRewardResponse.parse(dailyReward));
 });
@@ -338,7 +364,19 @@ router.get("/tables/:tableId/events", (req, res) => {
   });
 });
 
-router.post("/tables/:tableId/play", (req, res) => {
+router.post("/tables/:tableId/rematch", async (req, res) => {
+  const params = GetTableStateParams.parse(req.params);
+  if (params.tableId !== tableState.id && params.tableId !== "arena-table") {
+    res.status(400).json({ error: "Table is not active" });
+    return;
+  }
+  resetTableState();
+  await saveMatch(tableState);
+  broadcastTableState();
+  res.json(PlayCardResponse.parse(tableState));
+});
+
+router.post("/tables/:tableId/play", async (req, res) => {
   const params = PlayCardParams.parse(req.params);
   const body = PlayCardBody.parse(req.body);
   if (params.tableId !== tableState.id && params.tableId !== "arena-table") {
@@ -376,6 +414,8 @@ router.post("/tables/:tableId/play", (req, res) => {
     profile.coins += tableState.teamScores.blue > tableState.teamScores.red ? 250 : 50;
     profile.xp += 120;
   }
+  await saveProfile(profile);
+  await saveMatch(tableState);
   broadcastTableState();
   res.json(PlayCardResponse.parse(tableState));
 });
@@ -384,7 +424,7 @@ router.get("/shop/catalog", (_req, res) => {
   res.json(GetShopCatalogResponse.parse(shopItems));
 });
 
-router.post("/shop/items/:itemId/purchase", (req, res) => {
+router.post("/shop/items/:itemId/purchase", async (req, res) => {
   const params = PurchaseShopItemParams.parse(req.params);
   const body = PurchaseShopItemBody.parse(req.body);
   const item = shopItems.find((candidate) => candidate.id === params.itemId);
@@ -411,6 +451,7 @@ router.post("/shop/items/:itemId/purchase", (req, res) => {
   if (body.currency === "coins") profile.coins -= item.price;
   if (body.currency === "gems") profile.gems -= item.price;
   item.owned = true;
+  await saveProfile(profile);
   res.json(
     PurchaseShopItemResponse.parse({
       item,

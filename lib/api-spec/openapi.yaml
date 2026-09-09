@@ -198,6 +198,20 @@ paths:
             text/event-stream:
               schema:
                 type: string
+  /tables/{tableId}/rematch:
+    post:
+      operationId: rematchTable
+      tags: [gameplay]
+      summary: Start a fresh 13-trick match at the table
+      parameters:
+        - $ref: "#/components/parameters/TableId"
+      responses:
+        "200":
+          description: Fresh table state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameTableState"
   /tables/{tableId}/play:
     post:
       operationId: playCard

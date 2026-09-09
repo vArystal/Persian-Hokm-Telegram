@@ -53,11 +53,12 @@ The inline buttons work without any paid Telegram service. The Mini App button o
 
 ## 4. Free-tier limitations
 
-This is a complete playable demo deployment, not a 24/7 production service:
+This is a complete playable 13-card demo deployment, not a 24/7 production service:
 
 - Render free web services can sleep after inactivity.
 - When the API sleeps, Telegram polling pauses until the service wakes.
-- In-memory rooms, balances, cosmetics, and matches reset after a restart or sleep.
+- Without `DATABASE_URL`, rooms, balances, cosmetics, and matches reset after a restart or sleep.
+- With `DATABASE_URL`, player profiles and match snapshots persist; room history, inventory ownership, and full matchmaking persistence are still production upgrades.
 - The API and bot are intentionally in one process to avoid requiring a paid background worker.
 - A persistent database, always-on bot worker, and Telegram Stars payments belong in the production upgrade.
 
@@ -78,7 +79,7 @@ TELEGRAM_BOT_MODE=polling
 TELEGRAM_WEB_APP_URL=https://your-public-frontend.example
 ```
 
-The API must receive a `PORT` value. Vite also requires `BASE_PATH` and `PORT`.
+The API must receive a `PORT` value. Vite also requires `BASE_PATH` and `PORT`. For persistence, also provide a PostgreSQL `DATABASE_URL`; the API automatically falls back to memory when it is absent.
 
 ## 6. Deployment smoke checks
 

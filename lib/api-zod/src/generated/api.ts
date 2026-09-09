@@ -245,6 +245,53 @@ export const StreamTableEventsResponse = zod.unknown()
 
 
 /**
+ * @summary Start a fresh 13-trick match at the table
+ */
+export const RematchTableParams = zod.object({
+  "tableId": zod.coerce.string()
+})
+
+export const RematchTableResponse = zod.object({
+  "id": zod.string(),
+  "roomName": zod.string(),
+  "code": zod.string(),
+  "hand": zod.array(zod.object({
+  "id": zod.string(),
+  "rank": zod.string(),
+  "suit": zod.string(),
+  "color": zod.string()
+})),
+  "players": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "seat": zod.number().int(),
+  "team": zod.string(),
+  "connected": zod.boolean(),
+  "isHakem": zod.boolean()
+})),
+  "trumpSuit": zod.string(),
+  "currentTurn": zod.string(),
+  "trick": zod.number().int(),
+  "totalTricks": zod.number().int(),
+  "teamScores": zod.object({
+  "blue": zod.number().int(),
+  "red": zod.number().int()
+}),
+  "lastPlayed": zod.array(zod.object({
+  "card": zod.object({
+  "id": zod.string(),
+  "rank": zod.string(),
+  "suit": zod.string(),
+  "color": zod.string()
+}),
+  "playerId": zod.string(),
+  "playerName": zod.string()
+})),
+  "status": zod.string()
+})
+
+
+/**
  * @summary Play one legal card from the current player's hand
  */
 export const PlayCardParams = zod.object({

@@ -1,0 +1,1 @@
+- [Optional persistence](persistence.md) — initialize the database adapter before hydration and await critical saves before returning gameplay mutations.

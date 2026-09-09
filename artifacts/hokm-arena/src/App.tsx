@@ -12,7 +12,7 @@ import {
   getGetRoomQueryKey, getGetShopCatalogQueryKey, getGetTableStateQueryKey, getListRankingsQueryKey, getListRoomsQueryKey,
   useClaimDailyReward, useCreateRoom, useGetDailyReward, useGetLobbySummary,
   useGetMyProfile, useGetRoom, useGetShopCatalog, useGetTableState, useJoinRoom, useListRankings, useListRooms,
-  usePlayCard, usePurchaseShopItem,
+  usePlayCard, usePurchaseShopItem, useRematchTable,
   setBaseUrl,
 } from '@workspace/api-client-react';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -251,6 +251,7 @@ function Table() {
   const roomQuery = useGetRoom(id, { query: { enabled: id !== 'arena-table', queryKey: getGetRoomQueryKey(id) } });
   const tableQuery = useGetTableState(id, { query: { queryKey: getGetTableStateQueryKey(id), refetchInterval: 3000 } });
   const playCard = usePlayCard();
+  const rematch = useRematchTable();
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<number | null>(null);
   const [message, setMessage] = useState('');
@@ -294,6 +295,19 @@ function Table() {
     );
   };
   const send = () => { if (!message.trim()) return; setChat((items) => [...items, message.trim()]); setMessage(''); };
+  const startRematch = () => {
+    rematch.mutate(
+      { tableId: id },
+      {
+        onSuccess: (updated) => {
+          queryClient.setQueryData(getGetTableStateQueryKey(id), updated);
+          setSelected(null);
+          setFeedback({ kind: 'success', message: 'دست جدید شروع شد.' });
+        },
+        onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
+      },
+    );
+  };
   return (
     <Shell onFeedback={(kind, text) => setFeedback({ kind, message: text })}>
       <div className="reveal mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -326,10 +340,10 @@ function Table() {
                 <div className="flex items-center gap-2 text-xs font-bold"><Avatar name="تو" size="sm" online /><span>دست تو · تیم آبی</span></div>
                 <div className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold ${table?.currentTurn === 'player-amir' ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'bg-[hsl(var(--sidebar-foreground)/.15)] text-[hsl(var(--sidebar-foreground)/.6)]'}`}>{table?.currentTurn === 'player-amir' ? 'نوبت تو' : 'نوبت حریف'}</div>
               </div>
-              <div className="flex justify-center gap-1 sm:gap-2">
+              <div className="scrollbar-thin flex max-w-full justify-start gap-1 overflow-x-auto px-1 pb-2 sm:gap-2">
                 {hand.map((card, index) => (
-                  <button key={card.id} data-testid={`button-card-${index}`} disabled={table?.status === 'پایان دست' || table?.currentTurn !== 'player-amir' || playCard.isPending} onClick={() => setSelected(index)} className={`playing-card flex h-[116px] w-[58px] flex-col items-center justify-between rounded-xl border-2 border-[hsl(var(--sidebar)/.18)] bg-[#fbf7ed] p-2 text-[#29304b] sm:h-[142px] sm:w-[78px] ${card.color === 'red' ? 'text-[#b44d5e]' : ''} ${selected === index ? 'selected' : ''} disabled:cursor-not-allowed disabled:opacity-55`}>
-                    <span className="self-start text-xs font-extrabold sm:text-sm">{card.rank}</span><span className="font-display text-xl">{card.suit}</span><span className="self-end rotate-180 text-[10px] font-extrabold">{card.rank}</span>
+                  <button key={card.id} data-testid={`button-card-${index}`} disabled={table?.status === 'پایان دست' || table?.currentTurn !== 'player-amir' || playCard.isPending} onClick={() => setSelected(index)} className={`playing-card flex h-[116px] min-w-[48px] w-[48px] flex-col items-center justify-between rounded-xl border-2 border-[hsl(var(--sidebar)/.18)] bg-[#fbf7ed] p-1.5 text-[#29304b] sm:h-[142px] sm:min-w-[68px] sm:w-[68px] sm:p-2 ${card.color === 'red' ? 'text-[#b44d5e]' : ''} ${selected === index ? 'selected' : ''} disabled:cursor-not-allowed disabled:opacity-55`}>
+                    <span className="self-start text-[10px] font-extrabold sm:text-sm">{card.rank}</span><span className="font-display text-base sm:text-xl">{card.suit}</span><span className="self-end rotate-180 text-[9px] font-extrabold">{card.rank}</span>
                   </button>
                 ))}
               </div>
@@ -348,6 +362,7 @@ function Table() {
             <div className="flex gap-2"><input data-testid="input-chat-message" value={message} onChange={(event) => setMessage(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && send()} placeholder="پیامت را بنویس..." className="min-w-0 flex-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-xs outline-none" /><button data-testid="button-send-chat" onClick={send} className="rounded-xl bg-[hsl(var(--secondary))] px-3 text-[hsl(var(--secondary-foreground))]"><ArrowLeft size={15} /></button></div>
           </div>
           <button data-testid="button-leave-table" onClick={() => setFeedback({ kind: 'success', message: 'برای خروج، دست فعلی را تمام کنید.' })} className="flex w-full items-center justify-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] py-3 text-xs font-bold text-[hsl(var(--muted-foreground))]"><X size={15} /> ترک میز</button>
+          {table?.status === 'پایان دست' && <button data-testid="button-rematch-table" disabled={rematch.isPending} onClick={startRematch} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] py-3 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50"><RefreshCw size={15} /> {rematch.isPending ? 'در حال آماده‌سازی...' : 'شروع دست جدید'}</button>}
         </aside>
       </div>
       {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}

@@ -969,6 +969,77 @@ export function useStreamTableEvents<TData = Awaited<ReturnType<typeof streamTab
 
 
 
+export const getRematchTableUrl = (tableId: string,) => {
+
+
+
+
+  return `/api/tables/${tableId}/rematch`
+}
+
+/**
+ * @summary Start a fresh 13-trick match at the table
+ */
+export const rematchTable = async (tableId: string, options?: Parameters<typeof customFetch>[1]): Promise<GameTableState> => {
+
+  return customFetch<GameTableState>(getRematchTableUrl(tableId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRematchTableMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rematchTable>>, TError,{tableId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rematchTable>>, TError,{tableId: string}, TContext> => {
+
+const mutationKey = ['rematchTable'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rematchTable>>, {tableId: string}> = (props) => {
+          const {tableId} = props ?? {};
+
+          return  rematchTable(tableId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RematchTableMutationResult = NonNullable<Awaited<ReturnType<typeof rematchTable>>>
+
+    export type RematchTableMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Start a fresh 13-trick match at the table
+ */
+export const useRematchTable = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rematchTable>>, TError,{tableId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof rematchTable>>,
+        TError,
+        {tableId: string},
+        TContext
+      > => {
+      return useMutation(getRematchTableMutationOptions(options));
+    }
+
 export const getPlayCardUrl = (tableId: string,) => {
 
 
