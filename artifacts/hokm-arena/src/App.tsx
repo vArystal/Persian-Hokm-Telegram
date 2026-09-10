@@ -267,6 +267,7 @@ function Table() {
     { id: 'player-amir', name: 'تو', seat: 2, team: 'blue', connected: true, isHakem: false },
     { id: 'player-sara', name: 'سارا نادری', seat: 3, team: 'red', connected: true, isHakem: false },
   ];
+  const currentPlayer = players.find((player) => player.id === table?.currentTurn);
   useEffect(() => {
     const source = new EventSource(`${apiBaseUrl}/api/tables/${id}/events`);
     source.addEventListener('table-state', (event) => {
@@ -331,6 +332,7 @@ function Table() {
             <div className="absolute right-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-2"><Avatar name={players[1]?.name} size="sm" online /><div className="rounded-xl bg-[hsl(var(--sidebar)/.65)] px-3 py-1 text-[10px]">{players[1]?.name}</div></div>
             <div className="absolute left-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-2"><Avatar name={players[3]?.name} size="sm" online /><div className="rounded-xl bg-[hsl(var(--sidebar)/.65)] px-3 py-1 text-[10px]">{players[3]?.name}</div></div>
             <div className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-5">
+               {table?.currentTrick?.length ? <div className="absolute bottom-20 left-1/2 flex -translate-x-1/2 items-end gap-1.5">{table.currentTrick.map((played) => <div key={played.playerId} className="flex flex-col items-center gap-1"><div className={`flex h-14 w-10 items-center justify-center rounded-lg border bg-[#fbf7ed] text-[10px] font-extrabold shadow-lg ${played.card.color === 'red' ? 'text-[#b44d5e]' : 'text-[#29304b]'}`}>{played.card.rank}<span className="mx-0.5 text-[9px]">{played.card.suit}</span></div><span className="max-w-12 truncate text-[8px] text-[hsl(var(--sidebar-foreground)/.6)]">{played.playerName}</span></div>)}</div> : <div className="absolute bottom-20 left-1/2 -translate-x-1/2 whitespace-nowrap text-[9px] text-[hsl(var(--sidebar-foreground)/.45)]">شروع دست توسط {players.find((player) => player.id === table?.leaderId)?.name ?? 'تو'}</div>}
               <div className="text-center"><div className="mb-2 text-[9px] font-bold text-[hsl(var(--sidebar-foreground)/.55)]">تیم آبی</div><div data-testid="score-blue-team" className="font-display text-4xl text-[hsl(var(--primary))]">{formatNumber(table?.teamScores?.blue ?? 2)}</div></div>
               <div className="h-12 w-px bg-[hsl(var(--sidebar-foreground)/.2)]" />
               <div className="text-center"><div className="mb-2 text-[9px] font-bold text-[hsl(var(--sidebar-foreground)/.55)]">تیم قرمز</div><div data-testid="score-red-team" className="font-display text-4xl text-[hsl(var(--accent))]">{formatNumber(table?.teamScores?.red ?? 1)}</div></div>
@@ -338,7 +340,7 @@ function Table() {
             <div className="relative z-10 mt-auto w-full max-w-[570px]">
               <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-center gap-2 text-xs font-bold"><Avatar name="تو" size="sm" online /><span>دست تو · تیم آبی</span></div>
-                <div className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold ${table?.currentTurn === 'player-amir' ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'bg-[hsl(var(--sidebar-foreground)/.15)] text-[hsl(var(--sidebar-foreground)/.6)]'}`}>{table?.currentTurn === 'player-amir' ? 'نوبت تو' : 'نوبت حریف'}</div>
+                 <div className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold ${table?.currentTurn === 'player-amir' ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'bg-[hsl(var(--sidebar-foreground)/.15)] text-[hsl(var(--sidebar-foreground)/.6)]'}`}>{table?.currentTurn === 'player-amir' ? 'نوبت تو' : `نوبت ${currentPlayer?.name ?? 'حریف'}`}</div>
               </div>
               <div className="scrollbar-thin flex max-w-full justify-start gap-1 overflow-x-auto px-1 pb-2 sm:gap-2">
                 {hand.map((card, index) => (

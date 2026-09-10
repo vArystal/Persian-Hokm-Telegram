@@ -128,6 +128,7 @@ const initialHands = Object.fromEntries(
   ]),
 ) as Record<string, Array<(typeof deck)[number]>>;
 const tableCards = dealtHands["player-amir"];
+const turnOrder = ["player-amir", "player-sara", "player-shayda", "player-navid"] as const;
 
 export const tableState = {
   id: "arena-table",
@@ -142,9 +143,16 @@ export const tableState = {
   ],
   trumpSuit: "دل",
   currentTurn: "player-amir",
+  leaderId: "player-amir",
+  ledSuit: null as string | null,
   trick: 0,
   totalTricks: 13,
   teamScores: { blue: 0, red: 0 },
+  currentTrick: [] as Array<{
+    card: (typeof tableCards)[number];
+    playerId: string;
+    playerName: string;
+  }>,
   lastPlayed: [] as Array<{
     card: (typeof tableCards)[number];
     playerId: string;
@@ -174,9 +182,12 @@ const resetTableState = () => {
   Object.assign(tableState, {
     hand: quickMatchHands["player-amir"],
     currentTurn: "player-amir",
+    leaderId: "player-amir",
+    ledSuit: null,
     trick: 0,
     totalTricks: 13,
     teamScores: { blue: 0, red: 0 },
+    currentTrick: [],
     lastPlayed: [],
     status: "در جریان",
   });
@@ -215,6 +226,51 @@ const trickStrength = (played: PlayedTableCard, ledSuit: string) => {
   if (played.card.suit === tableState.trumpSuit) return 100 + value;
   if (played.card.suit === ledSuit) return value;
   return 0;
+};
+
+const nextPlayer = (playerId: string) => {
+  const index = turnOrder.indexOf(playerId as (typeof turnOrder)[number]);
+  return turnOrder[(index + 1) % turnOrder.length];
+};
+
+const removeCardFromPlayer = (playerId: string, cardId: string) => {
+  const hand = playerId === "player-amir" ? tableState.hand : quickMatchHands[playerId];
+  const cardIndex = hand.findIndex((card) => card.id === cardId);
+  return cardIndex >= 0 ? hand.splice(cardIndex, 1)[0] : undefined;
+};
+
+const playCardForPlayer = (playerId: string, card: TableCard) => {
+  if (!tableState.ledSuit) tableState.ledSuit = card.suit;
+  tableState.currentTrick.push({ card, playerId, playerName: playerName(playerId) });
+  if (tableState.currentTrick.length === turnOrder.length) {
+    const winner = tableState.currentTrick.reduce((best, candidate) =>
+      trickStrength(candidate, tableState.ledSuit ?? card.suit) > trickStrength(best, tableState.ledSuit ?? card.suit)
+        ? candidate
+        : best,
+    );
+    tableState.teamScores[teamForPlayer(winner.playerId)] += 1;
+    tableState.lastPlayed = [...tableState.currentTrick];
+    tableState.currentTrick = [];
+    tableState.ledSuit = null;
+    tableState.trick = Math.min(tableState.totalTricks, tableState.trick + 1);
+    tableState.leaderId = winner.playerId;
+    tableState.currentTurn = winner.playerId;
+    if (tableState.hand.length === 0) {
+      tableState.status = "پایان دست";
+    }
+  } else {
+    tableState.currentTurn = nextPlayer(playerId);
+  }
+};
+
+const runAiTurns = () => {
+  while (tableState.status !== "پایان دست" && tableState.currentTurn !== "player-amir") {
+    const aiId = tableState.currentTurn;
+    const aiHand = quickMatchHands[aiId];
+    const aiCard = chooseAiCard(aiHand, tableState.ledSuit ?? "");
+    if (!aiCard) break;
+    playCardForPlayer(aiId, aiCard);
+  }
 };
 
 const broadcastTableState = () => {
@@ -387,30 +443,26 @@ router.post("/tables/:tableId/play", async (req, res) => {
     res.status(400).json({ error: "This quick match is already finished" });
     return;
   }
-  const cardIndex = tableState.hand.findIndex((card) => card.id === body.cardId);
-  if (cardIndex === -1) {
+  if (tableState.currentTurn !== "player-amir") {
+    res.status(400).json({ error: "It is not your turn" });
+    return;
+  }
+  const card = tableState.hand.find((candidate) => candidate.id === body.cardId);
+  if (!card) {
     res.status(400).json({ error: "That card is not in your hand" });
     return;
   }
-  const [card] = tableState.hand.splice(cardIndex, 1);
-  const played: PlayedTableCard[] = [
-    { card, playerId: "player-amir", playerName: "تو" },
-  ];
-  const ledSuit = card.suit;
-  for (const aiId of ["player-sara", "player-shayda", "player-navid"]) {
-    const aiCard = chooseAiCard(quickMatchHands[aiId], ledSuit);
-    if (aiCard) played.push({ card: aiCard, playerId: aiId, playerName: playerName(aiId) });
+  if (tableState.ledSuit && card.suit !== tableState.ledSuit) {
+    const hasLedSuit = tableState.hand.some((candidate) => candidate.suit === tableState.ledSuit);
+    if (hasLedSuit) {
+      res.status(400).json({ error: `You must follow ${tableState.ledSuit}` });
+      return;
+    }
   }
-  const winner = played.reduce((best, candidate) =>
-    trickStrength(candidate, ledSuit) > trickStrength(best, ledSuit) ? candidate : best,
-  );
-  const winningTeam = teamForPlayer(winner.playerId);
-  tableState.teamScores[winningTeam] += 1;
-  tableState.lastPlayed = played;
-  tableState.trick = Math.min(tableState.totalTricks, tableState.trick + 1);
-  tableState.currentTurn = "player-amir";
+  removeCardFromPlayer("player-amir", card.id);
+  playCardForPlayer("player-amir", card);
+  runAiTurns();
   if (tableState.hand.length === 0) {
-    tableState.status = "پایان دست";
     profile.coins += tableState.teamScores.blue > tableState.teamScores.red ? 250 : 50;
     profile.xp += 120;
   }

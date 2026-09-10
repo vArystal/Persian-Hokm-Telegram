@@ -18,9 +18,12 @@ export interface GameTableState {
   players: TablePlayer[];
   trumpSuit: string;
   currentTurn: string;
+  leaderId: string;
+  ledSuit: string | null;
   trick: number;
   totalTricks: number;
   teamScores: GameTableStateTeamScores;
   lastPlayed: PlayedCard[];
+  currentTrick: PlayedCard[];
   status: string;
 }

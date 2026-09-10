@@ -472,9 +472,12 @@ components:
         - players
         - trumpSuit
         - currentTurn
+        - leaderId
+        - ledSuit
         - trick
         - totalTricks
         - teamScores
+        - currentTrick
         - lastPlayed
         - status
       properties:
@@ -491,6 +494,10 @@ components:
             $ref: "#/components/schemas/TablePlayer"
         trumpSuit: { type: string }
         currentTurn: { type: string }
+        leaderId: { type: string }
+        ledSuit:
+          type: string
+          nullable: true
         trick: { type: integer }
         totalTricks: { type: integer }
         teamScores:
@@ -500,6 +507,10 @@ components:
             blue: { type: integer }
             red: { type: integer }
         lastPlayed:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlayedCard"
+        currentTrick:
           type: array
           items:
             $ref: "#/components/schemas/PlayedCard"

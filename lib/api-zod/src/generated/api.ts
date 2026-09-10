@@ -214,6 +214,8 @@ export const GetTableStateResponse = zod.object({
 })),
   "trumpSuit": zod.string(),
   "currentTurn": zod.string(),
+  "leaderId": zod.string(),
+  "ledSuit": zod.string().nullable(),
   "trick": zod.number().int(),
   "totalTricks": zod.number().int(),
   "teamScores": zod.object({
@@ -221,6 +223,16 @@ export const GetTableStateResponse = zod.object({
   "red": zod.number().int()
 }),
   "lastPlayed": zod.array(zod.object({
+  "card": zod.object({
+  "id": zod.string(),
+  "rank": zod.string(),
+  "suit": zod.string(),
+  "color": zod.string()
+}),
+  "playerId": zod.string(),
+  "playerName": zod.string()
+})),
+  "currentTrick": zod.array(zod.object({
   "card": zod.object({
   "id": zod.string(),
   "rank": zod.string(),
@@ -271,6 +283,8 @@ export const RematchTableResponse = zod.object({
 })),
   "trumpSuit": zod.string(),
   "currentTurn": zod.string(),
+  "leaderId": zod.string(),
+  "ledSuit": zod.string().nullable(),
   "trick": zod.number().int(),
   "totalTricks": zod.number().int(),
   "teamScores": zod.object({
@@ -278,6 +292,16 @@ export const RematchTableResponse = zod.object({
   "red": zod.number().int()
 }),
   "lastPlayed": zod.array(zod.object({
+  "card": zod.object({
+  "id": zod.string(),
+  "rank": zod.string(),
+  "suit": zod.string(),
+  "color": zod.string()
+}),
+  "playerId": zod.string(),
+  "playerName": zod.string()
+})),
+  "currentTrick": zod.array(zod.object({
   "card": zod.object({
   "id": zod.string(),
   "rank": zod.string(),
@@ -325,6 +349,8 @@ export const PlayCardResponse = zod.object({
 })),
   "trumpSuit": zod.string(),
   "currentTurn": zod.string(),
+  "leaderId": zod.string(),
+  "ledSuit": zod.string().nullable(),
   "trick": zod.number().int(),
   "totalTricks": zod.number().int(),
   "teamScores": zod.object({
@@ -332,6 +358,16 @@ export const PlayCardResponse = zod.object({
   "red": zod.number().int()
 }),
   "lastPlayed": zod.array(zod.object({
+  "card": zod.object({
+  "id": zod.string(),
+  "rank": zod.string(),
+  "suit": zod.string(),
+  "color": zod.string()
+}),
+  "playerId": zod.string(),
+  "playerName": zod.string()
+})),
+  "currentTrick": zod.array(zod.object({
   "card": zod.object({
   "id": zod.string(),
   "rank": zod.string(),

@@ -32,13 +32,13 @@ A Persian-first Telegram Hokm arena with live rooms, player progression, daily r
 
 ## Architecture decisions
 
-- The current game core uses a server-driven 52-card deal with 13 cards per player, lightweight AI replies, server-sent table events, persistent match snapshots when `DATABASE_URL` is available, and a rematch reset.
+- The current game core uses a server-driven 52-card deal with 13 cards per player, follow-suit validation, rotating trick leaders, automatic AI turns, visible partial tricks, server-sent table events, persistent match snapshots when `DATABASE_URL` is available, and a rematch reset.
 - The UI is RTL-first and uses Persian visual cues while keeping route and API identifiers stable for future English/localized surfaces.
 - The API currently uses small in-memory fixtures so the lobby is useful immediately; persistent economy and player data will move to PostgreSQL in the economy phase.
 
 ## Product
 
-The current phase includes an RTL lobby, daily reward claim, open-room browsing and creation, ranking preview, player progression profile, a playable 52-card/13-trick table with server-backed AI replies and live table events, PostgreSQL-backed profile and match snapshots when configured, rematch support, table chat, a rotating cosmetics shop with ownership and purchases, an optional Telegram polling bot, and a Render free-tier deployment blueprint.
+The current phase includes an RTL lobby, daily reward claim, open-room browsing and creation, ranking preview, player progression profile, a playable 52-card/13-trick table with legal follow-suit play, rotating leaders, server-backed AI replies, and live table events, PostgreSQL-backed profile and match snapshots when configured, rematch support, table chat, a rotating cosmetics shop with ownership and purchases, an optional Telegram polling bot, and a Render free-tier deployment blueprint.
 
 ## User preferences
 
