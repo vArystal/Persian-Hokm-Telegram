@@ -295,5 +295,149 @@ let playedCards = 0;
   else fail("room should be deleted when empty");
 }
 
+// --- 12. quick-match queue spins up an auto-started table ---------------------
+const queuePlayers = [];
+for (const name of ["صف۱", "صف۲", "صف۳", "صف۴"]) {
+  queuePlayers.push({ ...await loginGuest(name), name });
+}
+let quickRoomId = null;
+{
+  let joinRes;
+  for (let i = 0; i < queuePlayers.length; i += 1) {
+    joinRes = await api("/quick-match/join", { method: "POST", token: queuePlayers[i].token });
+    if (joinRes.status !== 200) {
+      fail(`quick-match join ${queuePlayers[i].name}`, JSON.stringify(joinRes.data));
+      break;
+    }
+  }
+  if (joinRes?.status === 200) {
+    quickRoomId = joinRes.data.roomId;
+    if (!joinRes.data.inQueue && quickRoomId) ok(`quick-match auto-started room: ${quickRoomId}`);
+    else fail("4th join should be matched into a room", JSON.stringify(joinRes.data));
+  }
+  const allMatched = await Promise.all(
+    queuePlayers.map((player) => api("/quick-match/status", { token: player.token })),
+  );
+  if (allMatched.every((res, i) => res.status === 200 && res.data.roomId === quickRoomId && res.data.inQueue === false)) {
+    ok("all four queued players see the same matched room");
+  } else {
+    fail("matched room status", JSON.stringify(allMatched.map((r) => r.data)));
+  }
+  {
+    const outsider = await api("/quick-match/status", { token: host.token });
+    if (outsider.data?.inQueue === false && !outsider.data.roomId) ok("outsider is not in the queue");
+    else fail("outsider queue status", JSON.stringify(outsider.data));
+  }
+  {
+    const again = await api("/quick-match/join", { method: "POST", token: queuePlayers[0].token });
+    if (again.status === 400) ok("re-join while seated in a room rejected");
+    else fail("queued player already in a room should 400", `got ${again.status}`);
+  }
+  if (quickRoomId) {
+    const state = await api(`/tables/${quickRoomId}/state`, { token: queuePlayers[0].token });
+    if (state.status === 200 && state.data.hand?.length === 13 && state.data.awaitingTrump === true) {
+      ok("quick-match table auto-dealt a hand");
+    } else {
+      fail("quick-match table state", JSON.stringify(state.data).slice(0, 200));
+    }
+  }
+}
+
+// --- 13. spectating: live tables list + redacted spectator view ----------------
+const spectator = await loginGuest("تماشاچی");
+if (quickRoomId) {
+  const tables = await api("/tables", { token: spectator.token });
+  const entry = tables.data?.find((item) => item.id === quickRoomId);
+  if (tables.status === 200 && entry && entry.playerNames?.length === 4) {
+    ok("live tables list includes the quick-match room");
+  } else {
+    fail("live tables list", JSON.stringify(tables.data).slice(0, 200));
+  }
+  const view = await api(`/tables/${quickRoomId}/state`, { token: spectator.token });
+  if (view.status === 200 && view.data.isSpectator === true && view.data.hand?.length === 0) {
+    ok("spectator view: isSpectator + empty hand");
+  } else {
+    fail("spectator view", JSON.stringify(view.data).slice(0, 200));
+  }
+  const specChat = await api(`/tables/${quickRoomId}/chat`, { method: "POST", token: spectator.token, body: { text: "سلام" } });
+  if (specChat.status === 403) ok("spectator chat rejected");
+  else fail("spectator chat should 403", `got ${specChat.status}`);
+  const specPlay = await api(`/tables/${quickRoomId}/play`, { method: "POST", token: spectator.token, body: { cardId: "x" } });
+  if (specPlay.status === 400 || specPlay.status === 403) ok("spectator play rejected");
+  else fail("spectator play should be rejected", `got ${specPlay.status}`);
+  const specRematch = await api(`/tables/${quickRoomId}/rematch`, { method: "POST", token: spectator.token });
+  if (specRematch.status === 403) ok("spectator rematch rejected");
+  else fail("spectator rematch should 403", `got ${specRematch.status}`);
+}
+
+// --- 14. table chat: broadcast + validation + rate limit ------------------------
+if (quickRoomId) {
+  const empty = await api(`/tables/${quickRoomId}/chat`, { method: "POST", token: queuePlayers[1].token, body: { text: "   " } });
+  if (empty.status === 400) ok("empty chat message rejected");
+  else fail("empty chat should 400", `got ${empty.status}`);
+
+  const send = await api(`/tables/${quickRoomId}/chat`, { method: "POST", token: queuePlayers[0].token, body: { text: "سلام رفقا" } });
+  const seen = await api(`/tables/${quickRoomId}/state`, { token: queuePlayers[2].token });
+  const lastFromP0 = send.status === 200 && send.data.chatMessages?.some(
+    (m) => m.playerId === queuePlayers[0].player.id && m.text === "سلام رفقا",
+  );
+  const visibleToOthers = (seen.data.chatMessages ?? []).some((m) => m.text === "سلام رفقا");
+  if (lastFromP0 && visibleToOthers) ok("chat broadcasts to every seated player");
+  else fail("chat broadcast", JSON.stringify(seen.data.chatMessages));
+
+  let rateLimited = false;
+  for (let i = 0; i < 6; i += 1) {
+    const burst = await api(`/tables/${quickRoomId}/chat`, { method: "POST", token: queuePlayers[3].token, body: { text: `تست ${i}` } });
+    if (burst.status === 429) { rateLimited = true; break; }
+  }
+  if (rateLimited) ok("chat rate limit trips after 5 quick messages");
+  else fail("chat rate limit did not trigger");
+}
+
+// --- 15. cleanup: finish quick-match hand and leave -----------------------------
+if (quickRoomId) {
+  const qById = Object.fromEntries(queuePlayers.map((p) => [p.player.id, p]));
+  let state = (await api(`/tables/${quickRoomId}/state`, { token: queuePlayers[0].token })).data;
+  if (state.awaitingTrump && state.hakemId) {
+    const hakem = qById[state.hakemId];
+    const res = await api(`/tables/${quickRoomId}/trump`, { method: "POST", token: hakem.token, body: { suit: "گشنیز" } });
+    if (res.status === 200) state = res.data;
+  }
+  let guard = 0;
+  while (state.status !== "پایان دست" && guard++ < 80) {
+    const actor = qById[state.currentTurn];
+    if (!actor) break;
+    const actorState = (await api(`/tables/${quickRoomId}/state`, { token: actor.token })).data;
+    const ledSuit = actorState.ledSuit;
+    const hand = actorState.hand ?? [];
+    const legal = ledSuit && hand.some((card) => card.suit === ledSuit)
+      ? hand.filter((card) => card.suit === ledSuit)
+      : hand;
+    if (legal.length === 0) break;
+    const res = await api(`/tables/${quickRoomId}/play`, { method: "POST", token: actor.token, body: { cardId: legal[0].id } });
+    if (res.status !== 200) break;
+    state = res.data;
+  }
+  for (const player of queuePlayers) {
+    await api(`/rooms/${quickRoomId}/leave`, { method: "POST", token: player.token });
+  }
+  const list = await api("/rooms", { token: host.token });
+  if (!list.data.some((room) => room.id === quickRoomId)) ok("quick-match room cleaned up after everyone left");
+  else fail("quick-match room should be deleted when empty");
+}
+
+// --- 16. daily rewards: claim, same-day idempotence, streak day progression ------
+{
+  const fresh = await loginGuest("جمع‌کننده سکه");
+  const first = await api("/rewards/daily", { method: "POST", token: fresh.token });
+  if (first.status === 200 && first.data.claimed === true && first.data.day === 1) ok("daily reward claim (day 1)");
+  else fail("daily reward claim", JSON.stringify(first.data));
+  const me1 = await api("/profile/me", { token: fresh.token });
+  const again = await api("/rewards/daily", { method: "POST", token: fresh.token });
+  const me2 = await api("/profile/me", { token: fresh.token });
+  if (again.data.claimed === true && me2.data.coins === me1.data.coins) ok("same-day repeat claim is idempotent");
+  else fail("repeat claim should not double-pay", `${me1.data.coins} -> ${me2.data.coins}`);
+}
+
 console.log(failures === 0 ? "\nALL CHECKS PASSED ✅" : `\n${failures} CHECK(S) FAILED ❌`);
 process.exit(failures === 0 ? 0 : 1);

@@ -8,7 +8,7 @@ A Persian-first Telegram Hokm arena with live rooms, player progression, daily r
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
+- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only; run once after deploying Phase 4 to create `player_rewards`)
 - Required env: `DATABASE_URL` — Postgres connection string
 
 ## Stack
@@ -38,7 +38,7 @@ A Persian-first Telegram Hokm arena with live rooms, player progression, daily r
 
 ## Product
 
-The current phase includes an RTL lobby, daily reward claim, open-room browsing and creation, ranking preview, player progression profile, a playable 52-card/13-trick table with legal follow-suit play, rotating leaders, server-backed AI replies, and live table events, PostgreSQL-backed profile and match snapshots when configured, rematch support, table chat, a rotating cosmetics shop with ownership and purchases, an optional Telegram polling bot, and a Render free-tier deployment blueprint.
+The finished product includes an RTL lobby, persistent daily-reward streaks, open-room browsing and creation, ranking preview, player progression profile, a playable 52-card/13-trick table with legal follow-suit play, rotating leaders, and live table events; real Telegram/guest accounts, server-authoritative 4-player matches with redacted views, SSE live updates and presence, rematch support; live table chat with rate limiting, a quick-match queue that auto-starts a table once four players wait, a live-tables list with spectating; a rotating cosmetics shop with ownership and purchases; an optional Telegram polling bot; and a single-service Render free-tier deployment blueprint.
 
 ## User preferences
 

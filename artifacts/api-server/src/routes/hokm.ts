@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Response } from "express";
 import {
   deleteRoom,
+  findRewardState,
   hydrateAllMatches,
   hydrateRooms,
   initPersistence,
@@ -8,6 +9,7 @@ import {
   listPersistedProfiles,
   removeRoomMember,
   saveInventoryItem,
+  saveRewardState,
   saveProfile,
   saveRoom,
   saveSession,
@@ -38,6 +40,12 @@ import {
   PurchaseShopItemParams,
   PurchaseShopItemResponse,
   GetShopCatalogResponse,
+  GetQuickMatchStatusResponse,
+  JoinQuickMatchResponse,
+  LeaveQuickMatchResponse,
+  ListLiveTablesResponse,
+  SendTableChatBody,
+  SendTableChatResponse,
   SetRoomReadyBody,
   SetRoomReadyParams,
   StartRoomParams,
@@ -53,9 +61,11 @@ import {
   chooseTrump,
   createMatch,
   getMatch,
+  isSeated,
   liveMatchCount,
   PlayError,
   playCard,
+  pushChat,
   putMatch,
   rematch,
   removeMatch,
@@ -63,11 +73,24 @@ import {
   viewFor,
   type MatchState,
 } from "../game/matches";
+import {
+  hasFullBatch,
+  isInQueue,
+  joinQueue,
+  leaveQueue,
+  markMatched,
+  queueCount,
+  statusFor,
+  takeBatch,
+} from "../game/quickmatch";
 import { isOnline, markSeen, onlineCount, onPresenceChange } from "../presence";
 import {
   attachLobbyStream,
+  attachQuickMatchStream,
   attachRoomStream,
   attachTableStream,
+  broadcastLobby,
+  broadcastQuickMatch,
   broadcastRoom,
   broadcastTable,
 } from "../realtime";
@@ -133,10 +156,27 @@ const pushActivity = (text: string) => {
 const roomCode = () => Math.random().toString(36).slice(2, 8).toUpperCase();
 
 const todayKey = () => new Date().toISOString().slice(0, 10);
+const PERSIAN_DIGITS = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷"];
+const formatDayNumber = (day: number) => PERSIAN_DIGITS[day - 1] ?? String(day);
 
-function rewardFor(playerId: string): DailyRewardState {
+async function rewardFor(playerId: string): Promise<DailyRewardState> {
   const today = todayKey();
-  const existing = dailyRewards.get(playerId);
+  let existing = dailyRewards.get(playerId);
+  if (!existing) {
+    const persisted = await findRewardState(playerId);
+    if (persisted) {
+      existing = {
+        day: persisted.day,
+        totalDays: 7,
+        claimed: true,
+        rewardCoins: 0,
+        label: "",
+        nextReward: 0,
+        claimedDate: persisted.claimedDate,
+      };
+      dailyRewards.set(playerId, existing);
+    }
+  }
   if (existing && existing.claimedDate === today) {
     return existing;
   }
@@ -602,7 +642,7 @@ router.get("/rankings", requireAuth, async (req, res) => {
 
 router.get("/rewards/daily", requireAuth, async (req, res) => {
   const request = req as AuthedRequest;
-  const reward = rewardFor(request.player!.id);
+  const reward = await rewardFor(request.player!.id);
   dailyRewards.set(request.player!.id, reward);
   res.json(GetDailyRewardResponse.parse(reward));
 });
@@ -610,13 +650,15 @@ router.get("/rewards/daily", requireAuth, async (req, res) => {
 router.post("/rewards/daily", requireAuth, async (req, res) => {
   const request = req as AuthedRequest;
   const player = request.player!;
-  const reward = rewardFor(player.id);
+  const reward = await rewardFor(player.id);
   if (!reward.claimed) {
     reward.claimed = true;
     reward.claimedDate = todayKey();
     player.coins += reward.rewardCoins;
     dailyRewards.set(player.id, reward);
+    await saveRewardState({ playerId: player.id, day: reward.day, claimedDate: reward.claimedDate });
     await saveProfile(player);
+    pushActivity(`${player.displayName} پاداش روز ${formatDayNumber(reward.day)} را گرفت`);
   }
   res.json(ClaimDailyRewardResponse.parse(reward));
 });
@@ -814,6 +856,155 @@ router.post("/shop/items/:itemId/purchase", requireAuth, async (req, res) => {
       message: `آیتم «${item.name}» به کلکسیون شما اضافه شد.`,
     }),
   );
+});
+
+// --- Live tables (spectating) ----------------------------------------------
+
+router.get("/tables", requireAuth, (_req, res) => {
+  const live = rooms
+    .map((room) => ({ room, match: getMatch(room.id) }))
+    .filter(({ match }) => match && (match.status === "در جریان" || match.awaitingTrump))
+    .map(({ room, match }) => ({
+      id: room.id,
+      roomName: room.name,
+      code: room.code,
+      mode: room.mode,
+      stake: room.stake,
+      status: match!.status,
+      playerNames: match!.players.map((player) => player.name),
+      trick: match!.trick,
+      teamScores: { ...match!.teamScores },
+    }));
+  res.json(ListLiveTablesResponse.parse(live));
+});
+
+// --- Table chat --------------------------------------------------------------
+
+const chatRate = new Map<string, number[]>();
+const CHAT_WINDOW_MS = 10_000;
+const CHAT_MAX_PER_WINDOW = 5;
+const CHAT_MAX_LENGTH = 280;
+
+function withinChatRate(playerId: string): boolean {
+  const now = Date.now();
+  const stamps = (chatRate.get(playerId) ?? []).filter((stamp) => now - stamp < CHAT_WINDOW_MS);
+  stamps.push(now);
+  chatRate.set(playerId, stamps);
+  return stamps.length <= CHAT_MAX_PER_WINDOW;
+}
+
+router.post("/tables/:tableId/chat", requireAuth, (req, res) => {
+  const request = req as AuthedRequest;
+  const params = GetTableStateParams.parse(req.params);
+  const body = SendTableChatBody.parse(req.body);
+  const match = getMatch(params.tableId);
+  if (!match) {
+    res.status(404).json({ error: "Table not found" });
+    return;
+  }
+  const player = request.player!;
+  if (!isSeated(match, player.id)) {
+    res.status(403).json({ error: "Only seated players can chat at this table" });
+    return;
+  }
+  const text = (body.text ?? "").trim().slice(0, CHAT_MAX_LENGTH);
+  if (!text) {
+    res.status(400).json({ error: "Chat message cannot be empty" });
+    return;
+  }
+  if (!withinChatRate(player.id)) {
+    res.status(429).json({ error: "آهسته‌تر! چند لحظه صبر کن و دوباره بنویس." });
+    return;
+  }
+  pushChat(match, player.id, player.displayName, text);
+  putMatch(match);
+  broadcastMatch(match);
+  res.json(SendTableChatResponse.parse(viewFor(match, player.id, isOnline)));
+});
+
+// --- Quick match --------------------------------------------------------------
+
+let quickMatchCounter = 0;
+
+function broadcastQueue() {
+  broadcastQuickMatch((playerId) => GetQuickMatchStatusResponse.parse(statusFor(playerId)));
+}
+
+async function tryQuickMatch() {
+  while (hasFullBatch()) {
+    const batch = takeBatch();
+    const host = batch[0];
+    const room: Room = {
+      id: `room-${Date.now()}-qm${++quickMatchCounter}`,
+      code: roomCode(),
+      name: `بازی سریع ${new Intl.NumberFormat("fa-IR").format(quickMatchCounter)}`,
+      mode: "بازی سریع",
+      stake: 0,
+      host: host.playerName,
+      hostPlayerId: host.playerId,
+      players: batch.length,
+      maxPlayers: 4,
+      status: "در حال بازی",
+      createdAt: new Date().toISOString(),
+      members: batch.map((entry, index) => ({
+        playerId: entry.playerId,
+        displayName: entry.playerName,
+        seat: index,
+        ready: true,
+        connected: isOnline(entry.playerId),
+      })),
+    };
+    rooms.unshift(room);
+    const match = createMatch({
+      tableId: room.id,
+      roomName: room.name,
+      code: room.code,
+      mode: room.mode,
+      stake: room.stake,
+      members: room.members,
+    });
+    putMatch(match);
+    await persistRoom(room);
+    markMatched(batch.map((entry) => entry.playerId), room.id);
+    pushActivity(`یک بازی سریع با کد ${room.code} شروع شد`);
+    broadcastRoom(room.id, () => roomSnapshot(room));
+    broadcastLobby(() => rooms.map(roomSnapshot));
+  }
+  broadcastQueue();
+}
+
+router.post("/quick-match/join", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const player = request.player!;
+  if (rooms.some((room) => room.members.some((member) => member.playerId === player.id))) {
+    res.status(400).json({ error: "اول از اتاق فعلی‌ات خارج شو." });
+    return;
+  }
+  joinQueue(player.id, player.displayName);
+  await tryQuickMatch();
+  res.json(JoinQuickMatchResponse.parse(statusFor(player.id)));
+});
+
+router.post("/quick-match/leave", requireAuth, (_req, res) => {
+  const request = _req as AuthedRequest;
+  leaveQueue(request.player!.id);
+  broadcastQueue();
+  res.json(LeaveQuickMatchResponse.parse(statusFor(request.player!.id)));
+});
+
+router.get("/quick-match/status", requireAuth, (req, res) => {
+  const request = req as AuthedRequest;
+  res.json(GetQuickMatchStatusResponse.parse(statusFor(request.player!.id)));
+});
+
+router.get("/quick-match/events", requireAuth, (req, res) => {
+  const request = req as AuthedRequest;
+  const playerId = request.player!.id;
+  attachQuickMatchStream(playerId, res, (stream) => {
+    stream.write(
+      `event: quick-match\ndata: ${JSON.stringify(GetQuickMatchStatusResponse.parse(statusFor(playerId)))}\n\n`,
+    );
+  });
 });
 
 // --- Helper used by the Telegram bot ---------------------------------------

@@ -12,9 +12,22 @@ Since Phase 3, the API service can also host the built frontend directly
 single service is enough for a minimal free-tier deployment. The two-service
 blueprint remains the default.
 
-Phase 3 also added real player accounts (Telegram + guest), real 4-player
-rooms, a server-authoritative match engine, SSE live updates and presence.
-See `docs/phase-3-report.md`.
+Phase 3 added real player accounts (Telegram + guest), real 4-player
+rooms, a server-authoritative match engine, SSE live updates and presence
+(`docs/phase-3-report.md`).
+
+Phase 4 (final) added live table chat, a quick-match queue that auto-starts a
+table once four players wait, a live-tables list with spectating, and
+persistent daily-reward streaks (`docs/phase-4-report.md`).
+
+After deploying Phase 4, run the database migration once so the new
+`player_rewards` table is created:
+
+```text
+pnpm --filter @workspace/db run push
+```
+
+(Only when `DATABASE_URL` is set; without it the server runs in-memory.)
 
 ## 1. Create the Telegram bot
 

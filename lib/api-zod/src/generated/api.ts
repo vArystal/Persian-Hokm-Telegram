@@ -111,6 +111,152 @@ export const StreamRoomEventsResponse = zod.unknown()
 
 
 /**
+ * @summary List live tables so players can spectate
+ */
+export const ListLiveTablesResponseItem = zod.object({
+  "id": zod.string(),
+  "roomName": zod.string(),
+  "code": zod.string(),
+  "mode": zod.string(),
+  "stake": zod.number().int(),
+  "status": zod.string(),
+  "playerNames": zod.array(zod.string()),
+  "trick": zod.number().int(),
+  "teamScores": zod.object({
+  "blue": zod.number().int(),
+  "red": zod.number().int()
+})
+})
+export const ListLiveTablesResponse = zod.array(ListLiveTablesResponseItem)
+
+
+/**
+ * @summary Send a chat message to everyone seated at the table
+ */
+export const SendTableChatParams = zod.object({
+  "tableId": zod.coerce.string()
+})
+
+export const SendTableChatBody = zod.object({
+  "text": zod.string()
+})
+
+export const SendTableChatResponse = zod.object({
+  "id": zod.string(),
+  "roomName": zod.string(),
+  "code": zod.string(),
+  "you": zod.string(),
+  "isSpectator": zod.boolean(),
+  "chatMessages": zod.array(zod.object({
+  "playerId": zod.string(),
+  "playerName": zod.string(),
+  "text": zod.string(),
+  "at": zod.string()
+})),
+  "roomId": zod.string(),
+  "hakemId": zod.string().nullable(),
+  "awaitingTrump": zod.boolean(),
+  "handCounts": zod.array(zod.object({
+  "playerId": zod.string(),
+  "seat": zod.number().int(),
+  "count": zod.number().int()
+})),
+  "winners": zod.string().nullable(),
+  "hand": zod.array(zod.object({
+  "id": zod.string(),
+  "rank": zod.string(),
+  "suit": zod.string(),
+  "color": zod.string()
+})),
+  "players": zod.array(zod.object({
+  "playerId": zod.string(),
+  "name": zod.string(),
+  "seat": zod.number().int(),
+  "team": zod.string(),
+  "connected": zod.boolean(),
+  "isHakem": zod.boolean(),
+  "cardCount": zod.number().int()
+})),
+  "trumpSuit": zod.string().nullable(),
+  "currentTurn": zod.string().nullable(),
+  "leaderId": zod.string().nullable(),
+  "ledSuit": zod.string().nullable(),
+  "trick": zod.number().int(),
+  "totalTricks": zod.number().int(),
+  "teamScores": zod.object({
+  "blue": zod.number().int(),
+  "red": zod.number().int()
+}),
+  "lastPlayed": zod.array(zod.object({
+  "card": zod.object({
+  "id": zod.string(),
+  "rank": zod.string(),
+  "suit": zod.string(),
+  "color": zod.string()
+}),
+  "playerId": zod.string(),
+  "playerName": zod.string()
+})),
+  "currentTrick": zod.array(zod.object({
+  "card": zod.object({
+  "id": zod.string(),
+  "rank": zod.string(),
+  "suit": zod.string(),
+  "color": zod.string()
+}),
+  "playerId": zod.string(),
+  "playerName": zod.string()
+})),
+  "status": zod.string()
+})
+
+
+/**
+ * @summary Join the quick-match queue for a fast 4-player game
+ */
+export const JoinQuickMatchResponse = zod.object({
+  "inQueue": zod.boolean(),
+  "playersInQueue": zod.number().int(),
+  "playersNeeded": zod.number().int(),
+  "position": zod.number().int().nullable(),
+  "roomId": zod.string().nullable(),
+  "joinedAt": zod.string().nullable()
+})
+
+
+/**
+ * @summary Leave the quick-match queue
+ */
+export const LeaveQuickMatchResponse = zod.object({
+  "inQueue": zod.boolean(),
+  "playersInQueue": zod.number().int(),
+  "playersNeeded": zod.number().int(),
+  "position": zod.number().int().nullable(),
+  "roomId": zod.string().nullable(),
+  "joinedAt": zod.string().nullable()
+})
+
+
+/**
+ * @summary Read the current quick-match queue status
+ */
+export const GetQuickMatchStatusResponse = zod.object({
+  "inQueue": zod.boolean(),
+  "playersInQueue": zod.number().int(),
+  "playersNeeded": zod.number().int(),
+  "position": zod.number().int().nullable(),
+  "roomId": zod.string().nullable(),
+  "joinedAt": zod.string().nullable()
+})
+
+
+/**
+ * @summary Stream quick-match queue updates
+ */
+export const StreamQuickMatchEventsResponse = zod.unknown()
+
+
+/**
  * @summary The hakem declares the trump suit for the hand
  */
 export const ChooseTrumpParams = zod.object({
@@ -129,6 +275,13 @@ export const ChooseTrumpResponse = zod.object({
   "roomName": zod.string(),
   "code": zod.string(),
   "you": zod.string(),
+  "isSpectator": zod.boolean(),
+  "chatMessages": zod.array(zod.object({
+  "playerId": zod.string(),
+  "playerName": zod.string(),
+  "text": zod.string(),
+  "at": zod.string()
+})),
   "roomId": zod.string(),
   "hakemId": zod.string().nullable(),
   "awaitingTrump": zod.boolean(),
@@ -501,6 +654,13 @@ export const GetTableStateResponse = zod.object({
   "roomName": zod.string(),
   "code": zod.string(),
   "you": zod.string(),
+  "isSpectator": zod.boolean(),
+  "chatMessages": zod.array(zod.object({
+  "playerId": zod.string(),
+  "playerName": zod.string(),
+  "text": zod.string(),
+  "at": zod.string()
+})),
   "roomId": zod.string(),
   "hakemId": zod.string().nullable(),
   "awaitingTrump": zod.boolean(),
@@ -581,6 +741,13 @@ export const RematchTableResponse = zod.object({
   "roomName": zod.string(),
   "code": zod.string(),
   "you": zod.string(),
+  "isSpectator": zod.boolean(),
+  "chatMessages": zod.array(zod.object({
+  "playerId": zod.string(),
+  "playerName": zod.string(),
+  "text": zod.string(),
+  "at": zod.string()
+})),
   "roomId": zod.string(),
   "hakemId": zod.string().nullable(),
   "awaitingTrump": zod.boolean(),
@@ -658,6 +825,13 @@ export const PlayCardResponse = zod.object({
   "roomName": zod.string(),
   "code": zod.string(),
   "you": zod.string(),
+  "isSpectator": zod.boolean(),
+  "chatMessages": zod.array(zod.object({
+  "playerId": zod.string(),
+  "playerName": zod.string(),
+  "text": zod.string(),
+  "at": zod.string()
+})),
   "roomId": zod.string(),
   "hakemId": zod.string().nullable(),
   "awaitingTrump": zod.boolean(),

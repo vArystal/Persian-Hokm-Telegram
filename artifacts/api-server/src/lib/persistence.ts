@@ -34,6 +34,12 @@ export type RoomMemberSnapshot = {
   connected: boolean;
 };
 
+export type RewardStateSnapshot = {
+  playerId: string;
+  day: number;
+  claimedDate: string;
+};
+
 export type RoomSnapshot = {
   id: string;
   code: string;
@@ -423,5 +429,44 @@ export async function removeRoomMember(roomId: string, playerId: string) {
       .where(and(eq(database.roomMembers.roomId, roomId), eq(database.roomMembers.playerId, playerId)));
   } catch (error) {
     logger.warn({ err: error }, "Room member removal failed");
+  }
+}
+
+/** Load the persisted daily-reward streak for a player (last claim). */
+export async function findRewardState(
+  playerId: string,
+): Promise<RewardStateSnapshot | null> {
+  if (!database) return null;
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.playerRewards)
+      .where(eq(database.playerRewards.playerId, playerId))
+      .limit(1);
+    if (!rows[0]) return null;
+    return {
+      playerId: rows[0].playerId,
+      day: rows[0].day,
+      claimedDate: rows[0].claimedDate,
+    };
+  } catch (error) {
+    logger.warn({ err: error }, "Reward state lookup failed");
+    return null;
+  }
+}
+
+/** Persist the daily-reward streak so it survives restarts. */
+export async function saveRewardState(state: RewardStateSnapshot) {
+  if (!database) return;
+  try {
+    await database.db
+      .insert(database.playerRewards)
+      .values(state)
+      .onConflictDoUpdate({
+        target: database.playerRewards.playerId,
+        set: { day: state.day, claimedDate: state.claimedDate, updatedAt: new Date() },
+      });
+  } catch (error) {
+    logger.warn({ err: error }, "Reward state save failed");
   }
 }

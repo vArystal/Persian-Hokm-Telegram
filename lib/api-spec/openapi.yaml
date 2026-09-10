@@ -131,6 +131,112 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /tables:
+    get:
+      operationId: listLiveTables
+      tags: [gameplay]
+      summary: List live tables so players can spectate
+      responses:
+        "200":
+          description: Live tables
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TableSummary"
+  /tables/{tableId}/chat:
+    post:
+      operationId: sendTableChat
+      tags: [gameplay]
+      summary: Send a chat message to everyone seated at the table
+      parameters:
+        - $ref: "#/components/parameters/TableId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TableChatInput"
+      responses:
+        "200":
+          description: Updated table state including the new chat history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameTableState"
+        "403":
+          description: Only seated players can chat at this table
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Table not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Chat rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /quick-match/join:
+    post:
+      operationId: joinQuickMatch
+      tags: [matchmaking]
+      summary: Join the quick-match queue for a fast 4-player game
+      responses:
+        "200":
+          description: Current quick-match status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuickMatchStatus"
+        "400":
+          description: Already seated in another room
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /quick-match/leave:
+    post:
+      operationId: leaveQuickMatch
+      tags: [matchmaking]
+      summary: Leave the quick-match queue
+      responses:
+        "200":
+          description: Current quick-match status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuickMatchStatus"
+  /quick-match/status:
+    get:
+      operationId: getQuickMatchStatus
+      tags: [matchmaking]
+      summary: Read the current quick-match queue status
+      responses:
+        "200":
+          description: Current quick-match status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuickMatchStatus"
+  /quick-match/events:
+    get:
+      operationId: streamQuickMatchEvents
+      tags: [matchmaking]
+      summary: Stream quick-match queue updates
+      responses:
+        "200":
+          description: Server-sent quick-match events
+          content:
+            text/event-stream:
+              schema:
+                type: string
   /tables/{tableId}/trump:
     post:
       operationId: chooseTrump
@@ -691,6 +797,56 @@ components:
         connected: { type: boolean }
         isHakem: { type: boolean }
         cardCount: { type: integer }
+    TableChatMessage:
+      type: object
+      required: [playerId, playerName, text, at]
+      properties:
+        playerId: { type: string }
+        playerName: { type: string }
+        text: { type: string }
+        at: { type: string }
+    TableChatInput:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string }
+    TableSummary:
+      type: object
+      required: [id, roomName, code, mode, stake, status, playerNames, trick, teamScores]
+      properties:
+        id: { type: string }
+        roomName: { type: string }
+        code: { type: string }
+        mode: { type: string }
+        stake: { type: integer }
+        status: { type: string }
+        playerNames:
+          type: array
+          items:
+            type: string
+        trick: { type: integer }
+        teamScores:
+          type: object
+          required: [blue, red]
+          properties:
+            blue: { type: integer }
+            red: { type: integer }
+    QuickMatchStatus:
+      type: object
+      required: [inQueue, playersInQueue, playersNeeded, position, roomId, joinedAt]
+      properties:
+        inQueue: { type: boolean }
+        playersInQueue: { type: integer }
+        playersNeeded: { type: integer }
+        position:
+          type: integer
+          nullable: true
+        roomId:
+          type: string
+          nullable: true
+        joinedAt:
+          type: string
+          nullable: true
     PlayedCard:
       type: object
       required: [card, playerId, playerName]
@@ -723,11 +879,18 @@ components:
         - awaitingTrump
         - handCounts
         - winners
+        - isSpectator
+        - chatMessages
       properties:
         id: { type: string }
         roomName: { type: string }
         code: { type: string }
         you: { type: string }
+        isSpectator: { type: boolean }
+        chatMessages:
+          type: array
+          items:
+            $ref: "#/components/schemas/TableChatMessage"
         roomId: { type: string }
         hakemId:
           type: string

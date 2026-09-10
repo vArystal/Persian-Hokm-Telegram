@@ -86,9 +86,17 @@ export const playerSessions = pgTable(
   }),
 );
 
+export const playerRewards = pgTable("player_rewards", {
+  playerId: text("player_id").primaryKey(),
+  day: integer("day").notNull().default(1),
+  claimedDate: text("claimed_date").notNull().default(""),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type PlayerProfile = typeof playerProfiles.$inferSelect;
 export type PlayerSession = typeof playerSessions.$inferSelect;
 export type GameMatch = typeof gameMatches.$inferSelect;
 export type ShopInventoryItem = typeof shopInventory.$inferSelect;
 export type GameRoom = typeof gameRooms.$inferSelect;
 export type RoomMember = typeof roomMembers.$inferSelect;
+export type PlayerReward = typeof playerRewards.$inferSelect;

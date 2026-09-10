@@ -30,6 +30,7 @@ import type {
   LobbySummary,
   PlayCardInput,
   PlayerProfile,
+  QuickMatchStatus,
   RankingEntry,
   Room,
   RoomInput,
@@ -37,6 +38,8 @@ import type {
   ShopItem,
   ShopPurchaseInput,
   ShopPurchaseResult,
+  TableChatInput,
+  TableSummary,
   TelegramAuthInput,
   TrumpInput
 } from './api.schemas';
@@ -423,6 +426,451 @@ export function useStreamRoomEvents<TData = Awaited<ReturnType<typeof streamRoom
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getStreamRoomEventsQueryOptions(roomId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListLiveTablesUrl = () => {
+
+
+
+
+  return `/api/tables`
+}
+
+/**
+ * @summary List live tables so players can spectate
+ */
+export const listLiveTables = async ( options?: Parameters<typeof customFetch>[1]): Promise<TableSummary[]> => {
+
+  return customFetch<TableSummary[]>(getListLiveTablesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListLiveTablesQueryKey = () => {
+    return [
+    `/api/tables`
+    ] as const;
+    }
+
+
+export const getListLiveTablesQueryOptions = <TData = Awaited<ReturnType<typeof listLiveTables>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLiveTables>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListLiveTablesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLiveTables>>> = ({ signal }) => listLiveTables({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listLiveTables>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListLiveTablesQueryResult = NonNullable<Awaited<ReturnType<typeof listLiveTables>>>
+export type ListLiveTablesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List live tables so players can spectate
+ */
+
+export function useListLiveTables<TData = Awaited<ReturnType<typeof listLiveTables>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLiveTables>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListLiveTablesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSendTableChatUrl = (tableId: string,) => {
+
+
+
+
+  return `/api/tables/${tableId}/chat`
+}
+
+/**
+ * @summary Send a chat message to everyone seated at the table
+ */
+export const sendTableChat = async (tableId: string,
+    tableChatInput: TableChatInput, options?: Parameters<typeof customFetch>[1]): Promise<GameTableState> => {
+
+  return customFetch<GameTableState>(getSendTableChatUrl(tableId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(tableChatInput)
+  }
+);}
+
+
+
+
+
+export const getSendTableChatMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendTableChat>>, TError,{tableId: string;data: BodyType<TableChatInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendTableChat>>, TError,{tableId: string;data: BodyType<TableChatInput>}, TContext> => {
+
+const mutationKey = ['sendTableChat'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendTableChat>>, {tableId: string;data: BodyType<TableChatInput>}> = (props) => {
+          const {tableId,data} = props ?? {};
+
+          return  sendTableChat(tableId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendTableChatMutationResult = NonNullable<Awaited<ReturnType<typeof sendTableChat>>>
+    export type SendTableChatMutationBody = BodyType<TableChatInput>
+    export type SendTableChatMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Send a chat message to everyone seated at the table
+ */
+export const useSendTableChat = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendTableChat>>, TError,{tableId: string;data: BodyType<TableChatInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof sendTableChat>>,
+        TError,
+        {tableId: string;data: BodyType<TableChatInput>},
+        TContext
+      > => {
+      return useMutation(getSendTableChatMutationOptions(options));
+    }
+
+export const getJoinQuickMatchUrl = () => {
+
+
+
+
+  return `/api/quick-match/join`
+}
+
+/**
+ * @summary Join the quick-match queue for a fast 4-player game
+ */
+export const joinQuickMatch = async ( options?: Parameters<typeof customFetch>[1]): Promise<QuickMatchStatus> => {
+
+  return customFetch<QuickMatchStatus>(getJoinQuickMatchUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getJoinQuickMatchMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinQuickMatch>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof joinQuickMatch>>, TError,void, TContext> => {
+
+const mutationKey = ['joinQuickMatch'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof joinQuickMatch>>, void> = () => {
+
+
+          return  joinQuickMatch(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type JoinQuickMatchMutationResult = NonNullable<Awaited<ReturnType<typeof joinQuickMatch>>>
+
+    export type JoinQuickMatchMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Join the quick-match queue for a fast 4-player game
+ */
+export const useJoinQuickMatch = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinQuickMatch>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof joinQuickMatch>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getJoinQuickMatchMutationOptions(options));
+    }
+
+export const getLeaveQuickMatchUrl = () => {
+
+
+
+
+  return `/api/quick-match/leave`
+}
+
+/**
+ * @summary Leave the quick-match queue
+ */
+export const leaveQuickMatch = async ( options?: Parameters<typeof customFetch>[1]): Promise<QuickMatchStatus> => {
+
+  return customFetch<QuickMatchStatus>(getLeaveQuickMatchUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getLeaveQuickMatchMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof leaveQuickMatch>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof leaveQuickMatch>>, TError,void, TContext> => {
+
+const mutationKey = ['leaveQuickMatch'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof leaveQuickMatch>>, void> = () => {
+
+
+          return  leaveQuickMatch(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LeaveQuickMatchMutationResult = NonNullable<Awaited<ReturnType<typeof leaveQuickMatch>>>
+
+    export type LeaveQuickMatchMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Leave the quick-match queue
+ */
+export const useLeaveQuickMatch = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof leaveQuickMatch>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof leaveQuickMatch>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getLeaveQuickMatchMutationOptions(options));
+    }
+
+export const getGetQuickMatchStatusUrl = () => {
+
+
+
+
+  return `/api/quick-match/status`
+}
+
+/**
+ * @summary Read the current quick-match queue status
+ */
+export const getQuickMatchStatus = async ( options?: Parameters<typeof customFetch>[1]): Promise<QuickMatchStatus> => {
+
+  return customFetch<QuickMatchStatus>(getGetQuickMatchStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetQuickMatchStatusQueryKey = () => {
+    return [
+    `/api/quick-match/status`
+    ] as const;
+    }
+
+
+export const getGetQuickMatchStatusQueryOptions = <TData = Awaited<ReturnType<typeof getQuickMatchStatus>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getQuickMatchStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetQuickMatchStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getQuickMatchStatus>>> = ({ signal }) => getQuickMatchStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getQuickMatchStatus>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetQuickMatchStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getQuickMatchStatus>>>
+export type GetQuickMatchStatusQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Read the current quick-match queue status
+ */
+
+export function useGetQuickMatchStatus<TData = Awaited<ReturnType<typeof getQuickMatchStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getQuickMatchStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetQuickMatchStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getStreamQuickMatchEventsUrl = () => {
+
+
+
+
+  return `/api/quick-match/events`
+}
+
+/**
+ * @summary Stream quick-match queue updates
+ */
+export const streamQuickMatchEvents = async ( options?: Parameters<typeof customFetch>[1]): Promise<string> => {
+
+  return customFetch<string>(getStreamQuickMatchEventsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getStreamQuickMatchEventsQueryKey = () => {
+    return [
+    `/api/quick-match/events`
+    ] as const;
+    }
+
+
+export const getStreamQuickMatchEventsQueryOptions = <TData = Awaited<ReturnType<typeof streamQuickMatchEvents>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof streamQuickMatchEvents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getStreamQuickMatchEventsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof streamQuickMatchEvents>>> = ({ signal }) => streamQuickMatchEvents({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof streamQuickMatchEvents>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type StreamQuickMatchEventsQueryResult = NonNullable<Awaited<ReturnType<typeof streamQuickMatchEvents>>>
+export type StreamQuickMatchEventsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Stream quick-match queue updates
+ */
+
+export function useStreamQuickMatchEvents<TData = Awaited<ReturnType<typeof streamQuickMatchEvents>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof streamQuickMatchEvents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getStreamQuickMatchEventsQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

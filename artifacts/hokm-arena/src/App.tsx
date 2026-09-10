@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/reac
 import { Link, Route, Switch, useLocation, useParams, Router as WouterRouter } from 'wouter';
 import {
   ArrowLeft, ArrowUpLeft, BarChart3, Bell, CalendarDays, Check, ChevronRight,
-  CircleHelp, Coins, Crown, Gem, Home as HomeIcon, Info, LayoutGrid, Medal,
+  CircleHelp, Coins, Crown, Eye, Gem, Home as HomeIcon, Info, LayoutGrid, Medal,
   MessageCircle, MoreHorizontal, Plus, RefreshCw, Search, Settings, ShieldCheck,
   ShoppingBag, Spade, Sparkles, Swords, Target, Trophy, Users, X, Zap,
 } from 'lucide-react';
@@ -14,6 +14,8 @@ import {
   useGetMyProfile, useGetRoom, useGetShopCatalog, useGetTableState, useJoinRoom, useListRankings, useListRooms,
   useLeaveRoom, usePlayCard, usePurchaseShopItem, useRematchTable, useSetRoomReady, useStartRoom,
   useChooseTrump,
+  useGetQuickMatchStatus, useJoinQuickMatch, useLeaveQuickMatch, useListLiveTables, useSendTableChat,
+  getGetQuickMatchStatusQueryKey,
   setBaseUrl, setAuthTokenGetter,
 } from '@workspace/api-client-react';
 import { AuthProvider, LoginGate, readStoredToken, useAuth } from '@/auth';
@@ -117,6 +119,95 @@ function SectionHeader({ eyebrow, title, action }: { eyebrow?: string; title: st
   return <div className="mb-5 flex items-end justify-between gap-4"><div>{eyebrow && <div className="mb-1 text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]">{eyebrow}</div>}<h2 className="font-display text-2xl font-normal text-[hsl(var(--foreground))]">{title}</h2></div>{action}</div>;
 }
 
+type QuickMatchShape = {
+  inQueue: boolean;
+  playersInQueue: number;
+  playersNeeded: number;
+  position: number | null;
+  roomId: string | null;
+  joinedAt: string | null;
+};
+
+function QuickMatch({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {
+  const [, setLocation] = useLocation();
+  const queryClient = useQueryClient();
+  const statusQuery = useGetQuickMatchStatus({ query: { queryKey: getGetQuickMatchStatusQueryKey(), refetchInterval: 10000 } as any });
+  const join = useJoinQuickMatch();
+  const leave = useLeaveQuickMatch();
+  const [live, setLive] = useState<QuickMatchShape | undefined>();
+  const status: QuickMatchShape | undefined = live ?? statusQuery.data;
+
+  const applyStatus = (next: QuickMatchShape) => {
+    setLive(next);
+    queryClient.setQueryData(getGetQuickMatchStatusQueryKey(), next);
+  };
+
+  useEffect(() => {
+    const token = readStoredToken();
+    const query = token ? `?access_token=${encodeURIComponent(token)}` : '';
+    const source = new EventSource(`${apiBaseUrl}/api/quick-match/events${query}`);
+    source.addEventListener('quick-match', (event) => {
+      const next = JSON.parse((event as MessageEvent).data) as QuickMatchShape;
+      applyStatus(next);
+      if (!next.inQueue && next.roomId) {
+        source.close();
+        const roomId = next.roomId;
+        leave.mutate(undefined, {
+          onSuccess: () => {
+            queryClient.setQueryData(getGetQuickMatchStatusQueryKey(), { ...next, roomId: null });
+            setLocation(`/table/${roomId}`);
+          },
+        });
+      }
+    });
+    return () => source.close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const doJoin = () => join.mutate(undefined, {
+    onSuccess: (next) => { applyStatus(next); onFeedback('success', 'در صف بازی سریع قرار گرفتی؛ تا ۴ نفر دیگر...'); },
+    onError: (error) => onFeedback('error', errorText(error)),
+  });
+  const doLeave = () => leave.mutate(undefined, {
+    onSuccess: (next) => applyStatus(next),
+    onError: (error) => onFeedback('error', errorText(error)),
+  });
+
+  const matched = !status?.inQueue && !!status?.roomId;
+  return (
+    <section data-testid="panel-quick-match" className="reveal-2 rounded-2xl border border-[hsl(var(--primary)/.4)] bg-[hsl(var(--card))] p-5 shadow-lg shadow-[hsl(var(--primary)/.08)]">
+      <div className="mb-4 flex items-start justify-between">
+        <div>
+          <div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(var(--accent))]">ورود سریع</div>
+          <h2 className="font-display text-2xl">بازی سریع</h2>
+        </div>
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]"><Zap size={20} /></div>
+      </div>
+      {status?.inQueue ? (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between rounded-xl bg-[hsl(var(--muted))] px-3 py-2.5 text-xs font-bold">
+            <span data-testid="text-quick-match-position">جای تو در صف: {formatNumber(status.position ?? 0)}</span>
+            <span className="flex items-center gap-1.5 text-[hsl(var(--muted-foreground))]"><span className="pulse-dot h-2 w-2 rounded-full bg-[hsl(var(--primary))]" /> در جست‌وجوی بازیکن...</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-[hsl(var(--muted))]"><div className="h-full rounded-full bg-[hsl(var(--primary))] transition-all" style={{ width: `${Math.min(100, ((status.playersInQueue ?? 0) / (status.playersNeeded ?? 4)) * 100)}%` }} /></div>
+          <div className="text-[10px] text-[hsl(var(--muted-foreground))]">{formatNumber(status.playersInQueue ?? 0)} از {formatNumber(status.playersNeeded ?? 4)} بازیکن آماده است؛ با تکمیل صف، میز خودکار شروع می‌شود.</div>
+          <button data-testid="button-quick-match-leave" onClick={doLeave} disabled={leave.isPending} className="w-full rounded-xl border border-[hsl(var(--border))] px-4 py-2.5 text-xs font-bold text-[hsl(var(--muted-foreground))] disabled:opacity-50">انصراف از صف</button>
+        </div>
+      ) : matched ? (
+        <div className="space-y-3">
+          <div className="rounded-xl bg-[hsl(var(--primary)/.12)] px-3 py-2.5 text-xs font-bold text-[hsl(var(--primary))]">بازی پیدا شد! میز آماده است.</div>
+          <Link href={`/table/${status?.roomId}`} data-testid="link-quick-match-table" className="block rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-center text-xs font-extrabold text-[hsl(var(--primary-foreground))]">ورود به میز</Link>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-xs leading-6 text-[hsl(var(--muted-foreground))]">بدون معطلی؛ در صف بایست تا با سه بازیکن دیگر هم‌تیمی و حریف شوی و میز خودکار شروع شود.</p>
+          <button data-testid="button-quick-match-join" onClick={doJoin} disabled={join.isPending} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50"><Zap size={14} /> {join.isPending ? 'در حال اتصال...' : 'صف بازی سریع'}</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Home() {
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
   const profileQuery = useGetMyProfile();
@@ -124,6 +215,7 @@ function Home() {
   const roomsQuery = useListRooms();
   const rankingsQuery = useListRankings();
   const rewardQuery = useGetDailyReward();
+  const liveTablesQuery = useListLiveTables();
   const claimReward = useClaimDailyReward();
   const qc = useQueryClient();
   const profile = profileQuery.data;
@@ -131,6 +223,7 @@ function Home() {
   const rooms = roomsQuery.data ?? [];
   const rankings = rankingsQuery.data ?? [];
   const reward = rewardQuery.data;
+  const liveTables = liveTablesQuery.data ?? [];
   const claim = () => claimReward.mutate(undefined, {
     onSuccess: () => { qc.invalidateQueries({ queryKey: getGetDailyRewardQueryKey() }); qc.invalidateQueries({ queryKey: getGetMyProfileQueryKey() }); setFeedback({ kind: 'success', message: 'پاداش امروز به کیف شما اضافه شد.' }); },
     onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
@@ -147,6 +240,16 @@ function Home() {
       <div className="grid gap-7 xl:grid-cols-[1.45fr_1fr]">
         <div className="space-y-7">
           <section className="reveal-2 relative overflow-hidden rounded-[26px] bg-[hsl(var(--sidebar))] p-6 text-[hsl(var(--sidebar-foreground))] sm:p-8"><div className="pattern-khatam absolute inset-0 opacity-20" /><div className="relative max-w-xl"><div className="mb-7 flex items-center gap-2 text-xs font-bold text-[hsl(var(--primary))]"><Sparkles size={15} /> رویداد ویژه این هفته</div><h2 data-testid="text-featured-event" className="font-display text-3xl leading-tight sm:text-4xl">{lobby?.featuredEvent?.title ?? 'جام شب‌های تهران'}</h2><p className="mt-3 max-w-md text-sm leading-7 text-[hsl(var(--sidebar-foreground)/.65)]">{lobby?.featuredEvent?.subtitle ?? 'در جدول ویژه بدرخش و نامت را بالاتر از همیشه بنویس.'}</p><div className="mt-7 flex flex-wrap items-center gap-3"><button data-testid="button-join-event" onClick={() => setFeedback({ kind: 'success', message: 'ثبت‌نام رویداد برای شما فعال شد.' })} className="rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))]">ورود به رویداد</button><span className="flex items-center gap-1.5 text-xs text-[hsl(var(--sidebar-foreground)/.6)]"><CalendarDays size={14} /> {formatNumber(lobby?.featuredEvent?.daysLeft)} روز مانده</span></div></div><div className="float-soft absolute -left-8 -bottom-10 flex h-40 w-40 items-center justify-center rounded-full border border-[hsl(var(--primary)/.25)] text-[hsl(var(--primary)/.65)]"><Crown size={72} strokeWidth={1} /></div></section>
+          <QuickMatch onFeedback={(kind, message) => setFeedback({ kind, message })} />
+          <section className="reveal-3"><SectionHeader eyebrow="تماشاچی" title="میزهای زنده" />{liveTables.length > 0 ? <div className="space-y-3">{liveTables.map((table) => (
+            <Link key={table.id} href={`/table/${table.id}`} data-testid={`card-live-table-${table.id}`} className="flex items-center justify-between gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3.5 shadow-sm transition-transform hover:-translate-y-0.5">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[hsl(var(--primary)/.12)] text-[hsl(var(--primary))]"><Eye size={17} /></div>
+                <div className="min-w-0"><div className="truncate text-sm font-bold">{table.roomName}</div><div className="mt-1 truncate text-[10px] text-[hsl(var(--muted-foreground))]">{table.playerNames.join(' · ')} · دست {formatNumber(table.trick ?? 0)}</div></div>
+              </div>
+              <div className="text-left"><div className="text-[10px] font-bold text-[hsl(var(--primary))]">تماشا</div><div className="text-[10px] text-[hsl(var(--muted-foreground))]">آبی {formatNumber(table.teamScores?.blue ?? 0)} — قرمز {formatNumber(table.teamScores?.red ?? 0)}</div></div>
+            </Link>
+          ))}</div> : <div className="rounded-2xl border border-dashed border-[hsl(var(--border))] p-6 text-center text-xs text-[hsl(var(--muted-foreground))]">فعلاً میزی در جریان نیست؛ اولین دست را تو شروع کن.</div>}</section>
           <section className="reveal-3"><SectionHeader eyebrow="برای شروع" title="اتاق‌های باز" action={<Link href="/rooms" data-testid="link-view-all-rooms" className="flex items-center gap-1 text-xs font-bold text-[hsl(var(--accent))]">همه اتاق‌ها <ArrowLeft size={14} /></Link>} /><div className="space-y-3">{rooms.slice(0, 3).map((room) => <RoomRow key={room.id} room={room} onFeedback={(kind, message) => setFeedback({ kind, message })} />)}{!roomsQuery.isLoading && rooms.length === 0 && <EmptyState icon={LayoutGrid} title="اتاقی منتظر نیست" detail="اولین اتاق را شما بسازید." href="/rooms" action="ساخت اتاق" />}{roomsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-[74px]" />)}</div></section>
         </div>
         <div className="space-y-7">
@@ -196,7 +299,8 @@ function Rooms() {
   const qc = useQueryClient();
   const rooms = roomsQuery.data ?? [];
   const submit = () => { if (!name.trim()) { setFeedback({ kind: 'error', message: 'نام اتاق را وارد کنید.' }); return; } create.mutate({ data: { name: name.trim(), mode, stake: Number(stake) } }, { onSuccess: (room) => { qc.invalidateQueries({ queryKey: getListRoomsQueryKey() }); setOpenCreate(false); setName(''); setFeedback({ kind: 'success', message: `اتاق «${room.name}» ساخته شد.` }); }, onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }) }); };
-  return <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}><div className="reveal mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><div className="mb-2 text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]">اتاق‌های بازی</div><h1 className="font-display text-4xl">جای خودت را پیدا کن</h1><p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">از بین میزهای باز انتخاب کن، یا رفقایت را دعوت کن.</p></div><button data-testid="button-open-create-room" onClick={() => setOpenCreate(true)} className="flex items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 text-sm font-extrabold text-[hsl(var(--primary-foreground))]"><Plus size={18} /> ساخت اتاق جدید</button></div><div className="mb-6 flex flex-wrap items-center gap-2"><div className="relative flex-1 sm:max-w-xs"><Search size={16} className="absolute right-3 top-3 text-[hsl(var(--muted-foreground))]" /><input data-testid="input-search-rooms" placeholder="جست‌وجوی اتاق یا کد..." className="h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] pr-9 pl-3 text-sm outline-none ring-[hsl(var(--primary))] focus:ring-2" /></div><button data-testid="button-filter-classic" className="rounded-xl border border-[hsl(var(--primary)/.45)] bg-[hsl(var(--primary)/.1)] px-4 py-2.5 text-xs font-bold text-[hsl(var(--primary-foreground))]">کلاسیک</button><button data-testid="button-filter-all" className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-2.5 text-xs font-bold text-[hsl(var(--muted-foreground))]">همه میزها</button></div><div className="grid gap-3 lg:grid-cols-2">{roomsQuery.isLoading ? [1, 2, 3, 4].map((n) => <Skeleton key={n} className="h-[105px]" />) : rooms.map((room) => <RoomRow key={room.id} room={room} onFeedback={(kind, message) => setFeedback({ kind, message })} />)}</div>{!roomsQuery.isLoading && rooms.length === 0 && <div className="mt-3"><EmptyState icon={Spade} title="هنوز میزی باز نیست" detail="یک اتاق بساز و اولین دست را شروع کن." href="/rooms" action="ساخت اتاق" /></div>}{openCreate && <div className="fixed inset-0 z-40 flex items-center justify-center bg-[hsl(var(--sidebar)/.55)] p-5 backdrop-blur-sm"><div className="w-full max-w-md rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 shadow-2xl"><div className="mb-6 flex items-start justify-between"><div><div className="mb-1 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">میز تازه</div><h2 className="font-display text-2xl">اتاقت را بچین</h2></div><button data-testid="button-close-create-room" onClick={() => setOpenCreate(false)}><X size={19} /></button></div><label className="mb-4 block text-xs font-bold">نام اتاق<input data-testid="input-room-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="مثلاً دورهمی پنجشنبه" className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" /></label><div className="mb-4 grid grid-cols-2 gap-3"><label className="text-xs font-bold">نوع بازی<select data-testid="select-room-mode" value={mode} onChange={(event) => setMode(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm"><option value="classic">کلاسیک</option><option value="quick">سریع</option></select></label><label className="text-xs font-bold">ورودی<select data-testid="select-room-stake" value={stake} onChange={(event) => setStake(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm"><option value="0">رایگان</option><option value="50">۵۰ سکه</option><option value="100">۱۰۰ سکه</option></select></label></div><button data-testid="button-submit-create-room" disabled={create.isPending} onClick={submit} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] text-sm font-extrabold text-[hsl(var(--primary-foreground))]">{create.isPending ? 'در حال ساخت...' : <><Plus size={17} /> ساخت اتاق</>}</button></div></div>}{feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}</Shell>;
+  return <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}><div className="reveal mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><div className="mb-2 text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]">اتاق‌های بازی</div><h1 className="font-display text-4xl">جای خودت را پیدا کن</h1><p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">از بین میزهای باز انتخاب کن، یا رفقایت را دعوت کن.</p></div><button data-testid="button-open-create-room" onClick={() => setOpenCreate(true)} className="flex items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 text-sm font-extrabold text-[hsl(var(--primary-foreground))]"><Plus size={18} /> ساخت اتاق جدید</button></div>
+      <div className="mb-6"><QuickMatch onFeedback={(kind, message) => setFeedback({ kind, message })} /></div><div className="mb-6 flex flex-wrap items-center gap-2"><div className="relative flex-1 sm:max-w-xs"><Search size={16} className="absolute right-3 top-3 text-[hsl(var(--muted-foreground))]" /><input data-testid="input-search-rooms" placeholder="جست‌وجوی اتاق یا کد..." className="h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] pr-9 pl-3 text-sm outline-none ring-[hsl(var(--primary))] focus:ring-2" /></div><button data-testid="button-filter-classic" className="rounded-xl border border-[hsl(var(--primary)/.45)] bg-[hsl(var(--primary)/.1)] px-4 py-2.5 text-xs font-bold text-[hsl(var(--primary-foreground))]">کلاسیک</button><button data-testid="button-filter-all" className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-2.5 text-xs font-bold text-[hsl(var(--muted-foreground))]">همه میزها</button></div><div className="grid gap-3 lg:grid-cols-2">{roomsQuery.isLoading ? [1, 2, 3, 4].map((n) => <Skeleton key={n} className="h-[105px]" />) : rooms.map((room) => <RoomRow key={room.id} room={room} onFeedback={(kind, message) => setFeedback({ kind, message })} />)}</div>{!roomsQuery.isLoading && rooms.length === 0 && <div className="mt-3"><EmptyState icon={Spade} title="هنوز میزی باز نیست" detail="یک اتاق بساز و اولین دست را شروع کن." href="/rooms" action="ساخت اتاق" /></div>}{openCreate && <div className="fixed inset-0 z-40 flex items-center justify-center bg-[hsl(var(--sidebar)/.55)] p-5 backdrop-blur-sm"><div className="w-full max-w-md rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 shadow-2xl"><div className="mb-6 flex items-start justify-between"><div><div className="mb-1 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">میز تازه</div><h2 className="font-display text-2xl">اتاقت را بچین</h2></div><button data-testid="button-close-create-room" onClick={() => setOpenCreate(false)}><X size={19} /></button></div><label className="mb-4 block text-xs font-bold">نام اتاق<input data-testid="input-room-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="مثلاً دورهمی پنجشنبه" className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" /></label><div className="mb-4 grid grid-cols-2 gap-3"><label className="text-xs font-bold">نوع بازی<select data-testid="select-room-mode" value={mode} onChange={(event) => setMode(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm"><option value="classic">کلاسیک</option><option value="quick">سریع</option></select></label><label className="text-xs font-bold">ورودی<select data-testid="select-room-stake" value={stake} onChange={(event) => setStake(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm"><option value="0">رایگان</option><option value="50">۵۰ سکه</option><option value="100">۱۰۰ سکه</option></select></label></div><button data-testid="button-submit-create-room" disabled={create.isPending} onClick={submit} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] text-sm font-extrabold text-[hsl(var(--primary-foreground))]">{create.isPending ? 'در حال ساخت...' : <><Plus size={17} /> ساخت اتاق</>}</button></div></div>}{feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}</Shell>;
 }
 
 function Profile() {
@@ -277,12 +381,14 @@ function Table() {
   const playCard = usePlayCard();
   const chooseTrump = useChooseTrump();
   const rematchMutation = useRematchTable();
+  const sendChat = useSendTableChat();
   const [selected, setSelected] = useState<string | null>(null);
   const [message, setMessage] = useState('');
-  const [chat, setChat] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
   const table = tableQuery.data;
   const myId = table?.you || player?.id || '';
+  const isSpectator = !!table?.isSpectator;
+  const chat = table?.chatMessages ?? [];
 
   useEffect(() => {
     if (!myId) return;
@@ -353,7 +459,19 @@ function Table() {
     );
   };
 
-  const send = () => { if (!message.trim()) return; setChat((items) => [...items, message.trim()]); setMessage(''); };
+  const send = () => {
+    if (!message.trim()) return;
+    sendChat.mutate(
+      { tableId: id, data: { text: message.trim() } },
+      {
+        onSuccess: (updated) => {
+          queryClient.setQueryData(getGetTableStateQueryKey(id), updated);
+          setMessage('');
+        },
+        onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
+      },
+    );
+  };
 
   const startRematch = () => {
     rematchMutation.mutate(
@@ -451,6 +569,7 @@ function Table() {
         <div className="flex items-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-2 text-xs font-bold">
           <span className={`pulse-dot h-2 w-2 rounded-full ${finished ? 'bg-amber-500' : 'bg-emerald-500'}`} /> دست {formatNumber(table?.trick ?? 0)} از {formatNumber(table?.totalTricks ?? 13)} <span className="text-[hsl(var(--muted-foreground))]">·</span> کد {table?.code}
         </div>
+        {isSpectator && <div data-testid="badge-spectator" className="flex items-center gap-1.5 rounded-xl border border-[hsl(var(--accent)/.4)] bg-[hsl(var(--card))] px-3 py-2 text-xs font-extrabold text-[hsl(var(--accent))]"><Eye size={14} /> در حال تماشا</div>}
       </div>
       {finished && (
         <div className="reveal mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[hsl(var(--accent)/.4)] bg-[hsl(var(--card))] p-4" data-testid="banner-hand-result">
@@ -461,7 +580,7 @@ function Table() {
               <div className="mt-0.5 text-[10px] text-[hsl(var(--muted-foreground))]">امتیاز پایانی: آبی {formatNumber(table?.teamScores?.blue)} — قرمز {formatNumber(table?.teamScores?.red)}</div>
             </div>
           </div>
-          <button data-testid="button-rematch-table" disabled={rematchMutation.isPending} onClick={startRematch} className="flex items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50"><RefreshCw size={15} /> {rematchMutation.isPending ? 'در حال آماده‌سازی...' : 'شروع دست جدید'}</button>
+          {!isSpectator && <button data-testid="button-rematch-table" disabled={rematchMutation.isPending} onClick={startRematch} className="flex items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50"><RefreshCw size={15} /> {rematchMutation.isPending ? 'در حال آماده‌سازی...' : 'شروع دست جدید'}</button>}
         </div>
       )}
       <div className="grid gap-4 xl:grid-cols-[1fr_290px]">
@@ -477,7 +596,7 @@ function Table() {
               <div className="h-12 w-px bg-[hsl(var(--sidebar-foreground)/.2)]" />
               <div className="text-center"><div className="mb-2 text-[9px] font-bold text-[hsl(var(--sidebar-foreground)/.55)]">تیم قرمز</div><div data-testid="score-red-team" className="font-display text-4xl text-[hsl(var(--accent))]">{formatNumber(table?.teamScores?.red ?? 0)}</div></div>
             </div>
-            <div className="relative z-10 mt-auto w-full max-w-[570px]">
+            {!isSpectator && <div className="relative z-10 mt-auto w-full max-w-[570px]">
               <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-center gap-2 text-xs font-bold"><Avatar name={player?.displayName ?? 'تو'} size="sm" online /><span>دست تو · تیم {seats.find((seat) => seat.isMe)?.team === 'blue' ? 'آبی' : 'قرمز'}</span></div>
                 <div className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold ${isMyTurn ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'bg-[hsl(var(--sidebar-foreground)/.15)] text-[hsl(var(--sidebar-foreground)/.6)]'}`} data-testid="text-turn-indicator">{finished ? 'دست تمام شد' : isMyTurn ? 'نوبت تو' : `نوبت ${currentPlayerName ?? '...'}`}</div>
@@ -491,15 +610,16 @@ function Table() {
                 {hand.length === 0 && <div className="p-3 text-[10px] text-[hsl(var(--sidebar-foreground)/.55)]">کارت‌های این دست تمام شد.</div>}
               </div>
               <button data-testid="button-play-card" disabled={playCard.isPending || finished || !isMyTurn} onClick={play} className="mx-auto mt-4 flex items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-5 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] shadow-lg disabled:cursor-not-allowed disabled:opacity-50">{playCard.isPending ? 'در حال ثبت...' : 'بازی کردن'} <ArrowLeft size={14} /></button>
-            </div>
+            </div>}
+            {isSpectator && <div className="relative z-10 mt-auto w-full max-w-[570px] rounded-2xl border border-[hsl(var(--sidebar-foreground)/.15)] bg-[hsl(var(--sidebar-foreground)/.08)] p-4 text-center text-xs font-bold text-[hsl(var(--sidebar-foreground)/.7)]">تو تماشاگر این میزی؛ کارت‌ها را از بالا دنبال کن.</div>}
           </div>
         </section>
         <aside className="space-y-4">
           {trumpPanel}
           <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4">
             <div className="mb-3 flex items-center justify-between"><div className="flex items-center gap-2 text-sm font-extrabold"><MessageCircle size={16} className="text-[hsl(var(--accent))]" /> گفت‌وگوی میز</div><span className="text-[10px] text-[hsl(var(--muted-foreground))]">زنده</span></div>
-            <div className="scrollbar-thin mb-3 max-h-48 space-y-2 overflow-y-auto">{chat.map((item, index) => <div key={`${item}-${index}`} data-testid={`chat-message-${index}`} className="rounded-xl bg-[hsl(var(--muted))] px-3 py-2 text-xs">{item}</div>)}</div>
-            <div className="flex gap-2"><input data-testid="input-chat-message" value={message} onChange={(event) => setMessage(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && send()} placeholder="پیامت را بنویس..." className="min-w-0 flex-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-xs outline-none" /><button data-testid="button-send-chat" onClick={send} className="rounded-xl bg-[hsl(var(--secondary))] px-3 text-[hsl(var(--secondary-foreground))]"><ArrowLeft size={15} /></button></div>
+            <div className="scrollbar-thin mb-3 max-h-48 space-y-2 overflow-y-auto">{chat.length === 0 && <div className="px-1 py-2 text-[10px] text-[hsl(var(--muted-foreground))]">هنوز پیامی نیست؛ اولین سلام را بگو.</div>}{chat.map((item: any, index) => <div key={`${item.playerId}-${item.at}`} data-testid={`chat-message-${index}`} className="rounded-xl bg-[hsl(var(--muted))] px-3 py-2 text-xs"><span className="font-bold">{item.playerName}: </span>{item.text}</div>)}</div>
+            {!isSpectator && <div className="flex gap-2"><input data-testid="input-chat-message" value={message} onChange={(event) => setMessage(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && send()} placeholder="پیامت را بنویس..." className="min-w-0 flex-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-xs outline-none" /><button data-testid="button-send-chat" onClick={send} disabled={sendChat.isPending} className="rounded-xl bg-[hsl(var(--secondary))] px-3 text-[hsl(var(--secondary-foreground))] disabled:opacity-50"><ArrowLeft size={15} /></button></div>}
           </div>
           <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4">
             <div className="mb-3 flex items-center gap-2 text-sm font-extrabold"><Users size={16} className="text-[hsl(var(--primary))]" /> حضور بازیکنان</div>

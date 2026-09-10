@@ -41,6 +41,13 @@ export type MatchPlayer = {
   isHakem: boolean;
 };
 
+export type TableChatMessage = {
+  playerId: string;
+  playerName: string;
+  text: string;
+  at: string;
+};
+
 export type PlayedCard = {
   card: Card;
   playerId: string;
@@ -70,11 +77,14 @@ export type MatchState = {
   status: string;
   winners: "blue" | "red" | null;
   createdAt: string;
+  chat: TableChatMessage[];
 };
 
-export type MatchView = Omit<MatchState, "hands"> & {
+export type MatchView = Omit<MatchState, "hands" | "chat"> & {
   hand: Card[];
   you: string;
+  isSpectator: boolean;
+  chatMessages: TableChatMessage[];
   awaitingTrump: boolean;
   handCounts: Array<{ playerId: string; seat: number; count: number }>;
   players: Array<
@@ -176,6 +186,7 @@ export function createMatch(input: {
     status: "در انتظار حکم",
     winners: null,
     createdAt: new Date().toISOString(),
+    chat: [],
   };
 }
 
@@ -348,11 +359,31 @@ export function viewFor(
       count: match.hands[player.playerId]?.length ?? 0,
     })),
     createdAt: match.createdAt,
+    isSpectator: !viewerId || !match.players.some((player) => player.playerId === viewerId),
+    chatMessages: match.chat.map((message) => ({ ...message })),
   };
 }
 
 /** In-memory match registry keyed by table id (= room id). */
 const matches = new Map<string, MatchState>();
+
+export function isSeated(match: MatchState, playerId: string): boolean {
+  return match.players.some((player) => player.playerId === playerId);
+}
+
+const CHAT_HISTORY_LIMIT = 50;
+
+export function pushChat(
+  match: MatchState,
+  playerId: string,
+  playerName: string,
+  text: string,
+): void {
+  match.chat.push({ playerId, playerName, text, at: new Date().toISOString() });
+  if (match.chat.length > CHAT_HISTORY_LIMIT) {
+    match.chat.splice(0, match.chat.length - CHAT_HISTORY_LIMIT);
+  }
+}
 
 export function getMatch(tableId: string): MatchState | undefined {
   return matches.get(tableId);

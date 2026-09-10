@@ -9,6 +9,7 @@ import type { Card } from './card';
 import type { GameTableStateHandCountsItem } from './gameTableStateHandCountsItem';
 import type { GameTableStateTeamScores } from './gameTableStateTeamScores';
 import type { PlayedCard } from './playedCard';
+import type { TableChatMessage } from './tableChatMessage';
 import type { TablePlayer } from './tablePlayer';
 
 export interface GameTableState {
@@ -16,6 +17,8 @@ export interface GameTableState {
   roomName: string;
   code: string;
   you: string;
+  isSpectator: boolean;
+  chatMessages: TableChatMessage[];
   roomId: string;
   hakemId: string | null;
   awaitingTrump: boolean;

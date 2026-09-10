@@ -150,6 +150,43 @@ export interface TablePlayer {
   cardCount: number;
 }
 
+export interface TableChatMessage {
+  playerId: string;
+  playerName: string;
+  text: string;
+  at: string;
+}
+
+export interface TableChatInput {
+  text: string;
+}
+
+export type TableSummaryTeamScores = {
+  blue: number;
+  red: number;
+};
+
+export interface TableSummary {
+  id: string;
+  roomName: string;
+  code: string;
+  mode: string;
+  stake: number;
+  status: string;
+  playerNames: string[];
+  trick: number;
+  teamScores: TableSummaryTeamScores;
+}
+
+export interface QuickMatchStatus {
+  inQueue: boolean;
+  playersInQueue: number;
+  playersNeeded: number;
+  position: number | null;
+  roomId: string | null;
+  joinedAt: string | null;
+}
+
 export interface PlayedCard {
   card: Card;
   playerId: string;
@@ -172,6 +209,8 @@ export interface GameTableState {
   roomName: string;
   code: string;
   you: string;
+  isSpectator: boolean;
+  chatMessages: TableChatMessage[];
   roomId: string;
   hakemId: string | null;
   awaitingTrump: boolean;
