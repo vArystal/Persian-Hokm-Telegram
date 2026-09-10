@@ -8,6 +8,8 @@ servers:
   - url: /api
     description: Base API path
 tags:
+  - name: auth
+    description: Telegram identity authentication and player sessions
   - name: health
     description: Health operations
   - name: profile
@@ -25,6 +27,136 @@ tags:
   - name: shop
     description: Cosmetics catalog and purchases
 paths:
+  /auth/telegram:
+    post:
+      operationId: authenticateTelegram
+      tags: [auth]
+      summary: Validate Telegram WebApp initData and open a player session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TelegramAuthInput"
+      responses:
+        "200":
+          description: Authenticated session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSession"
+        "401":
+          description: initData failed Telegram signature validation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /auth/guest:
+    post:
+      operationId: authenticateGuest
+      tags: [auth]
+      summary: Open a guest player session (browser play without Telegram)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuestAuthInput"
+      responses:
+        "200":
+          description: Guest session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSession"
+        "403":
+          description: Guest login is disabled on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /auth/me:
+    get:
+      operationId: getMySession
+      tags: [auth]
+      summary: Validate the session token and return the current player profile
+      responses:
+        "200":
+          description: Current player profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerProfile"
+        "401":
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /auth/heartbeat:
+    post:
+      operationId: sendHeartbeat
+      tags: [auth]
+      summary: Refresh player presence for matchmaking and reconnect indicators
+      responses:
+        "200":
+          description: Presence state after the heartbeat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeartbeatResult"
+        "401":
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /rooms/{roomId}/events:
+    get:
+      operationId: streamRoomEvents
+      tags: [rooms]
+      summary: Stream live room state events (members, ready states, presence)
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      responses:
+        "200":
+          description: Server-sent room state events
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        "404":
+          description: Room not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /tables/{tableId}/trump:
+    post:
+      operationId: chooseTrump
+      tags: [gameplay]
+      summary: The hakem declares the trump suit for the hand
+      parameters:
+        - $ref: "#/components/parameters/TableId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrumpInput"
+      responses:
+        "200":
+          description: Updated table state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameTableState"
+        "400":
+          description: Trump cannot be declared now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /healthz:
     get:
       operationId: healthCheck
@@ -133,6 +265,60 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /rooms/{roomId}/ready:
+    post:
+      operationId: setRoomReady
+      tags: [rooms]
+      summary: Mark the current player ready or not ready
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomReadyInput"
+      responses:
+        "200":
+          description: Updated room
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Room"
+  /rooms/{roomId}/start:
+    post:
+      operationId: startRoom
+      tags: [rooms]
+      summary: Start a room when all four seats are ready
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      responses:
+        "200":
+          description: Started room
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Room"
+        "400":
+          description: Room is not ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /rooms/{roomId}/leave:
+    post:
+      operationId: leaveRoom
+      tags: [rooms]
+      summary: Leave a room
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      responses:
+        "200":
+          description: Updated room
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Room"
   /rankings:
     get:
       operationId: listRankings
@@ -312,6 +498,35 @@ components:
         error:
           type: string
       required: [error]
+    TelegramAuthInput:
+      type: object
+      required: [initData]
+      properties:
+        initData: { type: string, minLength: 1 }
+    GuestAuthInput:
+      type: object
+      required: [displayName]
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 32 }
+    AuthSession:
+      type: object
+      required: [token, player, isGuest]
+      properties:
+        token: { type: string }
+        player:
+          $ref: "#/components/schemas/PlayerProfile"
+        isGuest: { type: boolean }
+    HeartbeatResult:
+      type: object
+      required: [connected, onlinePlayers]
+      properties:
+        connected: { type: boolean }
+        onlinePlayers: { type: integer }
+    TrumpInput:
+      type: object
+      required: [suit]
+      properties:
+        suit: { type: string, minLength: 1 }
     PlayerProfile:
       type: object
       required:
@@ -382,10 +597,12 @@ components:
         - mode
         - stake
         - host
+        - hostPlayerId
         - players
         - maxPlayers
         - status
         - createdAt
+        - members
       properties:
         id: { type: string }
         code: { type: string }
@@ -393,10 +610,29 @@ components:
         mode: { type: string }
         stake: { type: integer }
         host: { type: string }
+        hostPlayerId: { type: string }
         players: { type: integer }
         maxPlayers: { type: integer }
         status: { type: string }
         createdAt: { type: string }
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoomMember"
+    RoomMember:
+      type: object
+      required: [playerId, displayName, seat, ready, connected]
+      properties:
+        playerId: { type: string }
+        displayName: { type: string }
+        seat: { type: integer }
+        ready: { type: boolean }
+        connected: { type: boolean }
+    RoomReadyInput:
+      type: object
+      required: [ready]
+      properties:
+        ready: { type: boolean }
     RoomInput:
       type: object
       required: [name, mode, stake]
@@ -446,14 +682,15 @@ components:
         color: { type: string }
     TablePlayer:
       type: object
-      required: [id, name, seat, team, connected, isHakem]
+      required: [playerId, name, seat, team, connected, isHakem, cardCount]
       properties:
-        id: { type: string }
+        playerId: { type: string }
         name: { type: string }
         seat: { type: integer }
         team: { type: string }
         connected: { type: boolean }
         isHakem: { type: boolean }
+        cardCount: { type: integer }
     PlayedCard:
       type: object
       required: [card, playerId, playerName]
@@ -480,10 +717,34 @@ components:
         - currentTrick
         - lastPlayed
         - status
+        - you
+        - roomId
+        - hakemId
+        - awaitingTrump
+        - handCounts
+        - winners
       properties:
         id: { type: string }
         roomName: { type: string }
         code: { type: string }
+        you: { type: string }
+        roomId: { type: string }
+        hakemId:
+          type: string
+          nullable: true
+        awaitingTrump: { type: boolean }
+        handCounts:
+          type: array
+          items:
+            type: object
+            required: [playerId, seat, count]
+            properties:
+              playerId: { type: string }
+              seat: { type: integer }
+              count: { type: integer }
+        winners:
+          type: string
+          nullable: true
         hand:
           type: array
           items:
@@ -492,9 +753,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TablePlayer"
-        trumpSuit: { type: string }
-        currentTurn: { type: string }
-        leaderId: { type: string }
+        trumpSuit:
+          type: string
+          nullable: true
+        currentTurn:
+          type: string
+          nullable: true
+        leaderId:
+          type: string
+          nullable: true
         ledSuit:
           type: string
           nullable: true

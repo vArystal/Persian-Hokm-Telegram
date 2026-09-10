@@ -7,6 +7,15 @@ This project is prepared for a small free-tier demo with two Render services:
 
 The blueprint is in the repository root as `render.yaml`.
 
+Since Phase 3, the API service can also host the built frontend directly
+(`vite build` output is served by the Express server with SPA fallback), so a
+single service is enough for a minimal free-tier deployment. The two-service
+blueprint remains the default.
+
+Phase 3 also added real player accounts (Telegram + guest), real 4-player
+rooms, a server-authoritative match engine, SSE live updates and presence.
+See `docs/phase-3-report.md`.
+
 ## 1. Create the Telegram bot
 
 1. Open Telegram and message `@BotFather`.

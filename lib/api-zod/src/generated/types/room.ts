@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { RoomMember } from './roomMember';
 
 export interface Room {
   id: string;
@@ -13,8 +14,10 @@ export interface Room {
   mode: string;
   stake: number;
   host: string;
+  hostPlayerId: string;
   players: number;
   maxPlayers: number;
   status: string;
   createdAt: string;
+  members: RoomMember[];
 }

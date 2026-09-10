@@ -13,6 +13,19 @@ export interface ErrorResponse {
   error: string;
 }
 
+export interface TelegramAuthInput {
+  /** @minLength 1 */
+  initData: string;
+}
+
+export interface GuestAuthInput {
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  displayName: string;
+}
+
 export interface PlayerProfile {
   id: string;
   displayName: string;
@@ -27,6 +40,22 @@ export interface PlayerProfile {
   wins: number;
   koots: number;
   streak: number;
+}
+
+export interface AuthSession {
+  token: string;
+  player: PlayerProfile;
+  isGuest: boolean;
+}
+
+export interface HeartbeatResult {
+  connected: boolean;
+  onlinePlayers: number;
+}
+
+export interface TrumpInput {
+  /** @minLength 1 */
+  suit: string;
 }
 
 export type LobbySummaryFeaturedEvent = {
@@ -51,6 +80,14 @@ export interface LobbySummary {
   recentActivity: LobbySummaryRecentActivityItem[];
 }
 
+export interface RoomMember {
+  playerId: string;
+  displayName: string;
+  seat: number;
+  ready: boolean;
+  connected: boolean;
+}
+
 export interface Room {
   id: string;
   code: string;
@@ -58,10 +95,16 @@ export interface Room {
   mode: string;
   stake: number;
   host: string;
+  hostPlayerId: string;
   players: number;
   maxPlayers: number;
   status: string;
   createdAt: string;
+  members: RoomMember[];
+}
+
+export interface RoomReadyInput {
+  ready: boolean;
 }
 
 export interface RoomInput {
@@ -98,12 +141,13 @@ export interface Card {
 }
 
 export interface TablePlayer {
-  id: string;
+  playerId: string;
   name: string;
   seat: number;
   team: string;
   connected: boolean;
   isHakem: boolean;
+  cardCount: number;
 }
 
 export interface PlayedCard {
@@ -111,6 +155,12 @@ export interface PlayedCard {
   playerId: string;
   playerName: string;
 }
+
+export type GameTableStateHandCountsItem = {
+  playerId: string;
+  seat: number;
+  count: number;
+};
 
 export type GameTableStateTeamScores = {
   blue: number;
@@ -121,11 +171,17 @@ export interface GameTableState {
   id: string;
   roomName: string;
   code: string;
+  you: string;
+  roomId: string;
+  hakemId: string | null;
+  awaitingTrump: boolean;
+  handCounts: GameTableStateHandCountsItem[];
+  winners: string | null;
   hand: Card[];
   players: TablePlayer[];
-  trumpSuit: string;
-  currentTurn: string;
-  leaderId: string;
+  trumpSuit: string | null;
+  currentTurn: string | null;
+  leaderId: string | null;
   ledSuit: string | null;
   trick: number;
   totalTricks: number;

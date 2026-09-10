@@ -20,19 +20,25 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AuthSession,
   DailyReward,
   ErrorResponse,
   GameTableState,
+  GuestAuthInput,
   HealthStatus,
+  HeartbeatResult,
   LobbySummary,
   PlayCardInput,
   PlayerProfile,
   RankingEntry,
   Room,
   RoomInput,
+  RoomReadyInput,
   ShopItem,
   ShopPurchaseInput,
-  ShopPurchaseResult
+  ShopPurchaseResult,
+  TelegramAuthInput,
+  TrumpInput
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -61,6 +67,445 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getAuthenticateTelegramUrl = () => {
+
+
+
+
+  return `/api/auth/telegram`
+}
+
+/**
+ * @summary Validate Telegram WebApp initData and open a player session
+ */
+export const authenticateTelegram = async (telegramAuthInput: TelegramAuthInput, options?: Parameters<typeof customFetch>[1]): Promise<AuthSession> => {
+
+  return customFetch<AuthSession>(getAuthenticateTelegramUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(telegramAuthInput)
+  }
+);}
+
+
+
+
+
+export const getAuthenticateTelegramMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authenticateTelegram>>, TError,{data: BodyType<TelegramAuthInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof authenticateTelegram>>, TError,{data: BodyType<TelegramAuthInput>}, TContext> => {
+
+const mutationKey = ['authenticateTelegram'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authenticateTelegram>>, {data: BodyType<TelegramAuthInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  authenticateTelegram(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthenticateTelegramMutationResult = NonNullable<Awaited<ReturnType<typeof authenticateTelegram>>>
+    export type AuthenticateTelegramMutationBody = BodyType<TelegramAuthInput>
+    export type AuthenticateTelegramMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Validate Telegram WebApp initData and open a player session
+ */
+export const useAuthenticateTelegram = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authenticateTelegram>>, TError,{data: BodyType<TelegramAuthInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof authenticateTelegram>>,
+        TError,
+        {data: BodyType<TelegramAuthInput>},
+        TContext
+      > => {
+      return useMutation(getAuthenticateTelegramMutationOptions(options));
+    }
+
+export const getAuthenticateGuestUrl = () => {
+
+
+
+
+  return `/api/auth/guest`
+}
+
+/**
+ * @summary Open a guest player session (browser play without Telegram)
+ */
+export const authenticateGuest = async (guestAuthInput: GuestAuthInput, options?: Parameters<typeof customFetch>[1]): Promise<AuthSession> => {
+
+  return customFetch<AuthSession>(getAuthenticateGuestUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(guestAuthInput)
+  }
+);}
+
+
+
+
+
+export const getAuthenticateGuestMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authenticateGuest>>, TError,{data: BodyType<GuestAuthInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof authenticateGuest>>, TError,{data: BodyType<GuestAuthInput>}, TContext> => {
+
+const mutationKey = ['authenticateGuest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authenticateGuest>>, {data: BodyType<GuestAuthInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  authenticateGuest(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthenticateGuestMutationResult = NonNullable<Awaited<ReturnType<typeof authenticateGuest>>>
+    export type AuthenticateGuestMutationBody = BodyType<GuestAuthInput>
+    export type AuthenticateGuestMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Open a guest player session (browser play without Telegram)
+ */
+export const useAuthenticateGuest = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authenticateGuest>>, TError,{data: BodyType<GuestAuthInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof authenticateGuest>>,
+        TError,
+        {data: BodyType<GuestAuthInput>},
+        TContext
+      > => {
+      return useMutation(getAuthenticateGuestMutationOptions(options));
+    }
+
+export const getGetMySessionUrl = () => {
+
+
+
+
+  return `/api/auth/me`
+}
+
+/**
+ * @summary Validate the session token and return the current player profile
+ */
+export const getMySession = async ( options?: Parameters<typeof customFetch>[1]): Promise<PlayerProfile> => {
+
+  return customFetch<PlayerProfile>(getGetMySessionUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMySessionQueryKey = () => {
+    return [
+    `/api/auth/me`
+    ] as const;
+    }
+
+
+export const getGetMySessionQueryOptions = <TData = Awaited<ReturnType<typeof getMySession>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMySession>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMySessionQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMySession>>> = ({ signal }) => getMySession({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMySession>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMySessionQueryResult = NonNullable<Awaited<ReturnType<typeof getMySession>>>
+export type GetMySessionQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Validate the session token and return the current player profile
+ */
+
+export function useGetMySession<TData = Awaited<ReturnType<typeof getMySession>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMySession>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMySessionQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSendHeartbeatUrl = () => {
+
+
+
+
+  return `/api/auth/heartbeat`
+}
+
+/**
+ * @summary Refresh player presence for matchmaking and reconnect indicators
+ */
+export const sendHeartbeat = async ( options?: Parameters<typeof customFetch>[1]): Promise<HeartbeatResult> => {
+
+  return customFetch<HeartbeatResult>(getSendHeartbeatUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getSendHeartbeatMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendHeartbeat>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendHeartbeat>>, TError,void, TContext> => {
+
+const mutationKey = ['sendHeartbeat'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendHeartbeat>>, void> = () => {
+
+
+          return  sendHeartbeat(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendHeartbeatMutationResult = NonNullable<Awaited<ReturnType<typeof sendHeartbeat>>>
+
+    export type SendHeartbeatMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Refresh player presence for matchmaking and reconnect indicators
+ */
+export const useSendHeartbeat = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendHeartbeat>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof sendHeartbeat>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getSendHeartbeatMutationOptions(options));
+    }
+
+export const getStreamRoomEventsUrl = (roomId: string,) => {
+
+
+
+
+  return `/api/rooms/${roomId}/events`
+}
+
+/**
+ * @summary Stream live room state events (members, ready states, presence)
+ */
+export const streamRoomEvents = async (roomId: string, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
+
+  return customFetch<string>(getStreamRoomEventsUrl(roomId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getStreamRoomEventsQueryKey = (roomId: string,) => {
+    return [
+    `/api/rooms/${roomId}/events`
+    ] as const;
+    }
+
+
+export const getStreamRoomEventsQueryOptions = <TData = Awaited<ReturnType<typeof streamRoomEvents>>, TError = ErrorType<ErrorResponse>>(roomId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof streamRoomEvents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getStreamRoomEventsQueryKey(roomId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof streamRoomEvents>>> = ({ signal }) => streamRoomEvents(roomId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: roomId !== null && roomId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof streamRoomEvents>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type StreamRoomEventsQueryResult = NonNullable<Awaited<ReturnType<typeof streamRoomEvents>>>
+export type StreamRoomEventsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Stream live room state events (members, ready states, presence)
+ */
+
+export function useStreamRoomEvents<TData = Awaited<ReturnType<typeof streamRoomEvents>>, TError = ErrorType<ErrorResponse>>(
+ roomId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof streamRoomEvents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getStreamRoomEventsQueryOptions(roomId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getChooseTrumpUrl = (tableId: string,) => {
+
+
+
+
+  return `/api/tables/${tableId}/trump`
+}
+
+/**
+ * @summary The hakem declares the trump suit for the hand
+ */
+export const chooseTrump = async (tableId: string,
+    trumpInput: TrumpInput, options?: Parameters<typeof customFetch>[1]): Promise<GameTableState> => {
+
+  return customFetch<GameTableState>(getChooseTrumpUrl(tableId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(trumpInput)
+  }
+);}
+
+
+
+
+
+export const getChooseTrumpMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof chooseTrump>>, TError,{tableId: string;data: BodyType<TrumpInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof chooseTrump>>, TError,{tableId: string;data: BodyType<TrumpInput>}, TContext> => {
+
+const mutationKey = ['chooseTrump'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof chooseTrump>>, {tableId: string;data: BodyType<TrumpInput>}> = (props) => {
+          const {tableId,data} = props ?? {};
+
+          return  chooseTrump(tableId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChooseTrumpMutationResult = NonNullable<Awaited<ReturnType<typeof chooseTrump>>>
+    export type ChooseTrumpMutationBody = BodyType<TrumpInput>
+    export type ChooseTrumpMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary The hakem declares the trump suit for the hand
+ */
+export const useChooseTrump = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof chooseTrump>>, TError,{tableId: string;data: BodyType<TrumpInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof chooseTrump>>,
+        TError,
+        {tableId: string;data: BodyType<TrumpInput>},
+        TContext
+      > => {
+      return useMutation(getChooseTrumpMutationOptions(options));
+    }
 
 export const getHealthCheckUrl = () => {
 
@@ -588,6 +1033,220 @@ export const useJoinRoom = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getJoinRoomMutationOptions(options));
+    }
+
+export const getSetRoomReadyUrl = (roomId: string,) => {
+
+
+
+
+  return `/api/rooms/${roomId}/ready`
+}
+
+/**
+ * @summary Mark the current player ready or not ready
+ */
+export const setRoomReady = async (roomId: string,
+    roomReadyInput: RoomReadyInput, options?: Parameters<typeof customFetch>[1]): Promise<Room> => {
+
+  return customFetch<Room>(getSetRoomReadyUrl(roomId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(roomReadyInput)
+  }
+);}
+
+
+
+
+
+export const getSetRoomReadyMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setRoomReady>>, TError,{roomId: string;data: BodyType<RoomReadyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setRoomReady>>, TError,{roomId: string;data: BodyType<RoomReadyInput>}, TContext> => {
+
+const mutationKey = ['setRoomReady'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setRoomReady>>, {roomId: string;data: BodyType<RoomReadyInput>}> = (props) => {
+          const {roomId,data} = props ?? {};
+
+          return  setRoomReady(roomId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetRoomReadyMutationResult = NonNullable<Awaited<ReturnType<typeof setRoomReady>>>
+    export type SetRoomReadyMutationBody = BodyType<RoomReadyInput>
+    export type SetRoomReadyMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Mark the current player ready or not ready
+ */
+export const useSetRoomReady = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setRoomReady>>, TError,{roomId: string;data: BodyType<RoomReadyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setRoomReady>>,
+        TError,
+        {roomId: string;data: BodyType<RoomReadyInput>},
+        TContext
+      > => {
+      return useMutation(getSetRoomReadyMutationOptions(options));
+    }
+
+export const getStartRoomUrl = (roomId: string,) => {
+
+
+
+
+  return `/api/rooms/${roomId}/start`
+}
+
+/**
+ * @summary Start a room when all four seats are ready
+ */
+export const startRoom = async (roomId: string, options?: Parameters<typeof customFetch>[1]): Promise<Room> => {
+
+  return customFetch<Room>(getStartRoomUrl(roomId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getStartRoomMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startRoom>>, TError,{roomId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startRoom>>, TError,{roomId: string}, TContext> => {
+
+const mutationKey = ['startRoom'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startRoom>>, {roomId: string}> = (props) => {
+          const {roomId} = props ?? {};
+
+          return  startRoom(roomId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartRoomMutationResult = NonNullable<Awaited<ReturnType<typeof startRoom>>>
+
+    export type StartRoomMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Start a room when all four seats are ready
+ */
+export const useStartRoom = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startRoom>>, TError,{roomId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof startRoom>>,
+        TError,
+        {roomId: string},
+        TContext
+      > => {
+      return useMutation(getStartRoomMutationOptions(options));
+    }
+
+export const getLeaveRoomUrl = (roomId: string,) => {
+
+
+
+
+  return `/api/rooms/${roomId}/leave`
+}
+
+/**
+ * @summary Leave a room
+ */
+export const leaveRoom = async (roomId: string, options?: Parameters<typeof customFetch>[1]): Promise<Room> => {
+
+  return customFetch<Room>(getLeaveRoomUrl(roomId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getLeaveRoomMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof leaveRoom>>, TError,{roomId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof leaveRoom>>, TError,{roomId: string}, TContext> => {
+
+const mutationKey = ['leaveRoom'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof leaveRoom>>, {roomId: string}> = (props) => {
+          const {roomId} = props ?? {};
+
+          return  leaveRoom(roomId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LeaveRoomMutationResult = NonNullable<Awaited<ReturnType<typeof leaveRoom>>>
+
+    export type LeaveRoomMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Leave a room
+ */
+export const useLeaveRoom = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof leaveRoom>>, TError,{roomId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof leaveRoom>>,
+        TError,
+        {roomId: string},
+        TContext
+      > => {
+      return useMutation(getLeaveRoomMutationOptions(options));
     }
 
 export const getListRankingsUrl = () => {

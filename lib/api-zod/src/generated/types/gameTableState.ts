@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Card } from './card';
+import type { GameTableStateHandCountsItem } from './gameTableStateHandCountsItem';
 import type { GameTableStateTeamScores } from './gameTableStateTeamScores';
 import type { PlayedCard } from './playedCard';
 import type { TablePlayer } from './tablePlayer';
@@ -14,11 +15,17 @@ export interface GameTableState {
   id: string;
   roomName: string;
   code: string;
+  you: string;
+  roomId: string;
+  hakemId: string | null;
+  awaitingTrump: boolean;
+  handCounts: GameTableStateHandCountsItem[];
+  winners: string | null;
   hand: Card[];
   players: TablePlayer[];
-  trumpSuit: string;
-  currentTurn: string;
-  leaderId: string;
+  trumpSuit: string | null;
+  currentTurn: string | null;
+  leaderId: string | null;
   ledSuit: string | null;
   trick: number;
   totalTricks: number;

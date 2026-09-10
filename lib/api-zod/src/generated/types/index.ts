@@ -6,12 +6,16 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './authSession';
 export * from './card';
 export * from './dailyReward';
 export * from './errorResponse';
 export * from './gameTableState';
+export * from './gameTableStateHandCountsItem';
 export * from './gameTableStateTeamScores';
+export * from './guestAuthInput';
 export * from './healthStatus';
+export * from './heartbeatResult';
 export * from './lobbySummary';
 export * from './lobbySummaryFeaturedEvent';
 export * from './lobbySummaryRecentActivityItem';
@@ -21,8 +25,12 @@ export * from './playerProfile';
 export * from './rankingEntry';
 export * from './room';
 export * from './roomInput';
+export * from './roomMember';
+export * from './roomReadyInput';
 export * from './shopItem';
 export * from './shopPurchaseInput';
 export * from './shopPurchaseInputCurrency';
 export * from './shopPurchaseResult';
 export * from './tablePlayer';
+export * from './telegramAuthInput';
+export * from './trumpInput';

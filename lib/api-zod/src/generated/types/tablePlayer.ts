@@ -7,10 +7,11 @@
  */
 
 export interface TablePlayer {
-  id: string;
+  playerId: string;
   name: string;
   seat: number;
   team: string;
   connected: boolean;
   isHakem: boolean;
+  cardCount: number;
 }

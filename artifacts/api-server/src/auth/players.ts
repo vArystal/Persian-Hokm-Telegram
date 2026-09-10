@@ -1,0 +1,152 @@
+import { randomBytes } from "node:crypto";
+import {
+  findProfile,
+  saveProfile,
+  type ProfileSnapshot,
+} from "../lib/persistence";
+
+export type Player = ProfileSnapshot & {
+  isGuest: boolean;
+  createdAt: string;
+};
+
+const LEVEL_TITLES = [
+  "تازه‌وارد",
+  "کارت‌باز",
+  "حکم‌خوان",
+  "بازی‌خوان",
+  "استاد",
+  "استاد بزرگ",
+];
+
+export function levelTitleFor(level: number): string {
+  if (level >= 40) return "شاهنشاه";
+  return LEVEL_TITLES[Math.min(level - 1, LEVEL_TITLES.length - 1)] ?? "تازه‌وارد";
+}
+
+function freshProfile(id: string, displayName: string, handle: string): Player {
+  return {
+    id,
+    displayName,
+    handle,
+    level: 1,
+    levelTitle: "تازه‌وارد",
+    xp: 0,
+    xpToNext: 1000,
+    coins: 500,
+    gems: 5,
+    rating: 1000,
+    wins: 0,
+    koots: 0,
+    streak: 0,
+    isGuest: false,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Registry of every player that has connected during this process. Profiles
+ * are cached in memory and mirrored to PostgreSQL when a DATABASE_URL is
+ * configured, so progression survives restarts.
+ */
+export class PlayerStore {
+  private players = new Map<string, Player>();
+
+  async get(playerId: string): Promise<Player | null> {
+    const cached = this.players.get(playerId);
+    if (cached) return cached;
+    const persisted = await findProfile(playerId);
+    if (!persisted) return null;
+    const player: Player = { ...persisted, isGuest: playerId.startsWith("guest-"), createdAt: "" };
+    this.players.set(playerId, player);
+    return player;
+  }
+
+  async touch(playerId: string): Promise<Player> {
+    const player = await this.get(playerId);
+    if (!player) throw new Error(`Player ${playerId} not found`);
+    return player;
+  }
+
+  async upsertTelegramUser(user: {
+    id: number;
+    first_name?: string;
+    last_name?: string;
+    username?: string;
+    photo_url?: string;
+  }): Promise<Player> {
+    const id = `tg-${user.id}`;
+    const existing = await this.get(id);
+    if (existing) {
+      const nextName = user.first_name?.trim() || existing.displayName;
+      if (nextName !== existing.displayName) {
+        existing.displayName = nextName;
+        await this.persist(existing);
+      }
+      return existing;
+    }
+    const displayName = user.first_name?.trim() || user.username || `بازیکن ${user.id}`;
+    const handle = user.username ? `@${user.username}` : `@tg_${user.id}`;
+    const player = freshProfile(id, displayName, handle);
+    this.players.set(id, player);
+    await this.persist(player);
+    return player;
+  }
+
+  async createGuest(displayName: string): Promise<Player> {
+    const suffix = randomBytes(3).toString("hex");
+    const id = `guest-${suffix}`;
+    const player = freshProfile(id, displayName.trim().slice(0, 32), `@مهمان_${suffix}`);
+    player.isGuest = true;
+    this.players.set(id, player);
+    await this.persist(player);
+    return player;
+  }
+
+  async persist(player: Player) {
+    await saveProfile(player);
+  }
+
+  /** Apply XP/level progression to a player and persist. */
+  async awardXp(player: Player, amount: number) {
+    player.xp += amount;
+    while (player.xp >= player.xpToNext) {
+      player.xp -= player.xpToNext;
+      player.level += 1;
+      player.levelTitle = levelTitleFor(player.level);
+      player.xpToNext = Math.round(player.xpToNext * 1.35);
+    }
+    await this.persist(player);
+  }
+
+  async awardWin(player: Player, isKoot: boolean) {
+    player.wins += 1;
+    if (isKoot) player.koots += 1;
+    player.streak += 1;
+    player.rating += 12;
+    await this.persist(player);
+  }
+
+  async awardLoss(player: Player) {
+    player.streak = 0;
+    player.rating = Math.max(0, player.rating - 8);
+    await this.persist(player);
+  }
+
+  /** Pre-warm the cache with a profile loaded from PostgreSQL at boot. */
+  registerPersisted(profile: ProfileSnapshot) {
+    if (this.players.has(profile.id)) return;
+    const player: Player = {
+      ...profile,
+      isGuest: profile.id.startsWith("guest-"),
+      createdAt: "",
+    };
+    this.players.set(profile.id, player);
+  }
+
+  list(): Player[] {
+    return [...this.players.values()];
+  }
+}
+
+export const playerStore = new PlayerStore();

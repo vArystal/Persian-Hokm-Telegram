@@ -1,12 +1,28 @@
 import { Router, type IRouter, type Response } from "express";
-import { hydrateMatch, hydrateProfile, initPersistence, saveMatch, saveProfile } from "../lib/persistence";
 import {
+  deleteRoom,
+  hydrateAllMatches,
+  hydrateRooms,
+  initPersistence,
+  listInventory,
+  listPersistedProfiles,
+  removeRoomMember,
+  saveInventoryItem,
+  saveProfile,
+  saveRoom,
+  saveSession,
+  touchSession,
+} from "../lib/persistence";
+import {
+  AuthenticateGuestBody,
+  AuthenticateTelegramBody,
   ClaimDailyRewardResponse,
   CreateRoomBody,
   CreateRoomResponse,
   GetDailyRewardResponse,
   GetLobbySummaryResponse,
   GetMyProfileResponse,
+  GetMySessionResponse,
   GetRoomParams,
   GetRoomResponse,
   GetTableStateParams,
@@ -22,7 +38,40 @@ import {
   PurchaseShopItemParams,
   PurchaseShopItemResponse,
   GetShopCatalogResponse,
+  SetRoomReadyBody,
+  SetRoomReadyParams,
+  StartRoomParams,
+  LeaveRoomParams,
+  ChooseTrumpBody,
+  ChooseTrumpParams,
 } from "@workspace/api-zod";
+import { requireAuth, type AuthedRequest } from "../middlewares/auth";
+import { playerStore, type Player } from "../auth/players";
+import { createSessionToken } from "../auth/tokens";
+import { validateTelegramInitData } from "../auth/telegram";
+import {
+  chooseTrump,
+  createMatch,
+  getMatch,
+  liveMatchCount,
+  PlayError,
+  playCard,
+  putMatch,
+  rematch,
+  removeMatch,
+  restoreMatch,
+  viewFor,
+  type MatchState,
+} from "../game/matches";
+import { isOnline, markSeen, onlineCount, onPresenceChange } from "../presence";
+import {
+  attachLobbyStream,
+  attachRoomStream,
+  attachTableStream,
+  broadcastRoom,
+  broadcastTable,
+} from "../realtime";
+import { logger } from "../lib/logger";
 
 type Room = {
   id: string;
@@ -31,281 +80,258 @@ type Room = {
   mode: string;
   stake: number;
   host: string;
+  hostPlayerId: string;
   players: number;
   maxPlayers: number;
   status: string;
   createdAt: string;
-};
-
-export let profile = {
-  id: "player-amir",
-  displayName: "Amir",
-  handle: "@amir_hokm",
-  level: 27,
-  levelTitle: "بازی‌خوان",
-  xp: 6840,
-  xpToNext: 8200,
-  coins: 12450,
-  gems: 86,
-  rating: 1482,
-  wins: 128,
-  koots: 14,
-  streak: 6,
-};
-
-const rooms: Room[] = [
-  {
-    id: "room-yalda",
-    code: "YALDA7",
-    name: "شب یلدا",
-    mode: "کلاسیک ۲ در برابر ۲",
-    stake: 250,
-    host: "مریم",
-    players: 3,
-    maxPlayers: 4,
-    status: "در انتظار",
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: "room-tehran",
-    code: "TEH88",
-    name: "تهران شبانه",
-    mode: "کلاسیک ۲ در برابر ۲",
-    stake: 100,
-    host: "سینا",
-    players: 2,
-    maxPlayers: 4,
-    status: "در انتظار",
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: "room-ostad",
-    code: "OSTAD1",
-    name: "میز استادها",
-    mode: "امتیازی",
-    stake: 1000,
-    host: "پارسا",
-    players: 4,
-    maxPlayers: 4,
-    status: "در حال بازی",
-    createdAt: new Date().toISOString(),
-  },
-];
-
-let dailyReward = {
-  day: 4,
-  totalDays: 7,
-  claimed: false,
-  rewardCoins: 400,
-  label: "سکه‌ی روز چهارم",
-  nextReward: 600,
-};
-
-const suits = [
-  { name: "دل", color: "red" },
-  { name: "خشت", color: "red" },
-  { name: "پیک", color: "black" },
-  { name: "گشنیز", color: "black" },
-] as const;
-const ranks = ["۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹", "۱۰", "سرباز", "بی‌بی", "شاه", "آس"];
-const playerIds = ["player-amir", "player-sara", "player-shayda", "player-navid"];
-const deck = suits.flatMap((suit) =>
-  ranks.map((rank) => ({
-    id: `card-${suit.name}-${rank}`,
-    rank,
-    suit: suit.name,
-    color: suit.color,
-  })),
-);
-const dealtHands = Object.fromEntries(
-  playerIds.map((playerId) => [playerId, [] as Array<(typeof deck)[number]>]),
-) as Record<string, Array<(typeof deck)[number]>>;
-deck.forEach((card, index) => dealtHands[playerIds[index % playerIds.length]].push(card));
-const initialHands = Object.fromEntries(
-  Object.entries(dealtHands).map(([playerId, hand]) => [
-    playerId,
-    hand.map((card) => ({ ...card })),
-  ]),
-) as Record<string, Array<(typeof deck)[number]>>;
-const tableCards = dealtHands["player-amir"];
-const turnOrder = ["player-amir", "player-sara", "player-shayda", "player-navid"] as const;
-
-export const tableState = {
-  id: "arena-table",
-  roomName: "میز شب‌نشینی",
-  code: "۸۲۱۴",
-  hand: [...tableCards],
-  players: [
-    { id: "player-shayda", name: "شیدا کریمی", seat: 0, team: "blue", connected: true, isHakem: true },
-    { id: "player-navid", name: "نوید اکبری", seat: 1, team: "red", connected: true, isHakem: false },
-    { id: "player-amir", name: "تو", seat: 2, team: "blue", connected: true, isHakem: false },
-    { id: "player-sara", name: "سارا نادری", seat: 3, team: "red", connected: true, isHakem: false },
-  ],
-  trumpSuit: "دل",
-  currentTurn: "player-amir",
-  leaderId: "player-amir",
-  ledSuit: null as string | null,
-  trick: 0,
-  totalTricks: 13,
-  teamScores: { blue: 0, red: 0 },
-  currentTrick: [] as Array<{
-    card: (typeof tableCards)[number];
+  members: Array<{
     playerId: string;
-    playerName: string;
-  }>,
-  lastPlayed: [] as Array<{
-    card: (typeof tableCards)[number];
-    playerId: string;
-    playerName: string;
-  }>,
-  status: "در جریان",
+    displayName: string;
+    seat: number;
+    ready: boolean;
+    connected: boolean;
+  }>;
 };
 
-type TableCard = (typeof tableCards)[number];
-type PlayedTableCard = {
-  card: TableCard;
-  playerId: string;
-  playerName: string;
+type DailyRewardState = {
+  day: number;
+  totalDays: number;
+  claimed: boolean;
+  rewardCoins: number;
+  label: string;
+  nextReward: number;
+  claimedDate: string;
 };
 
-const quickMatchHands: Record<string, TableCard[]> = {
-  "player-amir": tableState.hand,
-  "player-shayda": initialHands["player-shayda"].map((card) => ({ ...card })),
-  "player-navid": initialHands["player-navid"].map((card) => ({ ...card })),
-  "player-sara": initialHands["player-sara"].map((card) => ({ ...card })),
-};
-
-const resetTableState = () => {
-  for (const playerId of playerIds) {
-    quickMatchHands[playerId] = initialHands[playerId].map((card) => ({ ...card }));
-  }
-  Object.assign(tableState, {
-    hand: quickMatchHands["player-amir"],
-    currentTurn: "player-amir",
-    leaderId: "player-amir",
-    ledSuit: null,
-    trick: 0,
-    totalTricks: 13,
-    teamScores: { blue: 0, red: 0 },
-    currentTrick: [],
-    lastPlayed: [],
-    status: "در جریان",
-  });
-};
-
-const tableSubscribers = new Set<Response>();
-const rankValue: Record<string, number> = {
-  "۲": 2,
-  "۳": 3,
-  "۴": 4,
-  "۵": 5,
-  "۶": 6,
-  "۷": 7,
-  "۸": 8,
-  "۹": 9,
-  "۱۰": 10,
-  سرباز: 11,
-  "بی‌بی": 12,
-  شاه: 13,
-  آس: 14,
-};
-
-const teamForPlayer = (playerId: string) =>
-  playerId === "player-amir" || playerId === "player-shayda" ? "blue" : "red";
-
-const playerName = (playerId: string) =>
-  tableState.players.find((player) => player.id === playerId)?.name ?? playerId;
-
-const chooseAiCard = (hand: TableCard[], ledSuit: string) => {
-  const suited = hand.findIndex((card) => card.suit === ledSuit);
-  return hand.splice(suited >= 0 ? suited : 0, 1)[0];
-};
-
-const trickStrength = (played: PlayedTableCard, ledSuit: string) => {
-  const value = rankValue[played.card.rank] ?? 0;
-  if (played.card.suit === tableState.trumpSuit) return 100 + value;
-  if (played.card.suit === ledSuit) return value;
-  return 0;
-};
-
-const nextPlayer = (playerId: string) => {
-  const index = turnOrder.indexOf(playerId as (typeof turnOrder)[number]);
-  return turnOrder[(index + 1) % turnOrder.length];
-};
-
-const removeCardFromPlayer = (playerId: string, cardId: string) => {
-  const hand = playerId === "player-amir" ? tableState.hand : quickMatchHands[playerId];
-  const cardIndex = hand.findIndex((card) => card.id === cardId);
-  return cardIndex >= 0 ? hand.splice(cardIndex, 1)[0] : undefined;
-};
-
-const playCardForPlayer = (playerId: string, card: TableCard) => {
-  if (!tableState.ledSuit) tableState.ledSuit = card.suit;
-  tableState.currentTrick.push({ card, playerId, playerName: playerName(playerId) });
-  if (tableState.currentTrick.length === turnOrder.length) {
-    const winner = tableState.currentTrick.reduce((best, candidate) =>
-      trickStrength(candidate, tableState.ledSuit ?? card.suit) > trickStrength(best, tableState.ledSuit ?? card.suit)
-        ? candidate
-        : best,
-    );
-    tableState.teamScores[teamForPlayer(winner.playerId)] += 1;
-    tableState.lastPlayed = [...tableState.currentTrick];
-    tableState.currentTrick = [];
-    tableState.ledSuit = null;
-    tableState.trick = Math.min(tableState.totalTricks, tableState.trick + 1);
-    tableState.leaderId = winner.playerId;
-    tableState.currentTurn = winner.playerId;
-    if (tableState.hand.length === 0) {
-      tableState.status = "پایان دست";
-    }
-  } else {
-    tableState.currentTurn = nextPlayer(playerId);
-  }
-};
-
-const runAiTurns = () => {
-  while (tableState.status !== "پایان دست" && tableState.currentTurn !== "player-amir") {
-    const aiId = tableState.currentTurn;
-    const aiHand = quickMatchHands[aiId];
-    const aiCard = chooseAiCard(aiHand, tableState.ledSuit ?? "");
-    if (!aiCard) break;
-    playCardForPlayer(aiId, aiCard);
-  }
-};
-
-const broadcastTableState = () => {
-  const payload = `event: table-state\ndata: ${JSON.stringify(tableState)}\n\n`;
-  for (const subscriber of tableSubscribers) subscriber.write(payload);
-};
+const DAILY_REWARD_COINS = [150, 200, 250, 300, 400, 500, 800];
 
 const shopItems = [
-  { id: "back-sheikh-lotfollah", name: "گنبد شیخ لطف‌الله", category: "پشت کارت", rarity: "افسانه‌ای", price: 70, currency: "gems", owned: false, featured: true, description: "نقش کاشی‌کاری برای دستی که مثل موزه می‌درخشد." },
-  { id: "table-kashan", name: "فرش کاشان", category: "میز", rarity: "کمیاب", price: 2200, currency: "coins", owned: false, featured: true, description: "رنگ‌های گرم و حاشیه‌های اسلیمی برای میز شبانه." },
-  { id: "frame-eslimi", name: "قاب اسلیمی طلایی", category: "قاب آواتار", rarity: "کمیاب", price: 45, currency: "gems", owned: true, featured: false, description: "حاشیه‌ی طلایی دور نامت در میدان." },
-  { id: "effect-simorgh", name: "پرواز سیمرغ", category: "جشن کوت", rarity: "افسانه‌ای", price: 120, currency: "gems", owned: false, featured: true, description: "پس از کوت، بال‌های سیمرغ روی میز باز می‌شود." },
-  { id: "avatar-gordafarid", name: "گردآفرید", category: "آواتار", rarity: "حماسی", price: 3800, currency: "coins", owned: false, featured: false, description: "یک قهرمان برای هر دست سخت." },
-  { id: "chat-tea", name: "چایخانه‌ی رفیقانه", category: "حباب گفتگو", rarity: "معمولی", price: 500, currency: "coins", owned: false, featured: false, description: "حبابی با حال‌وهوای استکان چای تازه‌دم." },
+  { id: "back-sheikh-lotfollah", name: "گنبد شیخ لطف‌الله", category: "پشت کارت", rarity: "افسانه‌ای", price: 70, currency: "gems", featured: true, description: "نقش کاشی‌کاری برای دستی که مثل موزه می‌درخشد." },
+  { id: "table-kashan", name: "فرش کاشان", category: "میز", rarity: "کمیاب", price: 2200, currency: "coins", featured: true, description: "رنگ‌های گرم و حاشیه‌های اسلیمی برای میز شبانه." },
+  { id: "frame-eslimi", name: "قاب اسلیمی طلایی", category: "قاب آواتار", rarity: "کمیاب", price: 45, currency: "gems", featured: false, description: "حاشیه‌ی طلایی دور نامت در میدان." },
+  { id: "effect-simorgh", name: "پرواز سیمرغ", category: "جشن کوت", rarity: "افسانه‌ای", price: 120, currency: "gems", featured: true, description: "پس از کوت، بال‌های سیمرغ روی میز باز می‌شود." },
+  { id: "avatar-gordafarid", name: "گردآفرید", category: "آواتار", rarity: "حماسی", price: 3800, currency: "coins", featured: false, description: "یک قهرمان برای هر دست سخت." },
+  { id: "chat-tea", name: "چایخانه‌ی رفیقانه", category: "حباب گفتگو", rarity: "معمولی", price: 500, currency: "coins", featured: false, description: "حبابی با حال‌وهوای استکان چای تازه‌دم." },
 ];
+
+/** Real rooms created by authenticated players. */
+let rooms: Room[] = [];
+const dailyRewards = new Map<string, DailyRewardState>();
+const inventory = new Map<string, Set<string>>();
+const activityLog: Array<{ id: string; text: string; time: string }> = [];
+
+const pushActivity = (text: string) => {
+  activityLog.unshift({
+    id: `activity-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    text,
+    time: "همین حالا",
+  });
+  if (activityLog.length > 20) activityLog.length = 20;
+};
+
+const roomCode = () => Math.random().toString(36).slice(2, 8).toUpperCase();
+
+const todayKey = () => new Date().toISOString().slice(0, 10);
+
+function rewardFor(playerId: string): DailyRewardState {
+  const today = todayKey();
+  const existing = dailyRewards.get(playerId);
+  if (existing && existing.claimedDate === today) {
+    return existing;
+  }
+  if (!existing || !existing.claimed) {
+    return {
+      day: existing?.claimed ? 1 : existing?.day ?? 1,
+      totalDays: 7,
+      claimed: false,
+      rewardCoins: DAILY_REWARD_COINS[0],
+      label: "سکه‌ی روز اول",
+      nextReward: DAILY_REWARD_COINS[1],
+      claimedDate: "",
+    };
+  }
+  const nextDay = (existing.day % 7) + 1;
+  return {
+    day: nextDay,
+    totalDays: 7,
+    claimed: false,
+    rewardCoins: DAILY_REWARD_COINS[nextDay - 1],
+    label: `سکه‌ی روز ${nextDay}`,
+    nextReward: DAILY_REWARD_COINS[nextDay % 7],
+    claimedDate: "",
+  };
+}
+
+async function ownedItems(playerId: string): Promise<Set<string>> {
+  const cached = inventory.get(playerId);
+  if (cached) return cached;
+  const persisted = await listInventory(playerId);
+  const set = new Set<string>(persisted);
+  set.add("frame-eslimi"); // welcome gift for every player
+  inventory.set(playerId, set);
+  return set;
+}
+
+// ---------------------------------------------------------------------------
+// Boot / hydration
+// ---------------------------------------------------------------------------
 
 export async function hydratePersistentState() {
   await initPersistence();
-  profile = await hydrateProfile(profile);
-  const savedMatch = await hydrateMatch(tableState);
-  Object.assign(tableState, savedMatch);
+  rooms = await hydrateRooms([]);
+
+  const savedMatches = await hydrateAllMatches<MatchState>();
+  for (const match of savedMatches) {
+    restoreMatch(match);
+    logger.info({ tableId: match.id, status: match.status }, "Restored persisted match");
+  }
+
+  const persistedPlayers = await listPersistedProfiles();
+  for (const profile of persistedPlayers) {
+    await playerStore.registerPersisted(profile);
+  }
+
+  onPresenceChange((playerId) => {
+    for (const room of rooms) {
+      if (room.members.some((member) => member.playerId === playerId)) {
+        broadcastRoom(room.id, () => roomSnapshot(room));
+      }
+    }
+    const match = matchOfPlayer(playerId);
+    if (match) broadcastMatch(match);
+  });
 }
+
+function matchOfPlayer(playerId: string): MatchState | undefined {
+  for (const room of rooms) {
+    const match = getMatch(room.id);
+    if (match?.players.some((player) => player.playerId === playerId)) return match;
+  }
+  return undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function roomSnapshot(room: Room): Room {
+  return {
+    ...room,
+    members: room.members.map((member) => ({
+      ...member,
+      connected: isOnline(member.playerId),
+    })),
+  };
+}
+
+function broadcastMatch(match: MatchState) {
+  broadcastTable(match.id, (viewerId) =>
+    GetTableStateResponse.parse(viewFor(match, viewerId, isOnline)),
+  );
+}
+
+async function persistRoom(room: Room) {
+  await saveRoom(roomSnapshot(room));
+}
+
+function profileResponse(player: Player) {
+  return GetMyProfileResponse.parse({
+    id: player.id,
+    displayName: player.displayName,
+    handle: player.handle,
+    level: player.level,
+    levelTitle: player.levelTitle,
+    xp: player.xp,
+    xpToNext: player.xpToNext,
+    coins: player.coins,
+    gems: player.gems,
+    rating: player.rating,
+    wins: player.wins,
+    koots: player.koots,
+    streak: player.streak,
+  });
+}
+
+async function openSession(res: Response, player: Player, isGuest: boolean) {
+  const { token, payload } = createSessionToken(player.id, isGuest);
+  await saveSession({
+    id: payload.jti,
+    playerId: player.id,
+    isGuest,
+    issuedAt: new Date(payload.iat * 1000),
+    expiresAt: new Date(payload.exp * 1000),
+  });
+  res.json({
+    token,
+    player: profileResponse(player),
+    isGuest,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Routes
+// ---------------------------------------------------------------------------
 
 const router: IRouter = Router();
 
-router.get("/profile/me", (_req, res) => {
-  res.json(GetMyProfileResponse.parse(profile));
+// --- Authentication -------------------------------------------------------
+
+router.post("/auth/telegram", async (req, res) => {
+  const input = AuthenticateTelegramBody.parse(req.body);
+  const botToken = process.env["TELEGRAM_BOT_TOKEN"];
+  if (!botToken) {
+    res.status(401).json({ error: "Telegram login is not configured on this server" });
+    return;
+  }
+  const identity = validateTelegramInitData(input.initData, botToken);
+  if (!identity) {
+    res.status(401).json({ error: "Invalid Telegram identity" });
+    return;
+  }
+  const player = await playerStore.upsertTelegramUser(identity.user);
+  pushActivity(`${player.displayName} وارد میدان شد`);
+  await openSession(res, player, false);
 });
 
-router.get("/lobby/summary", (_req, res) => {
+router.post("/auth/guest", async (req, res) => {
+  if (process.env["ALLOW_GUEST_AUTH"] === "false") {
+    res.status(403).json({ error: "Guest login is disabled on this server" });
+    return;
+  }
+  const input = AuthenticateGuestBody.parse(req.body);
+  const player = await playerStore.createGuest(input.displayName);
+  pushActivity(`${player.displayName} به‌عنوان مهمان وارد شد`);
+  await openSession(res, player, true);
+});
+
+router.get("/auth/me", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  await touchSession(request.session!.jti);
+  res.json(GetMySessionResponse.parse(profileResponse(request.player!)));
+});
+
+router.post("/auth/heartbeat", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  markSeen(request.player!.id);
+  await touchSession(request.session!.jti);
+  res.json({ connected: true, onlinePlayers: onlineCount() });
+});
+
+// --- Profile & lobby ------------------------------------------------------
+
+router.get("/profile/me", requireAuth, (req, res) => {
+  const request = req as AuthedRequest;
+  res.json(GetMyProfileResponse.parse(profileResponse(request.player!)));
+});
+
+router.get("/lobby/summary", requireAuth, (_req, res) => {
+  const openRooms = rooms.filter((room) => room.status === "در انتظار").length;
   res.json(
     GetLobbySummaryResponse.parse({
-      onlinePlayers: 1842,
-      liveTables: 327,
-      openRooms: rooms.filter((room) => room.status === "در انتظار").length,
+      onlinePlayers: Math.max(onlineCount(), rooms.reduce((sum, room) => sum + room.members.length, 0)),
+      liveTables: liveMatchCount(),
+      openRooms,
       quickMatchSeconds: 18,
       featuredEvent: {
         title: "جام پادشاهی یلدا",
@@ -314,169 +340,442 @@ router.get("/lobby/summary", (_req, res) => {
         accent: "pomegranate",
       },
       recentActivity: [
-        { id: "activity-1", text: "نگار در جدول دوستان از تو جلو زد", time: "۲ دقیقه پیش" },
-        { id: "activity-2", text: "میز «شب یلدا» یک جای خالی دارد", time: "۵ دقیقه پیش" },
-        { id: "activity-3", text: "پاداش روزانه‌ات آماده‌ی دریافت است", time: "امروز" },
-      ],
+        ...activityLog.slice(0, 2).map((entry) => ({ id: entry.id, text: entry.text, time: entry.time })),
+        { id: "activity-rewards", text: "پاداش روزانه‌ات آماده‌ی دریافت است", time: "امروز" },
+      ].slice(0, 3),
     }),
   );
 });
 
-router.get("/rooms", (_req, res) => {
-  res.json(ListRoomsResponse.parse(rooms));
+// --- Rooms ---------------------------------------------------------------
+
+router.get("/rooms", requireAuth, (_req, res) => {
+  res.json(ListRoomsResponse.parse(rooms.map(roomSnapshot)));
 });
 
-router.post("/rooms", (req, res) => {
+router.post("/rooms", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
   const input = CreateRoomBody.parse(req.body);
-  const id = `room-${Date.now()}`;
+  const player = request.player!;
   const room: Room = {
-    id,
-    code: Math.random().toString(36).slice(2, 8).toUpperCase(),
+    id: `room-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    code: roomCode(),
     name: input.name,
     mode: input.mode,
     stake: input.stake,
-    host: profile.displayName,
+    host: player.displayName,
+    hostPlayerId: player.id,
     players: 1,
     maxPlayers: 4,
     status: "در انتظار",
     createdAt: new Date().toISOString(),
+    members: [
+      { playerId: player.id, displayName: player.displayName, seat: 0, ready: false, connected: true },
+    ],
   };
   rooms.unshift(room);
-  res.status(201).json(CreateRoomResponse.parse(room));
+  await persistRoom(room);
+  pushActivity(`میز «${room.name}» ساخته شد`);
+  res.status(201).json(CreateRoomResponse.parse(roomSnapshot(room)));
 });
 
-router.get("/rooms/:roomId", (req, res) => {
+router.get("/rooms/:roomId", requireAuth, (req, res) => {
   const params = GetRoomParams.parse(req.params);
   const room = rooms.find((item) => item.id === params.roomId);
   if (!room) {
     res.status(404).json({ error: "Room not found" });
     return;
   }
-  res.json(GetRoomResponse.parse(room));
+  res.json(GetRoomResponse.parse(roomSnapshot(room)));
 });
 
-router.post("/rooms/:roomId/join", (req, res) => {
+router.post("/rooms/:roomId/join", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
   const params = JoinRoomParams.parse(req.params);
   const room = rooms.find((item) => item.id === params.roomId);
   if (!room) {
     res.status(404).json({ error: "Room not found" });
     return;
   }
-  if (room.players < room.maxPlayers) {
-    room.players += 1;
-    if (room.players === room.maxPlayers) room.status = "آماده‌ی شروع";
-  }
-  res.json(JoinRoomResponse.parse(room));
-});
-
-router.get("/rankings", (_req, res) => {
-  res.json(
-    ListRankingsResponse.parse([
-      { rank: 1, player: "سارا", title: "شاهنشاه", rating: 1840, wins: 306, trend: "up" },
-      { rank: 2, player: "پارسا", title: "استاد بزرگ", rating: 1778, wins: 288, trend: "up" },
-      { rank: 3, player: "مریم", title: "بُرش‌زن", rating: 1692, wins: 251, trend: "same" },
-      { rank: 4, player: "نگار", title: "حکم‌خوان", rating: 1604, wins: 208, trend: "up" },
-      { rank: 27, player: profile.displayName, title: profile.levelTitle, rating: profile.rating, wins: profile.wins, trend: "up" },
-    ]),
-  );
-});
-
-router.get("/rewards/daily", (_req, res) => {
-  res.json(GetDailyRewardResponse.parse(dailyReward));
-});
-
-router.post("/rewards/daily", async (_req, res) => {
-  if (!dailyReward.claimed) {
-    dailyReward = { ...dailyReward, claimed: true };
-    profile.coins += dailyReward.rewardCoins;
-    await saveProfile(profile);
-  }
-  res.json(ClaimDailyRewardResponse.parse(dailyReward));
-});
-
-router.get("/tables/:tableId/state", (req, res) => {
-  const params = GetTableStateParams.parse(req.params);
-  const state = params.tableId === tableState.id ? tableState : { ...tableState, id: params.tableId };
-  res.json(GetTableStateResponse.parse(state));
-});
-
-router.get("/tables/:tableId/events", (req, res) => {
-  const params = GetTableStateParams.parse(req.params);
-  if (params.tableId !== tableState.id && params.tableId !== "arena-table") {
-    res.status(404).json({ error: "Table not found" });
+  const player = request.player!;
+  if (room.members.some((member) => member.playerId === player.id)) {
+    res.json(JoinRoomResponse.parse(roomSnapshot(room)));
     return;
   }
-  res.status(200);
-  res.setHeader("Content-Type", "text/event-stream");
-  res.setHeader("Cache-Control", "no-cache, no-transform");
-  res.setHeader("Connection", "keep-alive");
-  res.flushHeaders();
-  res.write(`event: table-state\ndata: ${JSON.stringify(tableState)}\n\n`);
-  tableSubscribers.add(res);
-  const heartbeat = setInterval(() => res.write(": heartbeat\n\n"), 20_000);
-  req.on("close", () => {
-    clearInterval(heartbeat);
-    tableSubscribers.delete(res);
+  if (room.status === "در حال بازی" || room.players >= room.maxPlayers) {
+    res.status(400).json({ error: "Room is full or already started" });
+    return;
+  }
+  const takenSeats = new Set(room.members.map((member) => member.seat));
+  let seat = 0;
+  while (takenSeats.has(seat)) seat += 1;
+  room.members.push({
+    playerId: player.id,
+    displayName: player.displayName,
+    seat,
+    ready: false,
+    connected: isOnline(player.id),
+  });
+  room.players = room.members.length;
+  if (room.players === room.maxPlayers) room.status = "آماده‌ی شروع";
+  await persistRoom(room);
+  pushActivity(`${player.displayName} به «${room.name}» پیوست`);
+  broadcastRoom(room.id, () => roomSnapshot(room));
+  res.json(JoinRoomResponse.parse(roomSnapshot(room)));
+});
+
+router.post("/rooms/:roomId/ready", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const params = SetRoomReadyParams.parse(req.params);
+  const body = SetRoomReadyBody.parse(req.body);
+  const room = rooms.find((item) => item.id === params.roomId);
+  if (!room) {
+    res.status(404).json({ error: "Room not found" });
+    return;
+  }
+  const member = room.members.find((item) => item.playerId === request.player!.id);
+  if (!member) {
+    res.status(403).json({ error: "Join the room before changing ready state" });
+    return;
+  }
+  if (room.status === "در حال بازی") {
+    res.status(400).json({ error: "Room has already started" });
+    return;
+  }
+  member.ready = body.ready;
+  await persistRoom(room);
+  broadcastRoom(room.id, () => roomSnapshot(room));
+  res.json(GetRoomResponse.parse(roomSnapshot(room)));
+});
+
+router.post("/rooms/:roomId/start", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const params = StartRoomParams.parse(req.params);
+  const room = rooms.find((item) => item.id === params.roomId);
+  if (!room) {
+    res.status(404).json({ error: "Room not found" });
+    return;
+  }
+  if (room.hostPlayerId !== request.player!.id) {
+    res.status(403).json({ error: "Only the room host can start the room" });
+    return;
+  }
+  if (room.players !== room.maxPlayers || room.members.some((member) => !member.ready)) {
+    res.status(400).json({ error: "All four players must be ready before starting" });
+    return;
+  }
+  const match = createMatch({
+    tableId: room.id,
+    roomName: room.name,
+    code: room.code,
+    mode: room.mode,
+    stake: room.stake,
+    members: room.members,
+  });
+  putMatch(match);
+  room.status = "در حال بازی";
+  await persistRoom(room);
+  pushActivity(`میز «${room.name}» شروع شد`);
+  broadcastRoom(room.id, () => roomSnapshot(room));
+  res.json(GetRoomResponse.parse(roomSnapshot(room)));
+});
+
+router.post("/rooms/:roomId/leave", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const params = LeaveRoomParams.parse(req.params);
+  const room = rooms.find((item) => item.id === params.roomId);
+  if (!room) {
+    res.status(404).json({ error: "Room not found" });
+    return;
+  }
+  const memberIndex = room.members.findIndex((item) => item.playerId === request.player!.id);
+  if (memberIndex === -1) {
+    res.status(400).json({ error: "You are not in this room" });
+    return;
+  }
+  const match = getMatch(room.id);
+  if (match && match.status !== "پایان دست") {
+    res.status(400).json({ error: "بازی در جریان است؛ تا پایان دست نمی‌توانی خارج شوی." });
+    return;
+  }
+  const [leaving] = room.members.splice(memberIndex, 1);
+  await removeRoomMember(room.id, leaving.playerId);
+  room.members.forEach((member, index) => { member.seat = index; });
+  room.players = room.members.length;
+  if (room.hostPlayerId === leaving.playerId) {
+    room.hostPlayerId = room.members[0]?.playerId ?? "";
+    room.host = room.members[0]?.displayName ?? "بدون میزبان";
+  }
+  if (room.status !== "در حال بازی") {
+    room.status = "در انتظار";
+    room.members.forEach((member) => { member.ready = false; });
+  }
+  if (room.members.length === 0) {
+    rooms = rooms.filter((item) => item.id !== room.id);
+    removeMatch(room.id);
+    await deleteRoom(room.id);
+    res.json({ ok: true });
+    return;
+  }
+  await persistRoom(room);
+  broadcastRoom(room.id, () => roomSnapshot(room));
+  res.json(GetRoomResponse.parse(roomSnapshot(room)));
+});
+
+router.get("/rooms/:roomId/events", requireAuth, (req, res) => {
+  const request = req as AuthedRequest;
+  const params = GetRoomParams.parse(req.params);
+  const room = rooms.find((item) => item.id === params.roomId);
+  if (!room) {
+    res.status(404).json({ error: "Room not found" });
+    return;
+  }
+  const playerId = request.player!.id;
+  attachRoomStream(room.id, playerId, res, (stream) => {
+    stream.write(`event: room-state\ndata: ${JSON.stringify(roomSnapshot(room))}\n\n`);
   });
 });
 
-router.post("/tables/:tableId/rematch", async (req, res) => {
-  const params = GetTableStateParams.parse(req.params);
-  if (params.tableId !== tableState.id && params.tableId !== "arena-table") {
-    res.status(400).json({ error: "Table is not active" });
-    return;
-  }
-  resetTableState();
-  await saveMatch(tableState);
-  broadcastTableState();
-  res.json(PlayCardResponse.parse(tableState));
+router.get("/lobby/events", requireAuth, (req, res) => {
+  attachLobbyStream(res, (stream) => {
+    stream.write(`event: rooms-state\ndata: ${JSON.stringify(rooms.map(roomSnapshot))}\n\n`);
+  });
 });
 
-router.post("/tables/:tableId/play", async (req, res) => {
+// --- Rankings --------------------------------------------------------------
+
+router.get("/rankings", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const me = request.player!;
+  const seen = new Set<string>();
+  const all = [
+    ...playerStore.list(),
+    ...(await listPersistedProfiles()).map((profile) => ({
+      ...profile,
+      isGuest: profile.id.startsWith("guest-"),
+      createdAt: "",
+    })),
+  ].filter((player) => {
+    if (seen.has(player.id)) return false;
+    seen.add(player.id);
+    return true;
+  });
+
+  const fixtures = [
+    { player: "سارا", title: "شاهنشاه", rating: 1840, wins: 306, trend: "up" },
+    { player: "پارسا", title: "استاد بزرگ", rating: 1778, wins: 288, trend: "up" },
+    { player: "مریم", title: "بُرش‌زن", rating: 1692, wins: 251, trend: "same" },
+    { player: "نگار", title: "حکم‌خوان", rating: 1604, wins: 208, trend: "up" },
+  ];
+
+  const real = all
+    .filter((player) => player.rating > 0)
+    .sort((a, b) => b.rating - a.rating)
+    .map((player) => ({
+      player: player.displayName,
+      title: player.levelTitle,
+      rating: player.rating,
+      wins: player.wins,
+      trend: "up",
+    }));
+
+  const merged = [...real, ...fixtures]
+    .sort((a, b) => b.rating - a.rating)
+    .slice(0, 12)
+    .map((entry, index) => ({ rank: index + 1, ...entry }));
+
+  if (!merged.some((entry) => entry.player === me.displayName)) {
+    merged.push({
+      rank: merged.length + 1,
+      player: me.displayName,
+      title: me.levelTitle,
+      rating: me.rating,
+      wins: me.wins,
+      trend: "up",
+    });
+  }
+
+  res.json(ListRankingsResponse.parse(merged));
+});
+
+// --- Daily rewards ---------------------------------------------------------
+
+router.get("/rewards/daily", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const reward = rewardFor(request.player!.id);
+  dailyRewards.set(request.player!.id, reward);
+  res.json(GetDailyRewardResponse.parse(reward));
+});
+
+router.post("/rewards/daily", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const player = request.player!;
+  const reward = rewardFor(player.id);
+  if (!reward.claimed) {
+    reward.claimed = true;
+    reward.claimedDate = todayKey();
+    player.coins += reward.rewardCoins;
+    dailyRewards.set(player.id, reward);
+    await saveProfile(player);
+  }
+  res.json(ClaimDailyRewardResponse.parse(reward));
+});
+
+// --- Tables (real multiplayer matches) -------------------------------------
+
+router.get("/tables/:tableId/state", requireAuth, (req, res) => {
+  const request = req as AuthedRequest;
+  const params = GetTableStateParams.parse(req.params);
+  const match = getMatch(params.tableId);
+  if (!match) {
+    res.status(404).json({ error: "Table not found" });
+    return;
+  }
+  res.json(GetTableStateResponse.parse(viewFor(match, request.player!.id, isOnline)));
+});
+
+router.get("/tables/:tableId/events", requireAuth, (req, res) => {
+  const request = req as AuthedRequest;
+  const params = GetTableStateParams.parse(req.params);
+  const match = getMatch(params.tableId);
+  if (!match) {
+    res.status(404).json({ error: "Table not found" });
+    return;
+  }
+  const playerId = request.player!.id;
+  attachTableStream(
+    params.tableId,
+    playerId,
+    res,
+    (stream, viewerId) => {
+      stream.write(
+        `event: table-state\ndata: ${JSON.stringify(GetTableStateResponse.parse(viewFor(match, viewerId, isOnline)))}\n\n`,
+      );
+    },
+    () => broadcastMatch(match),
+  );
+});
+
+router.post("/tables/:tableId/play", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
   const params = PlayCardParams.parse(req.params);
   const body = PlayCardBody.parse(req.body);
-  if (params.tableId !== tableState.id && params.tableId !== "arena-table") {
-    res.status(400).json({ error: "Table is not active" });
+  const match = getMatch(params.tableId);
+  if (!match) {
+    res.status(404).json({ error: "Table not found" });
     return;
   }
-  if (tableState.status === "پایان دست") {
-    res.status(400).json({ error: "This quick match is already finished" });
-    return;
-  }
-  if (tableState.currentTurn !== "player-amir") {
-    res.status(400).json({ error: "It is not your turn" });
-    return;
-  }
-  const card = tableState.hand.find((candidate) => candidate.id === body.cardId);
-  if (!card) {
-    res.status(400).json({ error: "That card is not in your hand" });
-    return;
-  }
-  if (tableState.ledSuit && card.suit !== tableState.ledSuit) {
-    const hasLedSuit = tableState.hand.some((candidate) => candidate.suit === tableState.ledSuit);
-    if (hasLedSuit) {
-      res.status(400).json({ error: `You must follow ${tableState.ledSuit}` });
+  const player = request.player!;
+  const wasFinished = match.status === "پایان دست";
+  try {
+    playCard(match, player.id, body.cardId);
+  } catch (error) {
+    if (error instanceof PlayError) {
+      res.status(error.status).json({ error: error.message });
       return;
     }
+    throw error;
   }
-  removeCardFromPlayer("player-amir", card.id);
-  playCardForPlayer("player-amir", card);
-  runAiTurns();
-  if (tableState.hand.length === 0) {
-    profile.coins += tableState.teamScores.blue > tableState.teamScores.red ? 250 : 50;
-    profile.xp += 120;
+  if (!wasFinished && match.status === "پایان دست" && match.winners) {
+    await settleHand(match);
   }
-  await saveProfile(profile);
-  await saveMatch(tableState);
-  broadcastTableState();
-  res.json(PlayCardResponse.parse(tableState));
+  broadcastMatch(match);
+  const room = rooms.find((item) => item.id === params.tableId);
+  if (room) {
+    room.status = match.status;
+    await persistRoom(room);
+    broadcastRoom(room.id, () => roomSnapshot(room));
+  }
+  res.json(GetTableStateResponse.parse(viewFor(match, player.id, isOnline)));
 });
 
-router.get("/shop/catalog", (_req, res) => {
-  res.json(GetShopCatalogResponse.parse(shopItems));
+router.post("/tables/:tableId/trump", requireAuth, (req, res) => {
+  const request = req as AuthedRequest;
+  const params = ChooseTrumpParams.parse(req.params);
+  const body = ChooseTrumpBody.parse(req.body);
+  const match = getMatch(params.tableId);
+  if (!match) {
+    res.status(404).json({ error: "Table not found" });
+    return;
+  }
+  try {
+    chooseTrump(match, request.player!.id, body.suit);
+  } catch (error) {
+    if (error instanceof PlayError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    throw error;
+  }
+  broadcastMatch(match);
+  res.json(GetTableStateResponse.parse(viewFor(match, request.player!.id, isOnline)));
 });
 
-router.post("/shop/items/:itemId/purchase", async (req, res) => {
+router.post("/tables/:tableId/rematch", requireAuth, (req, res) => {
+  const request = req as AuthedRequest;
+  const params = GetTableStateParams.parse(req.params);
+  const match = getMatch(params.tableId);
+  if (!match) {
+    res.status(404).json({ error: "Table not found" });
+    return;
+  }
+  const player = request.player!;
+  if (!match.players.some((seat) => seat.playerId === player.id)) {
+    res.status(403).json({ error: "Only seated players can start a rematch" });
+    return;
+  }
+  try {
+    rematch(match);
+  } catch (error) {
+    if (error instanceof PlayError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    throw error;
+  }
+  const room = rooms.find((item) => item.id === params.tableId);
+  if (room) {
+    room.status = "در حال بازی";
+    void persistRoom(room);
+    broadcastRoom(room.id, () => roomSnapshot(room));
+  }
+  broadcastMatch(match);
+  res.json(GetTableStateResponse.parse(viewFor(match, player.id, isOnline)));
+});
+
+async function settleHand(match: MatchState) {
+  const winnerTeam = match.winners;
+  if (!winnerTeam) return;
+  const isKoot =
+    (winnerTeam === "blue" && match.teamScores.blue === 13) ||
+    (winnerTeam === "red" && match.teamScores.red === 13);
+  for (const seat of match.players) {
+    const player = await playerStore.get(seat.playerId);
+    if (!player) continue;
+    const won = seat.team === winnerTeam;
+    const coins = won ? Math.max(match.stake, 100) + (isKoot ? 500 : 0) : 40;
+    player.coins += coins;
+    await playerStore.awardXp(player, won ? 120 : 30);
+    if (won) await playerStore.awardWin(player, isKoot);
+    else await playerStore.awardLoss(player);
+  }
+  pushActivity(`دست «${match.roomName}» تمام شد؛ تیم ${winnerTeam === "blue" ? "آبی" : "قرمز"} برنده شد`);
+}
+
+// --- Shop ------------------------------------------------------------------
+
+router.get("/shop/catalog", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const owned = await ownedItems(request.player!.id);
+  res.json(
+    GetShopCatalogResponse.parse(
+      shopItems.map((item) => ({ ...item, owned: owned.has(item.id) })),
+    ),
+  );
+});
+
+router.post("/shop/items/:itemId/purchase", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
   const params = PurchaseShopItemParams.parse(req.params);
   const body = PurchaseShopItemBody.parse(req.body);
   const item = shopItems.find((candidate) => candidate.id === params.itemId);
@@ -484,7 +783,9 @@ router.post("/shop/items/:itemId/purchase", async (req, res) => {
     res.status(400).json({ error: "Item not found" });
     return;
   }
-  if (item.owned) {
+  const player = request.player!;
+  const owned = await ownedItems(player.id);
+  if (owned.has(item.id)) {
     res.status(400).json({ error: "Item already owned" });
     return;
   }
@@ -492,26 +793,40 @@ router.post("/shop/items/:itemId/purchase", async (req, res) => {
     res.status(400).json({ error: "Use the currency shown for this item" });
     return;
   }
-  if (body.currency === "coins" && profile.coins < item.price) {
+  if (body.currency === "coins" && player.coins < item.price) {
     res.status(400).json({ error: "Not enough coins" });
     return;
   }
-  if (body.currency === "gems" && profile.gems < item.price) {
+  if (body.currency === "gems" && player.gems < item.price) {
     res.status(400).json({ error: "Not enough gems" });
     return;
   }
-  if (body.currency === "coins") profile.coins -= item.price;
-  if (body.currency === "gems") profile.gems -= item.price;
-  item.owned = true;
-  await saveProfile(profile);
+  if (body.currency === "coins") player.coins -= item.price;
+  if (body.currency === "gems") player.gems -= item.price;
+  owned.add(item.id);
+  await saveInventoryItem(player.id, item.id);
+  await saveProfile(player);
   res.json(
     PurchaseShopItemResponse.parse({
-      item,
-      coins: profile.coins,
-      gems: profile.gems,
+      item: { ...item, owned: true },
+      coins: player.coins,
+      gems: player.gems,
       message: `آیتم «${item.name}» به کلکسیون شما اضافه شد.`,
     }),
   );
 });
+
+// --- Helper used by the Telegram bot ---------------------------------------
+
+export function describeOpenRooms(): string {
+  const open = rooms.filter((room) => room.status === "در انتظار" || room.status === "آماده‌ی شروع");
+  if (open.length === 0) return "فعلاً اتاق بازی خالی نیست؛ با «بازی سریع» یک میز تازه بساز.";
+  return open
+    .slice(0, 5)
+    .map((room) => `• ${room.name} — ${room.players} از ${room.maxPlayers} بازیکن · کد ${room.code}`)
+    .join("\n");
+}
+
+export { PlayCardResponse };
 
 export default router;

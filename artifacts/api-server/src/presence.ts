@@ -1,0 +1,93 @@
+/**
+ * Player presence registry.
+ *
+ * A player is considered online when they have at least one live SSE
+ * connection (room or table stream) or a heartbeat within the last 45 seconds.
+ * The client sends a lightweight heartbeat every 15 seconds, so brief network
+ * hiccups do not immediately flip the presence indicator.
+ */
+
+const PRESENCE_TTL_MS = 45_000;
+
+type PresenceEntry = {
+  lastSeenAt: number;
+  connections: Set<string>;
+};
+
+const entries = new Map<string, PresenceEntry>();
+const changeListeners = new Set<(playerId: string, online: boolean) => void>();
+
+function entry(playerId: string): PresenceEntry {
+  let item = entries.get(playerId);
+  if (!item) {
+    item = { lastSeenAt: 0, connections: new Set() };
+    entries.set(playerId, item);
+  }
+  return item;
+}
+
+export function markSeen(playerId: string) {
+  const item = entry(playerId);
+  const wasOnline = isOnline(playerId);
+  item.lastSeenAt = Date.now();
+  const online = isOnline(playerId);
+  if (online !== wasOnline) notify(playerId, online);
+}
+
+export function openConnection(playerId: string, connectionKey: string) {
+  const item = entry(playerId);
+  const wasOnline = item.connections.size > 0 || Date.now() - item.lastSeenAt < PRESENCE_TTL_MS;
+  item.connections.add(connectionKey);
+  item.lastSeenAt = Date.now();
+  if (!wasOnline) notify(playerId, true);
+}
+
+export function closeConnection(playerId: string, connectionKey: string) {
+  const item = entries.get(playerId);
+  if (!item) return;
+  item.connections.delete(connectionKey);
+  if (item.connections.size === 0 && Date.now() - item.lastSeenAt > PRESENCE_TTL_MS) {
+    notify(playerId, false);
+  }
+}
+
+export function isOnline(playerId: string): boolean {
+  const item = entries.get(playerId);
+  if (!item) return false;
+  return item.connections.size > 0 || Date.now() - item.lastSeenAt < PRESENCE_TTL_MS;
+}
+
+export function onlineCount(): number {
+  let count = 0;
+  for (const playerId of entries.keys()) {
+    if (isOnline(playerId)) count += 1;
+  }
+  return count;
+}
+
+export function onPresenceChange(listener: (playerId: string, online: boolean) => void) {
+  changeListeners.add(listener);
+  return () => changeListeners.delete(listener);
+}
+
+function notify(playerId: string, online: boolean) {
+  for (const listener of changeListeners) {
+    try {
+      listener(playerId, online);
+    } catch {
+      // listener errors must never break presence tracking
+    }
+  }
+}
+
+/** Sweep stale entries (no connection and no heartbeat). */
+export function sweepPresence() {
+  const now = Date.now();
+  for (const [playerId, item] of entries) {
+    if (item.connections.size === 0 && now - item.lastSeenAt > PRESENCE_TTL_MS * 2) {
+      entries.delete(playerId);
+    }
+  }
+}
+
+setInterval(sweepPresence, 60_000).unref();

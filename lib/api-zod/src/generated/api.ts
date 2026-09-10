@@ -9,6 +9,185 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Validate Telegram WebApp initData and open a player session
+ */
+
+
+
+export const AuthenticateTelegramBody = zod.object({
+  "initData": zod.string().min(1)
+})
+
+export const AuthenticateTelegramResponse = zod.object({
+  "token": zod.string(),
+  "player": zod.object({
+  "id": zod.string(),
+  "displayName": zod.string(),
+  "handle": zod.string(),
+  "level": zod.number().int(),
+  "levelTitle": zod.string(),
+  "xp": zod.number().int(),
+  "xpToNext": zod.number().int(),
+  "coins": zod.number().int(),
+  "gems": zod.number().int(),
+  "rating": zod.number().int(),
+  "wins": zod.number().int(),
+  "koots": zod.number().int(),
+  "streak": zod.number().int()
+}),
+  "isGuest": zod.boolean()
+})
+
+
+/**
+ * @summary Open a guest player session (browser play without Telegram)
+ */
+export const authenticateGuestBodyDisplayNameMax = 32;
+
+
+
+export const AuthenticateGuestBody = zod.object({
+  "displayName": zod.string().min(1).max(authenticateGuestBodyDisplayNameMax)
+})
+
+export const AuthenticateGuestResponse = zod.object({
+  "token": zod.string(),
+  "player": zod.object({
+  "id": zod.string(),
+  "displayName": zod.string(),
+  "handle": zod.string(),
+  "level": zod.number().int(),
+  "levelTitle": zod.string(),
+  "xp": zod.number().int(),
+  "xpToNext": zod.number().int(),
+  "coins": zod.number().int(),
+  "gems": zod.number().int(),
+  "rating": zod.number().int(),
+  "wins": zod.number().int(),
+  "koots": zod.number().int(),
+  "streak": zod.number().int()
+}),
+  "isGuest": zod.boolean()
+})
+
+
+/**
+ * @summary Validate the session token and return the current player profile
+ */
+export const GetMySessionResponse = zod.object({
+  "id": zod.string(),
+  "displayName": zod.string(),
+  "handle": zod.string(),
+  "level": zod.number().int(),
+  "levelTitle": zod.string(),
+  "xp": zod.number().int(),
+  "xpToNext": zod.number().int(),
+  "coins": zod.number().int(),
+  "gems": zod.number().int(),
+  "rating": zod.number().int(),
+  "wins": zod.number().int(),
+  "koots": zod.number().int(),
+  "streak": zod.number().int()
+})
+
+
+/**
+ * @summary Refresh player presence for matchmaking and reconnect indicators
+ */
+export const SendHeartbeatResponse = zod.object({
+  "connected": zod.boolean(),
+  "onlinePlayers": zod.number().int()
+})
+
+
+/**
+ * @summary Stream live room state events (members, ready states, presence)
+ */
+export const StreamRoomEventsParams = zod.object({
+  "roomId": zod.coerce.string()
+})
+
+export const StreamRoomEventsResponse = zod.unknown()
+
+
+/**
+ * @summary The hakem declares the trump suit for the hand
+ */
+export const ChooseTrumpParams = zod.object({
+  "tableId": zod.coerce.string()
+})
+
+
+
+
+export const ChooseTrumpBody = zod.object({
+  "suit": zod.string().min(1)
+})
+
+export const ChooseTrumpResponse = zod.object({
+  "id": zod.string(),
+  "roomName": zod.string(),
+  "code": zod.string(),
+  "you": zod.string(),
+  "roomId": zod.string(),
+  "hakemId": zod.string().nullable(),
+  "awaitingTrump": zod.boolean(),
+  "handCounts": zod.array(zod.object({
+  "playerId": zod.string(),
+  "seat": zod.number().int(),
+  "count": zod.number().int()
+})),
+  "winners": zod.string().nullable(),
+  "hand": zod.array(zod.object({
+  "id": zod.string(),
+  "rank": zod.string(),
+  "suit": zod.string(),
+  "color": zod.string()
+})),
+  "players": zod.array(zod.object({
+  "playerId": zod.string(),
+  "name": zod.string(),
+  "seat": zod.number().int(),
+  "team": zod.string(),
+  "connected": zod.boolean(),
+  "isHakem": zod.boolean(),
+  "cardCount": zod.number().int()
+})),
+  "trumpSuit": zod.string().nullable(),
+  "currentTurn": zod.string().nullable(),
+  "leaderId": zod.string().nullable(),
+  "ledSuit": zod.string().nullable(),
+  "trick": zod.number().int(),
+  "totalTricks": zod.number().int(),
+  "teamScores": zod.object({
+  "blue": zod.number().int(),
+  "red": zod.number().int()
+}),
+  "lastPlayed": zod.array(zod.object({
+  "card": zod.object({
+  "id": zod.string(),
+  "rank": zod.string(),
+  "suit": zod.string(),
+  "color": zod.string()
+}),
+  "playerId": zod.string(),
+  "playerName": zod.string()
+})),
+  "currentTrick": zod.array(zod.object({
+  "card": zod.object({
+  "id": zod.string(),
+  "rank": zod.string(),
+  "suit": zod.string(),
+  "color": zod.string()
+}),
+  "playerId": zod.string(),
+  "playerName": zod.string()
+})),
+  "status": zod.string()
+})
+
+
+/**
  * Returns server health status
  * @summary Health check
  */
@@ -69,10 +248,18 @@ export const ListRoomsResponseItem = zod.object({
   "mode": zod.string(),
   "stake": zod.number().int(),
   "host": zod.string(),
+  "hostPlayerId": zod.string(),
   "players": zod.number().int(),
   "maxPlayers": zod.number().int(),
   "status": zod.string(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "members": zod.array(zod.object({
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "seat": zod.number().int(),
+  "ready": zod.boolean(),
+  "connected": zod.boolean()
+}))
 })
 export const ListRoomsResponse = zod.array(ListRoomsResponseItem)
 
@@ -98,10 +285,18 @@ export const CreateRoomResponse = zod.object({
   "mode": zod.string(),
   "stake": zod.number().int(),
   "host": zod.string(),
+  "hostPlayerId": zod.string(),
   "players": zod.number().int(),
   "maxPlayers": zod.number().int(),
   "status": zod.string(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "members": zod.array(zod.object({
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "seat": zod.number().int(),
+  "ready": zod.boolean(),
+  "connected": zod.boolean()
+}))
 })
 
 
@@ -119,10 +314,18 @@ export const GetRoomResponse = zod.object({
   "mode": zod.string(),
   "stake": zod.number().int(),
   "host": zod.string(),
+  "hostPlayerId": zod.string(),
   "players": zod.number().int(),
   "maxPlayers": zod.number().int(),
   "status": zod.string(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "members": zod.array(zod.object({
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "seat": zod.number().int(),
+  "ready": zod.boolean(),
+  "connected": zod.boolean()
+}))
 })
 
 
@@ -140,10 +343,109 @@ export const JoinRoomResponse = zod.object({
   "mode": zod.string(),
   "stake": zod.number().int(),
   "host": zod.string(),
+  "hostPlayerId": zod.string(),
   "players": zod.number().int(),
   "maxPlayers": zod.number().int(),
   "status": zod.string(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "members": zod.array(zod.object({
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "seat": zod.number().int(),
+  "ready": zod.boolean(),
+  "connected": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Mark the current player ready or not ready
+ */
+export const SetRoomReadyParams = zod.object({
+  "roomId": zod.coerce.string()
+})
+
+export const SetRoomReadyBody = zod.object({
+  "ready": zod.boolean()
+})
+
+export const SetRoomReadyResponse = zod.object({
+  "id": zod.string(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "mode": zod.string(),
+  "stake": zod.number().int(),
+  "host": zod.string(),
+  "hostPlayerId": zod.string(),
+  "players": zod.number().int(),
+  "maxPlayers": zod.number().int(),
+  "status": zod.string(),
+  "createdAt": zod.string(),
+  "members": zod.array(zod.object({
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "seat": zod.number().int(),
+  "ready": zod.boolean(),
+  "connected": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Start a room when all four seats are ready
+ */
+export const StartRoomParams = zod.object({
+  "roomId": zod.coerce.string()
+})
+
+export const StartRoomResponse = zod.object({
+  "id": zod.string(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "mode": zod.string(),
+  "stake": zod.number().int(),
+  "host": zod.string(),
+  "hostPlayerId": zod.string(),
+  "players": zod.number().int(),
+  "maxPlayers": zod.number().int(),
+  "status": zod.string(),
+  "createdAt": zod.string(),
+  "members": zod.array(zod.object({
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "seat": zod.number().int(),
+  "ready": zod.boolean(),
+  "connected": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Leave a room
+ */
+export const LeaveRoomParams = zod.object({
+  "roomId": zod.coerce.string()
+})
+
+export const LeaveRoomResponse = zod.object({
+  "id": zod.string(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "mode": zod.string(),
+  "stake": zod.number().int(),
+  "host": zod.string(),
+  "hostPlayerId": zod.string(),
+  "players": zod.number().int(),
+  "maxPlayers": zod.number().int(),
+  "status": zod.string(),
+  "createdAt": zod.string(),
+  "members": zod.array(zod.object({
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "seat": zod.number().int(),
+  "ready": zod.boolean(),
+  "connected": zod.boolean()
+}))
 })
 
 
@@ -198,6 +500,16 @@ export const GetTableStateResponse = zod.object({
   "id": zod.string(),
   "roomName": zod.string(),
   "code": zod.string(),
+  "you": zod.string(),
+  "roomId": zod.string(),
+  "hakemId": zod.string().nullable(),
+  "awaitingTrump": zod.boolean(),
+  "handCounts": zod.array(zod.object({
+  "playerId": zod.string(),
+  "seat": zod.number().int(),
+  "count": zod.number().int()
+})),
+  "winners": zod.string().nullable(),
   "hand": zod.array(zod.object({
   "id": zod.string(),
   "rank": zod.string(),
@@ -205,16 +517,17 @@ export const GetTableStateResponse = zod.object({
   "color": zod.string()
 })),
   "players": zod.array(zod.object({
-  "id": zod.string(),
+  "playerId": zod.string(),
   "name": zod.string(),
   "seat": zod.number().int(),
   "team": zod.string(),
   "connected": zod.boolean(),
-  "isHakem": zod.boolean()
+  "isHakem": zod.boolean(),
+  "cardCount": zod.number().int()
 })),
-  "trumpSuit": zod.string(),
-  "currentTurn": zod.string(),
-  "leaderId": zod.string(),
+  "trumpSuit": zod.string().nullable(),
+  "currentTurn": zod.string().nullable(),
+  "leaderId": zod.string().nullable(),
   "ledSuit": zod.string().nullable(),
   "trick": zod.number().int(),
   "totalTricks": zod.number().int(),
@@ -267,6 +580,16 @@ export const RematchTableResponse = zod.object({
   "id": zod.string(),
   "roomName": zod.string(),
   "code": zod.string(),
+  "you": zod.string(),
+  "roomId": zod.string(),
+  "hakemId": zod.string().nullable(),
+  "awaitingTrump": zod.boolean(),
+  "handCounts": zod.array(zod.object({
+  "playerId": zod.string(),
+  "seat": zod.number().int(),
+  "count": zod.number().int()
+})),
+  "winners": zod.string().nullable(),
   "hand": zod.array(zod.object({
   "id": zod.string(),
   "rank": zod.string(),
@@ -274,16 +597,17 @@ export const RematchTableResponse = zod.object({
   "color": zod.string()
 })),
   "players": zod.array(zod.object({
-  "id": zod.string(),
+  "playerId": zod.string(),
   "name": zod.string(),
   "seat": zod.number().int(),
   "team": zod.string(),
   "connected": zod.boolean(),
-  "isHakem": zod.boolean()
+  "isHakem": zod.boolean(),
+  "cardCount": zod.number().int()
 })),
-  "trumpSuit": zod.string(),
-  "currentTurn": zod.string(),
-  "leaderId": zod.string(),
+  "trumpSuit": zod.string().nullable(),
+  "currentTurn": zod.string().nullable(),
+  "leaderId": zod.string().nullable(),
   "ledSuit": zod.string().nullable(),
   "trick": zod.number().int(),
   "totalTricks": zod.number().int(),
@@ -333,6 +657,16 @@ export const PlayCardResponse = zod.object({
   "id": zod.string(),
   "roomName": zod.string(),
   "code": zod.string(),
+  "you": zod.string(),
+  "roomId": zod.string(),
+  "hakemId": zod.string().nullable(),
+  "awaitingTrump": zod.boolean(),
+  "handCounts": zod.array(zod.object({
+  "playerId": zod.string(),
+  "seat": zod.number().int(),
+  "count": zod.number().int()
+})),
+  "winners": zod.string().nullable(),
   "hand": zod.array(zod.object({
   "id": zod.string(),
   "rank": zod.string(),
@@ -340,16 +674,17 @@ export const PlayCardResponse = zod.object({
   "color": zod.string()
 })),
   "players": zod.array(zod.object({
-  "id": zod.string(),
+  "playerId": zod.string(),
   "name": zod.string(),
   "seat": zod.number().int(),
   "team": zod.string(),
   "connected": zod.boolean(),
-  "isHakem": zod.boolean()
+  "isHakem": zod.boolean(),
+  "cardCount": zod.number().int()
 })),
-  "trumpSuit": zod.string(),
-  "currentTurn": zod.string(),
-  "leaderId": zod.string(),
+  "trumpSuit": zod.string().nullable(),
+  "currentTurn": zod.string().nullable(),
+  "leaderId": zod.string().nullable(),
   "ledSuit": zod.string().nullable(),
   "trick": zod.number().int(),
   "totalTricks": zod.number().int(),

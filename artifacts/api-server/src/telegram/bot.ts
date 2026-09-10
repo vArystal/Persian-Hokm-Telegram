@@ -1,4 +1,5 @@
 import { logger } from "../lib/logger";
+import { describeOpenRooms } from "../routes/hokm";
 
 type TelegramUser = {
   first_name?: string;
@@ -106,11 +107,7 @@ export function startTelegramBot(options: {
     }
 
     if (command === "/rooms") {
-      await send(
-        message.chat.id,
-        "اتاق‌های پیشنهادی:\n\n• شب یلدا — ۱ جای خالی\n• تهران شبانه — ۲ جای خالی\n• میز استادها — در حال بازی",
-        mainKeyboard(),
-      );
+      await send(message.chat.id, `اتاق‌های باز میدان:\n\n${describeOpenRooms()}`, mainKeyboard());
       return;
     }
 
@@ -143,11 +140,7 @@ export function startTelegramBot(options: {
     if (!query.message || !query.data) return;
     await call("answerCallbackQuery", { callback_query_id: query.id });
     if (query.data === "rooms") {
-      await send(
-        query.message.chat.id,
-        "اتاق‌های باز:\n\n• شب یلدا — ۱ جای خالی\n• تهران شبانه — ۲ جای خالی",
-        mainKeyboard(),
-      );
+      await send(query.message.chat.id, `اتاق‌های باز:\n\n${describeOpenRooms()}`, mainKeyboard());
       return;
     }
     if (query.data === "profile") {
