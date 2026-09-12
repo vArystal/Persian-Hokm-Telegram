@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Link, Route, Switch, useLocation, useParams, Router as WouterRouter } from 'wouter';
 import {
-  ArrowLeft, ArrowUpLeft, BarChart3, Bell, CalendarDays, Check, ChevronRight,
-  CircleHelp, Coins, Crown, Eye, Gem, Home as HomeIcon, Info, LayoutGrid, Medal,
-  MessageCircle, MoreHorizontal, Plus, RefreshCw, Search, Settings, ShieldCheck,
-  ShoppingBag, Spade, Sparkles, Swords, Target, Trophy, Users, X, Zap,
+  ArrowLeft, ArrowUpLeft, BarChart3, Bell, CalendarDays, Check, ChevronRight, Clock3, UserPlus,
+  CircleHelp, Coins, Crown, Eye, Flag, Gem, Home as HomeIcon, Info, LayoutGrid, Medal,
+  MessageCircle, MoreHorizontal, Play, Plus, RefreshCw, Search, Settings, ShieldCheck,
+  ShoppingBag, Spade, Sparkles, Star, Swords, Target, TrendingUp, Trophy, Users, X, Zap,
 } from 'lucide-react';
 import {
   getGetDailyRewardQueryKey, getGetLobbySummaryQueryKey, getGetMyProfileQueryKey,
@@ -16,6 +16,13 @@ import {
   useChooseTrump,
   useGetQuickMatchStatus, useJoinQuickMatch, useLeaveQuickMatch, useListLiveTables, useSendTableChat,
   getGetQuickMatchStatusQueryKey,
+  useListMyMatchHistory, useListMyAchievements, useListDailyMissions, useClaimDailyMission,
+  useListMyNotifications, useMarkAllNotificationsRead, useListMyFriends, useAddFriend, useRemoveFriend,
+  useListMyTransactions, useListWeeklyMissions, useClaimWeeklyMission, useGetCurrentSeason,
+  useGetWeeklyTournament, useJoinWeeklyTournament, useListClans, useCreateClan, useJoinClan, useLeaveClan,
+  useGetMatchReplay, usePurchaseWithStars, getListClansQueryKey, getListMyTransactionsQueryKey,
+  getGetWeeklyTournamentQueryKey,
+  getListMyNotificationsQueryKey,
   setBaseUrl, setAuthTokenGetter,
 } from '@workspace/api-client-react';
 import { AuthProvider, LoginGate, readStoredToken, useAuth } from '@/auth';
@@ -69,8 +76,17 @@ function Avatar({ name, size = 'md', online = false }: { name?: string; size?: '
 function Shell({ children, onFeedback }: { children: React.ReactNode; onFeedback?: (kind: 'success' | 'error', message: string) => void }) {
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const profileQuery = useGetMyProfile();
   const profile = profileQuery.data;
+  const notifQuery = useListMyNotifications();
+  const markRead = useMarkAllNotificationsRead();
+  const notifications = notifQuery.data ?? [];
+  const unread = notifications.filter((entry) => !entry.read).length;
+  const toggleNotifications = () => {
+    if (!notifOpen && unread > 0) markRead.mutate(undefined, { onSuccess: () => notifQuery.refetch() });
+    setNotifOpen(!notifOpen);
+  };
   return (
     <div dir="rtl" className="arena-shell grain text-[hsl(var(--foreground))]">
       <aside className={`fixed inset-y-0 right-0 z-30 flex w-[252px] flex-col bg-[hsl(var(--sidebar))] px-5 py-6 text-[hsl(var(--sidebar-foreground))] transition-transform duration-300 md:translate-x-0 ${mobileOpen ? 'translate-x-0' : 'translate-x-full'}`}>
@@ -104,7 +120,14 @@ function Shell({ children, onFeedback }: { children: React.ReactNode; onFeedback
           <button data-testid="button-open-mobile-nav" onClick={() => setMobileOpen(true)} className="rounded-xl border border-[hsl(var(--border))] p-2 md:hidden"><MoreHorizontal size={18} /></button>
           <div className="hidden text-sm font-semibold text-[hsl(var(--muted-foreground))] sm:block">چهارشنبه، شبِ بازی</div>
           <div className="mr-auto flex items-center gap-2 sm:mr-0">
-            <button data-testid="button-notifications" onClick={() => onFeedback?.('success', 'اعلان تازه‌ای ندارید.')} className="relative rounded-xl p-2.5 text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))]"><Bell size={19} /><span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[hsl(var(--accent))]" /></button>
+            <div className="relative">
+            <button data-testid="button-notifications" onClick={toggleNotifications} className="relative rounded-xl p-2.5 text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))]"><Bell size={19} />{unread > 0 && <span data-testid="badge-notification-count" className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[hsl(var(--primary))] px-1 text-[9px] font-extrabold text-[hsl(var(--primary-foreground))]">{formatNumber(unread)}</span>}</button>
+            {notifOpen && <div data-testid="panel-notifications" className="absolute left-0 top-12 z-30 w-80 max-h-96 overflow-y-auto rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3 shadow-2xl">
+              <div className="mb-2 flex items-center justify-between px-1 text-[10px] font-extrabold tracking-[.15em] text-[hsl(var(--muted-foreground))]"><span>اعلان‌ها</span><span>{formatNumber(notifications.length)}</span></div>
+              {notifications.length === 0 && <div className="px-1 py-6 text-center text-xs text-[hsl(var(--muted-foreground))]">هنوز اعلانی نداری.</div>}
+              <div className="space-y-1.5">{notifications.slice(0, 12).map((entry) => <div key={entry.id} className={`rounded-xl border p-2.5 ${entry.type === 'achievement' ? 'border-[hsl(var(--primary)/.35)] bg-[hsl(var(--primary)/.07)]' : entry.type === 'mission' ? 'border-emerald-200 bg-emerald-50' : 'border-[hsl(var(--border))] bg-[hsl(var(--muted)/.4)]'}`}><div className="text-[11px] font-extrabold">{entry.title}</div>{entry.body && <div className="mt-0.5 text-[10px] text-[hsl(var(--muted-foreground))]">{entry.body}</div>}<div className="mt-1 text-[9px] text-[hsl(var(--muted-foreground)/.7)]">{new Date(entry.createdAt).toLocaleString('fa-IR')}</div></div>)}</div>
+            </div>}
+          </div>
             <div className="mx-1 hidden h-7 w-px bg-[hsl(var(--border))] sm:block" />
             <Link href="/profile" data-testid="link-header-profile" className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 hover:bg-[hsl(var(--muted))]"><div className="hidden text-left sm:block"><div className="text-xs font-bold">{profile?.displayName ?? 'بازیکن میدان'}</div><div className="text-[10px] text-[hsl(var(--muted-foreground))]">{profile?.handle ?? '@arena_player'}</div></div><Avatar name={profile?.displayName ?? 'بازیکن میدان'} size="sm" online /></Link>
           </div>
@@ -134,6 +157,7 @@ function QuickMatch({ onFeedback }: { onFeedback: (kind: 'success' | 'error', me
   const statusQuery = useGetQuickMatchStatus({ query: { queryKey: getGetQuickMatchStatusQueryKey(), refetchInterval: 10000 } as any });
   const join = useJoinQuickMatch();
   const leave = useLeaveQuickMatch();
+  const [ranked, setRanked] = useState(false);
   const [live, setLive] = useState<QuickMatchShape | undefined>();
   const status: QuickMatchShape | undefined = live ?? statusQuery.data;
 
@@ -164,8 +188,8 @@ function QuickMatch({ onFeedback }: { onFeedback: (kind: 'success' | 'error', me
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const doJoin = () => join.mutate(undefined, {
-    onSuccess: (next) => { applyStatus(next); onFeedback('success', 'در صف بازی سریع قرار گرفتی؛ تا ۴ نفر دیگر...'); },
+  const doJoin = () => join.mutate({ data: { ranked } }, {
+    onSuccess: (next) => { applyStatus(next); onFeedback('success', ranked ? 'در صف بازی رتبه‌دار قرار گرفتی؛ ریتینگ تو در این میز به بازی گرفته می‌شود.' : 'در صف بازی سریع قرار گرفتی؛ تا ۴ نفر دیگر...'); },
     onError: (error) => onFeedback('error', errorText(error)),
   });
   const doLeave = () => leave.mutate(undefined, {
@@ -201,10 +225,44 @@ function QuickMatch({ onFeedback }: { onFeedback: (kind: 'success' | 'error', me
       ) : (
         <div className="space-y-3">
           <p className="text-xs leading-6 text-[hsl(var(--muted-foreground))]">بدون معطلی؛ در صف بایست تا با سه بازیکن دیگر هم‌تیمی و حریف شوی و میز خودکار شروع شود.</p>
+          <label className="flex cursor-pointer items-center justify-between rounded-xl bg-[hsl(var(--muted))] px-3 py-2.5 text-xs font-bold">
+            <span className="flex items-center gap-2"><Swords size={14} className="text-[hsl(var(--primary))]" /> بازی رتبه‌دار (ریتینگ واقعی)</span>
+            <span
+              data-testid="toggle-ranked"
+              role="switch"
+              aria-checked={ranked}
+              onClick={() => setRanked((value) => !value)}
+              className={"relative h-5 w-9 rounded-full transition-colors " + (ranked ? "bg-[hsl(var(--primary))]" : "bg-[hsl(var(--border))]")}
+            >
+              <span className={"absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all " + (ranked ? "right-0.5" : "right-4.5")} />
+            </span>
+          </label>
           <button data-testid="button-quick-match-join" onClick={doJoin} disabled={join.isPending} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50"><Zap size={14} /> {join.isPending ? 'در حال اتصال...' : 'صف بازی سریع'}</button>
         </div>
       )}
     </section>
+  );
+}
+
+function SeasonBanner() {
+  const seasonQuery = useGetCurrentSeason();
+  const season = seasonQuery.data;
+  if (seasonQuery.isLoading || !season) return null;
+  return (
+    <div data-testid="panel-season" className="reveal mb-7 flex flex-col justify-between gap-4 rounded-2xl border border-[hsl(var(--primary)/.35)] bg-[hsl(var(--card))] p-4 sm:flex-row sm:items-center">
+      <div className="flex items-center gap-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]"><Trophy size={19} /></div>
+        <div>
+          <div className="text-[10px] font-extrabold tracking-[.18em] text-[hsl(var(--accent))]">فصل جاری</div>
+          <div className="text-sm font-extrabold">{season.title} · نردبان و تورنمنت روی این فصل حساب می‌شود</div>
+        </div>
+      </div>
+      {season.eventTitle && (
+        <div className="flex items-center gap-2 rounded-xl bg-[hsl(var(--primary)/.12)] px-3 py-2 text-xs font-extrabold text-[hsl(var(--primary))]">
+          <Star size={14} /> {season.eventTitle}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -234,6 +292,7 @@ function Home() {
         <div><div className="mb-2 flex items-center gap-2 text-xs font-bold text-[hsl(var(--accent))]"><span className="pulse-dot h-2 w-2 rounded-full bg-[hsl(var(--accent))]" /> میدان زنده است</div><h1 data-testid="text-greeting" className="font-display text-4xl leading-[1.2] sm:text-5xl">خوش آمدی، {profile?.displayName?.split(' ')[0] ?? 'رفیق'}.</h1><p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">یک دست خوب، از همین‌جا شروع می‌شود.</p></div>
         <Link href="/rooms" data-testid="link-start-playing" className="inline-flex items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-5 py-3 text-sm font-extrabold text-[hsl(var(--primary-foreground))] shadow-lg shadow-[hsl(var(--primary)/.18)] transition-transform hover:-translate-y-0.5"><Zap size={17} /> شروع بازی <ArrowLeft size={16} /></Link>
       </div>
+      <SeasonBanner />
       <div className="reveal-2 mb-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[{ label: 'بازیکن آنلاین', value: lobby?.onlinePlayers, icon: Users, color: 'text-[hsl(var(--accent))]' }, { label: 'میزهای در جریان', value: lobby?.liveTables, icon: Spade, color: 'text-[hsl(var(--primary))]' }, { label: 'اتاق باز', value: lobby?.openRooms, icon: LayoutGrid, color: 'text-emerald-700' }, { label: 'ورود سریع', value: lobby?.quickMatchSeconds ? `${lobby.quickMatchSeconds} ثانیه` : undefined, icon: Zap, color: 'text-sky-700' }].map(({ label, value, icon: Icon, color }) => <div key={label} className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 shadow-sm"><div className="mb-3 flex items-center justify-between"><span className="text-[11px] font-semibold text-[hsl(var(--muted-foreground))]">{label}</span><Icon size={17} className={color} /></div><div data-testid={`stat-${label}`} className="text-2xl font-extrabold">{value === undefined ? <Skeleton className="h-7 w-16" /> : formatNumber(value as number)}</div></div>)}
       </div>
@@ -304,33 +363,300 @@ function Rooms() {
 }
 
 function Profile() {
+  const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
   const query = useGetMyProfile();
   const profile = query.data;
+  const achievementsQuery = useListMyAchievements();
+  const historyQuery = useListMyMatchHistory();
+  const missionsQuery = useListDailyMissions();
+  const friendsQuery = useListMyFriends();
+  const claimMission = useClaimDailyMission();
+  const weeklyMissionsQuery = useListWeeklyMissions();
+  const claimWeeklyMission = useClaimWeeklyMission();
+  const transactionsQuery = useListMyTransactions();
+  const addFriend = useAddFriend();
+  const removeFriend = useRemoveFriend();
+  const qc = useQueryClient();
+  const [friendQuery, setFriendQuery] = useState('');
+  const achievements = achievementsQuery.data ?? [];
+  const history = historyQuery.data?.matches ?? [];
+  const summary = historyQuery.data?.summary;
+  const missions = missionsQuery.data?.missions ?? [];
+  const weeklyMissions = weeklyMissionsQuery.data?.missions ?? [];
+  const transactions = (transactionsQuery.data ?? []).slice(0, 8);
+  const friends = friendsQuery.data ?? [];
   const progress = profile ? Math.min(100, (profile.xp / Math.max(profile.xp + profile.xpToNext, 1)) * 100) : 0;
-  return <Shell><div className="reveal mb-7 flex flex-col gap-5 rounded-[26px] bg-[hsl(var(--sidebar))] p-6 text-[hsl(var(--sidebar-foreground))] sm:flex-row sm:items-center sm:p-8"><Avatar name={profile?.displayName ?? 'بازیکن میدان'} size="lg" online /><div className="flex-1"><div className="mb-1 text-[10px] font-bold tracking-[.2em] text-[hsl(var(--primary))]">پروفایل بازیکن</div><h1 data-testid="text-profile-name" className="font-display text-3xl">{profile?.displayName ?? 'بازیکن میدان'}</h1><div className="mt-1 text-xs text-[hsl(var(--sidebar-foreground)/.6)]">{profile?.handle ?? '@arena_player'} · {profile?.levelTitle ?? 'تازه‌وارد میدان'}</div><div className="mt-5 max-w-md"><div className="mb-1.5 flex justify-between text-[10px] text-[hsl(var(--sidebar-foreground)/.6)]"><span>سطح {formatNumber(profile?.level)}</span><span>{formatNumber(profile?.xp)} / {formatNumber((profile?.xp ?? 0) + (profile?.xpToNext ?? 0))} تجربه</span></div><div className="h-2 overflow-hidden rounded-full bg-[hsl(var(--sidebar-foreground)/.14)]"><div className="h-full rounded-full bg-[hsl(var(--primary))] transition-all" style={{ width: `${progress}%` }} /></div></div></div><div className="flex gap-2"><div className="rounded-2xl border border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar-accent)/.8)] px-4 py-3 text-center"><Coins size={17} className="mx-auto mb-1 text-[hsl(var(--primary))]" /><div className="text-sm font-extrabold">{formatNumber(profile?.coins)}</div><div className="text-[9px] text-[hsl(var(--sidebar-foreground)/.55)]">سکه</div></div><div className="rounded-2xl border border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar-accent)/.8)] px-4 py-3 text-center"><Gem size={17} className="mx-auto mb-1 text-[hsl(var(--accent))]" /><div className="text-sm font-extrabold">{formatNumber(profile?.gems)}</div><div className="text-[9px] text-[hsl(var(--sidebar-foreground)/.55)]">الماس</div></div></div></div><div className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-4">{[{ label: 'امتیاز', value: profile?.rating, icon: Trophy }, { label: 'بردها', value: profile?.wins, icon: Swords }, { label: 'کوت', value: profile?.koots, icon: Target }, { label: 'زنجیره برد', value: profile?.streak, icon: Zap }].map(({ label, value, icon: Icon }) => <div key={label} className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4"><Icon size={17} className="mb-4 text-[hsl(var(--accent))]" /><div data-testid={`profile-stat-${label}`} className="text-xl font-extrabold">{query.isLoading ? <Skeleton className="h-6 w-14" /> : formatNumber(value)}</div><div className="mt-1 text-[11px] text-[hsl(var(--muted-foreground))]">{label}</div></div>)}</div><div className="grid gap-7 lg:grid-cols-[1fr_1.3fr]"><section><SectionHeader eyebrow="کلکسیون" title="دستاوردها" /><div className="grid grid-cols-2 gap-3"><Achievement icon={Crown} title="شاهِ میز" detail="رسیدن به سطح ۱۰" active={Boolean(profile && profile.level >= 10)} /><Achievement icon={Target} title="کوتِ تمیز" detail="ثبت ۵ کوت" active={Boolean(profile && profile.koots >= 5)} /><Achievement icon={Zap} title="داغ و پیوسته" detail="هفت برد پشت‌سرهم" active={Boolean(profile && profile.streak >= 7)} /><Achievement icon={ShieldCheck} title="بازیکن منصف" detail="۱۰۰ بازی کامل" active={Boolean(profile && profile.wins >= 100)} /></div></section><section><SectionHeader eyebrow="آخرین بازی‌ها" title="تاریخچه مسابقه" action={<Link href="/rooms" data-testid="link-profile-play" className="text-xs font-bold text-[hsl(var(--accent))]">بازی تازه</Link>} /><div className="space-y-2"><MatchHistory result="برد" room="میز رفقای قدیمی" score="۷ — ۴" time="امروز، ۲۰:۴۰" /><MatchHistory result="برد" room="جام شبانه" score="۷ — ۲" time="دیروز، ۲۲:۱۰" /><MatchHistory result="باخت" room="اتاق کد ۴۹۱" score="۳ — ۷" time="دوشنبه، ۱۸:۳۵" /></div></section></div></Shell>;
+
+  const doClaim = (missionId: string) => claimMission.mutate(
+    { missionId },
+    {
+      onSuccess: (entry) => {
+        qc.invalidateQueries({ queryKey: ['missions'] });
+        qc.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
+        setFeedback({ kind: 'success', message: `پاداش «${entry.title}» به کیف شما اضافه شد.` });
+      },
+      onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
+    },
+  );
+
+  const doClaimWeekly = (missionId: string) => claimWeeklyMission.mutate(
+    { missionId },
+    {
+      onSuccess: (entry) => {
+        qc.invalidateQueries({ queryKey: ['missions'] });
+        qc.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
+        setFeedback({ kind: 'success', message: `پاداش هفتگی «${entry.title}» به کیف شما اضافه شد.` });
+      },
+      onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
+    },
+  );
+
+  const doAddFriend = () => {
+    if (!friendQuery.trim()) return;
+    addFriend.mutate(
+      { data: { query: friendQuery.trim() } },
+      {
+        onSuccess: (friend) => {
+          qc.invalidateQueries({ queryKey: getListMyNotificationsQueryKey() });
+          friendsQuery.refetch();
+          setFriendQuery('');
+          setFeedback({ kind: 'success', message: `${friend.displayName} به دوستانت اضافه شد.` });
+        },
+        onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
+      },
+    );
+  };
+
+  const doRemoveFriend = (playerId: string) => removeFriend.mutate(
+    { playerId },
+    {
+      onSuccess: () => friendsQuery.refetch(),
+      onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
+    },
+  );
+
+  return <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}><div className="reveal mb-7 flex flex-col gap-5 rounded-[26px] bg-[hsl(var(--sidebar))] p-6 text-[hsl(var(--sidebar-foreground))] sm:flex-row sm:items-center sm:p-8"><Avatar name={profile?.displayName ?? 'بازیکن میدان'} size="lg" online /><div className="flex-1"><div className="mb-1 text-[10px] font-bold tracking-[.2em] text-[hsl(var(--primary))]">پروفایل بازیکن</div><h1 data-testid="text-profile-name" className="font-display text-3xl">{profile?.displayName ?? 'بازیکن میدان'}</h1><div className="mt-1 text-xs text-[hsl(var(--sidebar-foreground)/.6)]">{profile?.handle ?? '@arena_player'} · {profile?.levelTitle ?? 'تازه‌وارد میدان'}</div><div className="mt-5 max-w-md"><div className="mb-1.5 flex justify-between text-[10px] text-[hsl(var(--sidebar-foreground)/.6)]"><span>سطح {formatNumber(profile?.level)}</span><span>{formatNumber(profile?.xp)} / {formatNumber((profile?.xp ?? 0) + (profile?.xpToNext ?? 0))} تجربه</span></div><div className="h-2 overflow-hidden rounded-full bg-[hsl(var(--sidebar-foreground)/.14)]"><div className="h-full rounded-full bg-[hsl(var(--primary))] transition-all" style={{ width: `${progress}%` }} /></div></div></div><div className="flex gap-2"><div className="rounded-2xl border border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar-accent)/.8)] px-4 py-3 text-center"><Coins size={17} className="mx-auto mb-1 text-[hsl(var(--primary))]" /><div className="text-sm font-extrabold">{formatNumber(profile?.coins)}</div><div className="text-[9px] text-[hsl(var(--sidebar-foreground)/.55)]">سکه</div></div><div className="rounded-2xl border border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar-accent)/.8)] px-4 py-3 text-center"><Gem size={17} className="mx-auto mb-1 text-[hsl(var(--accent))]" /><div className="text-sm font-extrabold">{formatNumber(profile?.gems)}</div><div className="text-[9px] text-[hsl(var(--sidebar-foreground)/.55)]">الماس</div></div></div></div>
+      <div className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-4">{[{ label: 'امتیاز', value: profile?.rating, icon: Trophy }, { label: 'بُردهای بازی', value: profile?.wins, icon: Swords }, { label: 'کوت', value: profile?.koots, icon: Target }, { label: 'زنجیره برد', value: profile?.streak, icon: Zap }].map(({ label, value, icon: Icon }) => <div key={label} className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4"><Icon size={17} className="mb-4 text-[hsl(var(--accent))]" /><div data-testid={`profile-stat-${label}`} className="text-xl font-extrabold">{query.isLoading ? <Skeleton className="h-6 w-14" /> : formatNumber(value)}</div><div className="mt-1 text-[11px] text-[hsl(var(--muted-foreground))]">{label}</div></div>)}</div>
+      <div className="grid gap-7 lg:grid-cols-[1fr_1.3fr]">
+        <section>
+          <SectionHeader eyebrow="پیشرفت" title="دستاوردها" />
+          <div className="grid grid-cols-2 gap-3">
+            {achievementsQuery.isLoading && [1, 2, 3, 4].map((n) => <Skeleton key={n} className="h-32" />)}
+            {achievements.map((achievement) => (
+              <div key={achievement.id} data-testid={`achievement-${achievement.id}`} className={`rounded-2xl border p-4 ${achievement.unlocked ? 'border-[hsl(var(--primary)/.4)] bg-[hsl(var(--primary)/.09)]' : 'border-[hsl(var(--border))] bg-[hsl(var(--card))] opacity-80'}`}>
+                <div className="mb-3 flex items-center justify-between"><Medal size={20} className={achievement.unlocked ? 'text-[hsl(var(--primary))]' : 'text-[hsl(var(--muted-foreground))]'} />{achievement.unlocked && <span className="rounded-lg bg-[hsl(var(--primary))] px-2 py-0.5 text-[9px] font-extrabold text-[hsl(var(--primary-foreground))]">باز شد</span>}</div>
+                <div className="text-xs font-extrabold">{achievement.title}</div>
+                <div className="mt-1 text-[10px] leading-5 text-[hsl(var(--muted-foreground))]">{achievement.description}</div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[hsl(var(--muted))]"><div className="h-full rounded-full bg-[hsl(var(--primary))]" style={{ width: `${Math.min(100, (achievement.progress / Math.max(achievement.target, 1)) * 100)}%` }} /></div>
+                <div className="mt-1.5 flex justify-between text-[9px] text-[hsl(var(--muted-foreground))]"><span>{formatNumber(achievement.progress)} از {formatNumber(achievement.target)}</span><span className="flex items-center gap-1"><Coins size={10} /> {formatNumber(achievement.rewardCoins)}</span></div>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section>
+          <SectionHeader eyebrow={summary ? `${formatNumber(summary.wins)} برد · ${formatNumber(summary.losses)} باخت` : undefined} title="تاریخچه مسابقه" action={<Link href="/rooms" data-testid="link-profile-play" className="text-xs font-bold text-[hsl(var(--accent))]">بازی تازه</Link>} />
+          <div className="space-y-2">
+            {historyQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-16" />)}
+            {!historyQuery.isLoading && history.length === 0 && <div className="rounded-2xl border border-dashed border-[hsl(var(--border))] p-6 text-center text-xs text-[hsl(var(--muted-foreground))]">هنوز بازی کاملی تمام نکرده‌ای. اولین قهرمانی‌ات را بساز!</div>}
+            {history.map((match) => <MatchHistory key={match.id} matchId={match.id} result={match.won ? 'برد' : 'باخت'} room={match.roomName} score={`${match.handsBlue} — ${match.handsRed}`} time={new Date(match.playedAt).toLocaleDateString('fa-IR')} />)}
+          </div>
+        </section>
+      </div>
+      <div className="mt-7 grid gap-7 lg:grid-cols-[1fr_1.3fr]">
+        <section>
+          <SectionHeader eyebrow="امروز" title="مأموریت‌های روزانه" />
+          <div className="space-y-2.5">
+            {missionsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-20" />)}
+            {missions.map((mission) => (
+              <div key={mission.id} data-testid={`mission-${mission.id}`} className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4">
+                <div className="flex items-center justify-between"><div><div className="text-xs font-extrabold">{mission.title}</div><div className="mt-1 text-[10px] text-[hsl(var(--muted-foreground))]">{mission.description}</div></div><span className="flex items-center gap-1 text-[10px] font-bold text-[hsl(var(--accent))]"><Coins size={11} /> {formatNumber(mission.rewardCoins)}</span></div>
+                <div className="mt-3 flex items-center gap-3">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[hsl(var(--muted))]"><div className="h-full rounded-full bg-[hsl(var(--primary))]" style={{ width: `${Math.min(100, (mission.progress / Math.max(mission.target, 1)) * 100)}%` }} /></div>
+                  <span className="text-[10px] font-bold text-[hsl(var(--muted-foreground))]">{formatNumber(mission.progress)} / {formatNumber(mission.target)}</span>
+                  {mission.claimed ? <span className="rounded-lg bg-emerald-100 px-2.5 py-1 text-[9px] font-extrabold text-emerald-700">گرفته شد</span> : mission.done ? <button data-testid={`button-claim-${mission.id}`} onClick={() => doClaim(mission.id)} disabled={claimMission.isPending} className="rounded-lg bg-[hsl(var(--primary))] px-3 py-1 text-[9px] font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50">دریافت پاداش</button> : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section>
+          <SectionHeader eyebrow="این هفته" title="مأموریت‌های هفتگی" />
+          <div className="space-y-2.5">
+            {weeklyMissionsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-20" />)}
+            {weeklyMissions.map((mission) => (
+              <div key={mission.id} data-testid={`weekly-mission-${mission.id}`} className="rounded-2xl border border-[hsl(var(--accent)/.4)] bg-[hsl(var(--card))] p-4">
+                <div className="flex items-center justify-between"><div><div className="text-xs font-extrabold">{mission.title}</div><div className="mt-1 text-[10px] text-[hsl(var(--muted-foreground))]">{mission.description}</div></div><span className="flex items-center gap-1 text-[10px] font-bold text-[hsl(var(--accent))]"><Coins size={11} /> {formatNumber(mission.rewardCoins)}</span></div>
+                <div className="mt-3 flex items-center gap-3">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[hsl(var(--muted))]"><div className="h-full rounded-full bg-[hsl(var(--accent))]" style={{ width: `${Math.min(100, (mission.progress / Math.max(mission.target, 1)) * 100)}%` }} /></div>
+                  <span className="text-[10px] font-bold text-[hsl(var(--muted-foreground))]">{formatNumber(mission.progress)} / {formatNumber(mission.target)}</span>
+                  {mission.claimed ? <span className="rounded-lg bg-emerald-100 px-2.5 py-1 text-[9px] font-extrabold text-emerald-700">گرفته شد</span> : mission.done ? <button data-testid={`button-claim-weekly-${mission.id}`} onClick={() => doClaimWeekly(mission.id)} disabled={claimWeeklyMission.isPending} className="rounded-lg bg-[hsl(var(--primary))] px-3 py-1 text-[9px] font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50">دریافت پاداش</button> : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section>
+          <SectionHeader eyebrow="هم‌بازی‌ها" title="دوستان" />
+          <div className="mb-3 flex gap-2">
+            <input data-testid="input-add-friend" value={friendQuery} onChange={(event) => setFriendQuery(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && doAddFriend()} placeholder="نام دقیق بازیکن را بنویس..." className="h-11 flex-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 text-sm outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" />
+            <button data-testid="button-add-friend" onClick={doAddFriend} disabled={addFriend.isPending || !friendQuery.trim()} className="flex items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50"><UserPlus size={15} /> اضافه</button>
+          </div>
+          <div className="space-y-2">
+            {friendsQuery.isLoading && <Skeleton className="h-14" />}
+            {!friendsQuery.isLoading && friends.length === 0 && <div className="rounded-2xl border border-dashed border-[hsl(var(--border))] p-6 text-center text-xs text-[hsl(var(--muted-foreground))]">هنوز دوستی اضافه نکرده‌ای.</div>}
+            {friends.map((friend) => (
+              <div key={friend.playerId} data-testid={`friend-${friend.playerId}`} className="flex items-center gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3.5">
+                <Avatar name={friend.displayName} size="sm" online={friend.online} />
+                <div className="flex-1"><div className="text-xs font-extrabold">{friend.displayName}</div><div className="mt-0.5 text-[10px] text-[hsl(var(--muted-foreground))]">{friend.levelTitle} · امتیاز {formatNumber(friend.rating)} · {formatNumber(friend.wins)} برد</div></div>
+                <span className={`text-[9px] font-extrabold ${friend.online ? 'text-emerald-600' : 'text-[hsl(var(--muted-foreground))]'}`}>{friend.online ? 'آنلاین' : 'آفلاین'}</span>
+                <button onClick={() => doRemoveFriend(friend.playerId)} className="rounded-lg p-1.5 text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))]"><X size={13} /></button>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+      <section className="mt-7">
+        <SectionHeader eyebrow="کیف پول" title="گردش اخیر" action={<span className="text-xs font-bold text-[hsl(var(--muted-foreground))]">آخرین {formatNumber(transactions.length)} تراکنش</span>} />
+        <div className="overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]">
+          {transactionsQuery.isLoading && <div className="p-4"><Skeleton className="h-12" /></div>}
+          {!transactionsQuery.isLoading && transactions.length === 0 && <div className="p-6 text-center text-xs text-[hsl(var(--muted-foreground))]">هنوز تراکنشی ثبت نشده؛ با اولین پاداش، گردش کیف‌ات اینجا می‌آید.</div>}
+          {transactions.map((entry) => (
+            <div key={entry.id} data-testid={`transaction-${entry.kind}`} className="flex items-center justify-between border-b border-[hsl(var(--border))] p-3.5 last:border-b-0">
+              <div className="flex items-center gap-2.5 text-xs font-bold">{entry.kind === 'gems' ? <Gem size={14} className="text-[hsl(var(--accent))]" /> : <Coins size={14} className="text-[hsl(var(--primary))]" />}{entry.reason}</div>
+              <div className="flex items-center gap-3">
+                <span className={`text-xs font-extrabold ${entry.delta >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>{entry.delta >= 0 ? '+' : ''}{formatNumber(entry.delta)}</span>
+                <span className="text-[10px] text-[hsl(var(--muted-foreground))]">{new Date(entry.createdAt).toLocaleDateString('fa-IR')}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+      {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
+    </Shell>;
 }
 
 function Achievement({ icon: Icon, title, detail, active }: { icon: typeof Crown; title: string; detail: string; active: boolean }) {
   return <div data-testid={`achievement-${title}`} className={`rounded-2xl border p-4 ${active ? 'border-[hsl(var(--primary)/.4)] bg-[hsl(var(--primary)/.09)]' : 'border-[hsl(var(--border))] bg-[hsl(var(--card))] opacity-55'}`}><Icon size={21} className={active ? 'mb-5 text-[hsl(var(--primary))]' : 'mb-5 text-[hsl(var(--muted-foreground))]'} /><div className="text-xs font-extrabold">{title}</div><div className="mt-1 text-[10px] text-[hsl(var(--muted-foreground))]">{detail}</div></div>;
 }
 
-function MatchHistory({ result, room, score, time }: { result: string; room: string; score: string; time: string }) {
-  return <div data-testid={`match-history-${room}`} className="flex items-center gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3.5"><div className={`flex h-9 w-9 items-center justify-center rounded-xl ${result === 'برد' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>{result === 'برد' ? <ArrowUpLeft size={16} /> : <ArrowLeft size={16} />}</div><div className="min-w-0 flex-1"><div className="truncate text-xs font-bold">{room}</div><div className="mt-1 text-[10px] text-[hsl(var(--muted-foreground))]">{time}</div></div><div className="text-left"><div className={`text-xs font-extrabold ${result === 'برد' ? 'text-emerald-700' : 'text-red-700'}`}>{result}</div><div className="mt-1 text-[10px] font-bold text-[hsl(var(--muted-foreground))]">{score}</div></div></div>;
+function MatchHistory({ result, room, score, time, matchId }: { result: string; room: string; score: string; time: string; matchId?: string }) {
+  return <div data-testid={`match-history-${room}`} className="flex items-center gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3.5"><div className={`flex h-9 w-9 items-center justify-center rounded-xl ${result === 'برد' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>{result === 'برد' ? <ArrowUpLeft size={16} /> : <ArrowLeft size={16} />}</div><div className="min-w-0 flex-1"><div className="truncate text-xs font-bold">{room}</div><div className="mt-1 text-[10px] text-[hsl(var(--muted-foreground))]">{time}</div></div><div className="text-left"><div className={`text-xs font-extrabold ${result === 'برد' ? 'text-emerald-700' : 'text-red-700'}`}>{result}</div><div className="mt-1 text-[10px] font-bold text-[hsl(var(--muted-foreground))]">{score}</div></div>{matchId && <Link href={`/replay/${matchId}`} data-testid={`button-replay-${room}`} className="flex items-center gap-1 rounded-lg border border-[hsl(var(--border))] px-2 py-1.5 text-[9px] font-bold text-[hsl(var(--accent))]"><Play size={11} /> تماشا</Link>}</div>;
 }
 
 function Rankings() {
   const query = useListRankings();
+  const tournamentQuery = useGetWeeklyTournament();
+  const joinTournament = useJoinWeeklyTournament();
+  const clansQuery = useListClans();
+  const createClan = useCreateClan();
+  const joinClan = useJoinClan();
+  const leaveClan = useLeaveClan();
+  const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
+  const [clanName, setClanName] = useState('');
+  const qc = useQueryClient();
   const entries = query.data ?? [];
-  return <Shell><div className="reveal mb-8 flex items-end justify-between"><div><div className="mb-2 text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]">فصل بهار · هفته سوم</div><h1 className="font-display text-4xl">نردبان نام‌آوران</h1><p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">هر دست، یک پله. هر شب، یک روایت.</p></div><div className="hidden items-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-2 text-xs font-bold sm:flex"><CalendarDays size={15} className="text-[hsl(var(--accent))]" /> این هفته</div></div><div className="grid gap-7 lg:grid-cols-[1.25fr_1fr]"><section className="rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 sm:p-7"><div className="mb-6 flex items-center justify-between"><div><div className="text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">رقابت نزدیک است</div><h2 className="mt-1 font-display text-2xl">برترین‌ها</h2></div><button data-testid="button-refresh-rankings" onClick={() => query.refetch()} className="rounded-xl border border-[hsl(var(--border))] p-2 text-[hsl(var(--muted-foreground))]"><RefreshCw size={16} /></button></div>{query.isLoading ? [1, 2, 3, 4, 5].map((n) => <Skeleton key={n} className="mb-2 h-14" />) : entries.map((entry) => <RankingRow key={`${entry.rank}-${entry.player}`} entry={entry} highlight={entry.rank <= 3} />)}</section><section className="rounded-3xl bg-[hsl(var(--sidebar))] p-6 text-[hsl(var(--sidebar-foreground))]"><div className="mb-8 flex h-12 w-12 items-center justify-center rounded-2xl bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]"><Trophy size={24} /></div><h2 className="font-display text-3xl">جای تو اینجاست</h2><p className="mt-3 text-sm leading-7 text-[hsl(var(--sidebar-foreground)/.65)]">با چند دست خوب، امتیازت را بالا ببر و در جمع نام‌آوران فصل قرار بگیر.</p><div className="mt-9 grid grid-cols-2 gap-3"><div className="rounded-2xl border border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar-accent))] p-4"><BarChart3 size={16} className="mb-3 text-[hsl(var(--primary))]" /><div className="text-lg font-extrabold">+۱۲٪</div><div className="mt-1 text-[10px] text-[hsl(var(--sidebar-foreground)/.55)]">رشد این هفته</div></div><div className="rounded-2xl border border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar-accent))] p-4"><Users size={16} className="mb-3 text-[hsl(var(--accent))]" /><div className="text-lg font-extrabold">{formatNumber(entries.length)}</div><div className="mt-1 text-[10px] text-[hsl(var(--sidebar-foreground)/.55)]">بازیکن فعال</div></div></div></section></div></Shell>;
+  const tournament = tournamentQuery.data;
+  const clans = clansQuery.data ?? [];
+  const doJoinTournament = () => joinTournament.mutate(undefined, {
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: getGetWeeklyTournamentQueryKey() });
+      qc.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
+      setFeedback({ kind: 'success', message: 'در تورنمنت هفتگی این فصل ثبت‌نام شدی. با هر برد، امتیاز جمع کن!' });
+    },
+    onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
+  });
+  const doCreateClan = () => {
+    if (!clanName.trim()) return;
+    createClan.mutate({ data: { name: clanName.trim() } }, {
+      onSuccess: (clan) => {
+        setClanName('');
+        qc.invalidateQueries({ queryKey: getListClansQueryKey() });
+        setFeedback({ kind: 'success', message: `کلن «${clan.name}» ساخته شد؛ تو رهبری آن هستی.` });
+      },
+      onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
+    });
+  };
+  const doJoinClan = (clanId: string) => joinClan.mutate({ clanId }, {
+    onSuccess: () => { qc.invalidateQueries({ queryKey: getListClansQueryKey() }); setFeedback({ kind: 'success', message: 'به کلن پیوستی.' }); },
+    onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
+  });
+  const doLeaveClan = (clanId: string) => leaveClan.mutate({ clanId }, {
+    onSuccess: () => { qc.invalidateQueries({ queryKey: getListClansQueryKey() }); setFeedback({ kind: 'success', message: 'از کلن خارج شدی.' }); },
+    onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
+  });
+  return <Shell><div className="reveal mb-8 flex items-end justify-between"><div><div className="mb-2 text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]">فصل بهار · هفته سوم</div><h1 className="font-display text-4xl">نردبان نام‌آوران</h1><p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">هر دست، یک پله. هر شب، یک روایت.</p></div><div className="hidden items-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-2 text-xs font-bold sm:flex"><CalendarDays size={15} className="text-[hsl(var(--accent))]" /> این هفته</div></div><div className="grid gap-7 lg:grid-cols-[1.25fr_1fr]"><section className="rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 sm:p-7"><div className="mb-6 flex items-center justify-between"><div><div className="text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">رقابت نزدیک است</div><h2 className="mt-1 font-display text-2xl">برترین‌ها</h2></div><button data-testid="button-refresh-rankings" onClick={() => query.refetch()} className="rounded-xl border border-[hsl(var(--border))] p-2 text-[hsl(var(--muted-foreground))]"><RefreshCw size={16} /></button></div>{query.isLoading ? [1, 2, 3, 4, 5].map((n) => <Skeleton key={n} className="mb-2 h-14" />) : entries.map((entry) => <RankingRow key={`${entry.rank}-${entry.player}`} entry={entry} highlight={entry.rank <= 3} />)}</section><section className="rounded-3xl bg-[hsl(var(--sidebar))] p-6 text-[hsl(var(--sidebar-foreground))]"><div className="mb-8 flex h-12 w-12 items-center justify-center rounded-2xl bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]"><Trophy size={24} /></div><h2 className="font-display text-3xl">جای تو اینجاست</h2><p className="mt-3 text-sm leading-7 text-[hsl(var(--sidebar-foreground)/.65)]">با چند دست خوب، امتیازت را بالا ببر و در جمع نام‌آوران فصل قرار بگیر.</p><div className="mt-9 grid grid-cols-2 gap-3"><div className="rounded-2xl border border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar-accent))] p-4"><BarChart3 size={16} className="mb-3 text-[hsl(var(--primary))]" /><div className="text-lg font-extrabold">+۱۲٪</div><div className="mt-1 text-[10px] text-[hsl(var(--sidebar-foreground)/.55)]">رشد این هفته</div></div><div className="rounded-2xl border border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar-accent))] p-4"><Users size={16} className="mb-3 text-[hsl(var(--accent))]" /><div className="text-lg font-extrabold">{formatNumber(entries.length)}</div><div className="mt-1 text-[10px] text-[hsl(var(--sidebar-foreground)/.55)]">بازیکن فعال</div></div></div></section></div>
+      <div className="mt-7 grid gap-7 lg:grid-cols-2">
+        <section className="rounded-3xl border border-[hsl(var(--primary)/.35)] bg-[hsl(var(--card))] p-5 sm:p-7">
+          <div className="mb-5 flex items-start justify-between">
+            <div>
+              <div className="mb-1 flex items-center gap-2 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]"><Trophy size={13} /> تورنمنت هفتگی</div>
+              <h2 className="font-display text-2xl">{tournament?.title ?? 'تورنمنت هفتگی'}</h2>
+              <p className="mt-2 text-xs text-[hsl(var(--muted-foreground))]">جایگاه: {formatNumber(tournament?.myPoints ?? 0)} امتیاز · جایزه کل: {formatNumber(tournament?.prizeCoins ?? 0)} سکه میان سه نفر اول</p>
+            </div>
+            <button data-testid="button-join-tournament" onClick={doJoinTournament} disabled={tournament?.joinedByMe || joinTournament.isPending} className="rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:cursor-not-allowed disabled:opacity-45">{tournament?.joinedByMe ? 'ثبت‌نام شدی' : `ورود · ${formatNumber(tournament?.entryCoins ?? 0)} سکه`}</button>
+          </div>
+          <div className="space-y-1.5">
+            {(tournament?.standings ?? []).map((standing, index) => (
+              <div key={standing.playerId} data-testid={`tournament-standing-${index}`} className="flex items-center justify-between rounded-xl bg-[hsl(var(--muted))] px-3 py-2 text-xs font-bold">
+                <span className="flex items-center gap-2">{index < 3 ? <Crown size={13} className="text-[hsl(var(--accent))]" /> : <span className="w-4 text-center text-[hsl(var(--muted-foreground))]">{formatNumber(index + 1)}</span>}{standing.displayName}</span>
+                <span>{formatNumber(standing.points)} امتیاز</span>
+              </div>
+            ))}
+            {(tournament?.standings?.length ?? 0) === 0 && !tournamentQuery.isLoading && <div className="rounded-xl border border-dashed border-[hsl(var(--border))] p-5 text-center text-xs text-[hsl(var(--muted-foreground))]">هنوز کسی در جدول نیست؛ اولین نفر باش.</div>}
+            {tournamentQuery.isLoading && <Skeleton className="h-12" />}
+          </div>
+        </section>
+        <section className="rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 sm:p-7">
+          <div className="mb-5">
+            <div className="mb-1 flex items-center gap-2 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]"><Flag size={13} /> کلن‌ها</div>
+            <h2 className="font-display text-2xl">گروه‌های میدان</h2>
+            <p className="mt-2 text-xs text-[hsl(var(--muted-foreground))]">با هر برد، امتیاز کلنت بالا می‌رود. هر بازیکن یک کلن.</p>
+          </div>
+          <div className="mb-4 flex gap-2">
+            <input data-testid="input-clan-name" value={clanName} onChange={(event) => setClanName(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && doCreateClan()} placeholder="نام کلن تازه..." className="h-11 flex-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 text-sm outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" />
+            <button data-testid="button-create-clan" onClick={doCreateClan} disabled={createClan.isPending || !clanName.trim()} className="flex items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50"><Plus size={15} /> بساز</button>
+          </div>
+          <div className="max-h-80 space-y-2 overflow-y-auto">
+            {clansQuery.isLoading && <Skeleton className="h-12" />}
+            {clans.map((clan) => (
+              <div key={clan.id} data-testid={`clan-${clan.id}`} className="flex items-center justify-between rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3.5">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[hsl(var(--primary)/.12)] text-base">{clan.badge}</div>
+                  <div><div className="text-xs font-extrabold">{clan.name}</div><div className="mt-0.5 text-[10px] text-[hsl(var(--muted-foreground))]">{formatNumber(clan.members)} عضو · {formatNumber(clan.points)} امتیاز</div></div>
+                </div>
+                {clan.mine ? (
+                  <button onClick={() => doLeaveClan(clan.id)} className="rounded-lg border border-[hsl(var(--border))] px-3 py-1.5 text-[10px] font-bold text-[hsl(var(--muted-foreground))]">خروج</button>
+                ) : (
+                  <button data-testid={`button-join-clan-${clan.id}`} onClick={() => doJoinClan(clan.id)} disabled={joinClan.isPending} className="rounded-lg bg-[hsl(var(--primary))] px-3 py-1.5 text-[10px] font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50">پیوستن</button>
+                )}
+              </div>
+            ))}
+            {!clansQuery.isLoading && clans.length === 0 && <div className="rounded-xl border border-dashed border-[hsl(var(--border))] p-5 text-center text-xs text-[hsl(var(--muted-foreground))]">هنوز کلنی نیست؛ اولین کلن میدان را تو بساز.</div>}
+          </div>
+        </section>
+      </div>
+      {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
+    </Shell>;
 }
 
 function Shop() {
   const catalogQuery = useGetShopCatalog();
   const profileQuery = useGetMyProfile();
   const purchase = usePurchaseShopItem();
+  const starsPurchase = usePurchaseWithStars();
   const queryClient = useQueryClient();
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
   const catalog = catalogQuery.data ?? [];
+  const buyWithStars = (item: any) => starsPurchase.mutate(
+    { data: { itemId: item.id } },
+    {
+      onSuccess: (result) => {
+        if (result.invoiceLink) window.open(result.invoiceLink, '_blank');
+        setFeedback({ kind: 'success', message: 'فاکتور ستاره ساخته شد؛ پرداخت را در تلگرام کامل کن.' });
+      },
+      onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
+    },
+  );
   const buy = (item: any) => {
     if (item.owned) {
       setFeedback({ kind: 'success', message: 'این آیتم از قبل در کلکسیون شماست.' });
@@ -355,7 +681,7 @@ function Shop() {
         <div className="flex items-center gap-2 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-3 text-xs font-bold"><Coins size={16} className="text-[hsl(var(--primary))]" /> {formatNumber(profileQuery.data?.coins)} <span className="mx-1 text-[hsl(var(--border))]">·</span><Gem size={16} className="text-[hsl(var(--accent))]" /> {formatNumber(profileQuery.data?.gems)}</div>
       </div>
       <section className="reveal-2 mb-7 rounded-[26px] bg-[hsl(var(--sidebar))] p-6 text-[hsl(var(--sidebar-foreground))] sm:p-8"><div className="pattern-khatam absolute opacity-10" /><div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><div className="mb-2 flex items-center gap-2 text-xs font-bold text-[hsl(var(--primary))]"><Sparkles size={15} /> انتخاب امروز</div><h2 className="font-display text-3xl">هر دست یک امضای تازه</h2><p className="mt-2 max-w-md text-sm leading-7 text-[hsl(var(--sidebar-foreground)/.6)]">آیتم‌های محدود امروز را بگیر تا میزت را از هر میز دیگری جدا کنی.</p></div><div className="flex items-center gap-2 text-xs text-[hsl(var(--sidebar-foreground)/.55)]"><CalendarDays size={15} /> تازه‌سازی در ۱۸ ساعت</div></div></section>
-      {catalogQuery.isLoading ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[1, 2, 3, 4, 5, 6].map((n) => <Skeleton key={n} className="h-64" />)}</div> : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{catalog.map((item: any) => <article key={item.id} className="group overflow-hidden rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-sm transition-transform hover:-translate-y-1"><div className={`relative flex h-36 items-center justify-center ${item.category === 'میز' ? 'table-felt' : 'bg-[hsl(var(--muted))]'}`}><div className="h-20 w-28 rounded-2xl border-2 border-[hsl(var(--primary)/.45)] bg-[hsl(var(--sidebar)/.75)] shadow-xl transition-transform group-hover:rotate-3 group-hover:scale-105">{item.category === 'پشت کارت' && <div className="pattern-khatam h-full rounded-2xl opacity-70" />}{item.category !== 'پشت کارت' && <div className="flex h-full items-center justify-center text-[hsl(var(--primary))]"><Crown size={34} strokeWidth={1.2} /></div>}</div><div className="absolute right-3 top-3 rounded-lg bg-[hsl(var(--card)/.88)] px-2 py-1 text-[9px] font-bold text-[hsl(var(--accent))]">{item.rarity}</div>{item.featured && <div className="absolute left-3 top-3 rounded-lg bg-[hsl(var(--primary))] px-2 py-1 text-[9px] font-extrabold text-[hsl(var(--primary-foreground))]">انتخاب امروز</div>}</div><div className="p-4"><div className="text-[10px] font-bold text-[hsl(var(--muted-foreground))]">{item.category}</div><h2 className="mt-1 text-sm font-extrabold">{item.name}</h2><p className="mt-2 min-h-10 text-xs leading-5 text-[hsl(var(--muted-foreground))]">{item.description}</p><div className="mt-4 flex items-center justify-between gap-3 border-t border-[hsl(var(--border))] pt-3"><div className="flex items-center gap-1.5 text-sm font-extrabold">{item.currency === 'gems' ? <Gem size={15} className="text-[hsl(var(--accent))]" /> : <Coins size={15} className="text-[hsl(var(--primary))]" />}{formatNumber(item.price)}</div><button data-testid={`button-buy-${item.id}`} disabled={purchase.isPending || item.owned} onClick={() => buy(item)} className="rounded-xl bg-[hsl(var(--primary))] px-3 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:cursor-not-allowed disabled:opacity-45">{item.owned ? 'در کلکسیون' : purchase.isPending ? 'در حال ثبت...' : 'افزودن'}</button></div></div></article>)}</div>}
+      {catalogQuery.isLoading ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[1, 2, 3, 4, 5, 6].map((n) => <Skeleton key={n} className="h-64" />)}</div> : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{catalog.map((item: any) => <article key={item.id} className="group overflow-hidden rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-sm transition-transform hover:-translate-y-1"><div className={`relative flex h-36 items-center justify-center ${item.category === 'میز' ? 'table-felt' : 'bg-[hsl(var(--muted))]'}`}><div className="h-20 w-28 rounded-2xl border-2 border-[hsl(var(--primary)/.45)] bg-[hsl(var(--sidebar)/.75)] shadow-xl transition-transform group-hover:rotate-3 group-hover:scale-105">{item.category === 'پشت کارت' && <div className="pattern-khatam h-full rounded-2xl opacity-70" />}{item.category !== 'پشت کارت' && <div className="flex h-full items-center justify-center text-[hsl(var(--primary))]"><Crown size={34} strokeWidth={1.2} /></div>}</div><div className="absolute right-3 top-3 rounded-lg bg-[hsl(var(--card)/.88)] px-2 py-1 text-[9px] font-bold text-[hsl(var(--accent))]">{item.rarity}</div>{item.featured && <div className="absolute left-3 top-3 rounded-lg bg-[hsl(var(--primary))] px-2 py-1 text-[9px] font-extrabold text-[hsl(var(--primary-foreground))]">انتخاب امروز</div>}</div><div className="p-4"><div className="text-[10px] font-bold text-[hsl(var(--muted-foreground))]">{item.category}</div><h2 className="mt-1 text-sm font-extrabold">{item.name}</h2><p className="mt-2 min-h-10 text-xs leading-5 text-[hsl(var(--muted-foreground))]">{item.description}</p><div className="mt-4 flex items-center justify-between gap-3 border-t border-[hsl(var(--border))] pt-3"><div className="flex items-center gap-1.5 text-sm font-extrabold">{item.currency === 'gems' ? <Gem size={15} className="text-[hsl(var(--accent))]" /> : <Coins size={15} className="text-[hsl(var(--primary))]" />}{formatNumber(item.price)}{item.starsPrice && <span className="flex items-center gap-1 text-[10px] font-bold text-[hsl(var(--muted-foreground))]">یا <Star size={11} className="fill-amber-400 text-amber-500" /> {formatNumber(item.starsPrice)}</span>}</div><div className="flex items-center gap-2">{item.starsPrice && !item.owned && <button data-testid={`button-buy-stars-${item.id}`} disabled={starsPurchase.isPending} onClick={() => buyWithStars(item)} className="flex items-center gap-1 rounded-xl border border-amber-400/60 bg-amber-50 px-2.5 py-2 text-[10px] font-extrabold text-amber-700 disabled:opacity-50 dark:bg-amber-950 dark:text-amber-300"><Star size={12} className="fill-amber-400 text-amber-500" /> ستاره</button>}<button data-testid={`button-buy-${item.id}`} disabled={purchase.isPending || item.owned} onClick={() => buy(item)} className="rounded-xl bg-[hsl(var(--primary))] px-3 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:cursor-not-allowed disabled:opacity-45">{item.owned ? 'در کلکسیون' : purchase.isPending ? 'در حال ثبت...' : 'افزودن'}</button></div></div></div></article>)}</div>}
       {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
     </Shell>
   );
@@ -420,9 +746,19 @@ function Table() {
       }));
   })();
 
+  const [clockNow, setClockNow] = useState(Date.now());
+  useEffect(() => {
+    if (!table?.turnStartedAt) return;
+    const tick = setInterval(() => setClockNow(Date.now()), 1000);
+    return () => clearInterval(tick);
+  }, [table?.turnStartedAt]);
+  const turnSecondsLeft = table?.turnStartedAt
+    ? Math.max(0, 30 - Math.floor((clockNow - new Date(table.turnStartedAt).getTime()) / 1000))
+    : null;
   const hand = table?.hand ?? [];
   const isMyTurn = !!table && table.currentTurn === myId && table.status === 'در جریان';
-  const finished = table?.status === 'پایان دست';
+  const matchOver = table?.status === 'پایان بازی';
+  const finished = table?.status === 'پایان دست' || matchOver;
   const hakemSeat = seats.find((seat) => seat.isHakem);
   const currentPlayerName = seats.find((seat) => seat.id === table?.currentTurn)?.name;
 
@@ -525,7 +861,7 @@ function Table() {
           const offsets: Record<number, string> = { 0: 'translate-y-16', 1: '-translate-x-20', 2: '-translate-y-14', 3: 'translate-x-20' };
           return (
             <div key={`${played.playerId}-${played.card.id}`} className={`flex flex-col items-center gap-1 ${offsets[rel < 0 ? 2 : rel] ?? ''}`}>
-              <div className={`flex h-14 w-10 items-center justify-center rounded-lg border bg-[#fbf7ed] text-[10px] font-extrabold shadow-lg ${played.card.color === 'red' ? 'text-[#b44d5e]' : 'text-[#29304b]'}`}>
+              <div className={`trick-card-pop flex h-14 w-10 items-center justify-center rounded-lg border bg-[#fbf7ed] text-[10px] font-extrabold shadow-lg ${played.card.color === 'red' ? 'text-[#b44d5e]' : 'text-[#29304b]'}`}>
                 {played.card.rank}<span className="mx-0.5 text-[9px]">{played.card.suit}</span>
               </div>
               <span className="max-w-12 truncate text-[8px] text-[hsl(var(--sidebar-foreground)/.6)]">{seat?.playerId === myId ? 'تو' : played.playerName}</span>
@@ -567,20 +903,46 @@ function Table() {
           <div><div className="text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]">میز زنده · چندنفره</div><h1 data-testid="text-table-name" className="font-display text-2xl">{table?.roomName ?? 'میز حکم'}</h1></div>
         </div>
         <div className="flex items-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-2 text-xs font-bold">
-          <span className={`pulse-dot h-2 w-2 rounded-full ${finished ? 'bg-amber-500' : 'bg-emerald-500'}`} /> دست {formatNumber(table?.trick ?? 0)} از {formatNumber(table?.totalTricks ?? 13)} <span className="text-[hsl(var(--muted-foreground))]">·</span> کد {table?.code}
+          <span className={`pulse-dot h-2 w-2 rounded-full ${finished ? 'bg-amber-500' : 'bg-emerald-500'}`} /> دست {formatNumber(table?.handNumber ?? 1)} از بازی · دست‌ها آبی {formatNumber(table?.handsWon?.blue ?? 0)} — {formatNumber(table?.handsWon?.red ?? 0)} قرمز <span className="text-[hsl(var(--muted-foreground))]">·</span> کد {table?.code}
         </div>
         {isSpectator && <div data-testid="badge-spectator" className="flex items-center gap-1.5 rounded-xl border border-[hsl(var(--accent)/.4)] bg-[hsl(var(--card))] px-3 py-2 text-xs font-extrabold text-[hsl(var(--accent))]"><Eye size={14} /> در حال تماشا</div>}
+        {table?.ranked === 1 && <div data-testid="badge-ranked" className="flex items-center gap-1.5 rounded-xl border border-[hsl(var(--primary)/.5)] bg-[hsl(var(--primary)/.1)] px-3 py-2 text-xs font-extrabold text-[hsl(var(--primary))]"><Swords size={14} /> بازی رتبه‌دار</div>}
+        {(table?.stake ?? 0) > 0 && <div data-testid="badge-stake" className="flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-50 px-3 py-2 text-xs font-extrabold text-amber-700 dark:bg-amber-950 dark:text-amber-300"><Coins size={14} /> شرط {formatNumber(table?.stake ?? 0)} سکه</div>}
       </div>
-      {finished && (
-        <div className="reveal mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[hsl(var(--accent)/.4)] bg-[hsl(var(--card))] p-4" data-testid="banner-hand-result">
+      {matchOver && (
+        <div data-testid="banner-match-result" className="reveal mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[hsl(var(--primary)/.5)] bg-[hsl(var(--primary)/.08)] p-5">
+          <div className="flex items-center gap-3">
+            <Crown size={26} className="text-[hsl(var(--primary))]" />
+            <div>
+              <div className="text-base font-extrabold">تیم {table?.matchWinner === 'blue' ? 'آبی' : 'قرمز'} قهرمان بازی شد!</div>
+              <div className="mt-0.5 text-[11px] text-[hsl(var(--muted-foreground))]">نتیجه‌ی دست‌ها: آبی {formatNumber(table?.handsWon?.blue ?? 0)} — قرمز {formatNumber(table?.handsWon?.red ?? 0)} · پاداش‌ها پرداخت شد.</div>
+            </div>
+          </div>
+          {!isSpectator && <button data-testid="button-rematch-table" disabled={rematchMutation.isPending} onClick={startRematch} className="flex items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50"><RefreshCw size={15} /> {rematchMutation.isPending ? 'در حال آماده‌سازی...' : 'بازی جدید'}</button>}
+        </div>
+      )}
+      {matchOver && (
+        <div data-testid="celebration-overlay" className="celebrate-overlay pointer-events-none" aria-hidden="true">
+          {Array.from({ length: 18 }, (_, i) => <span key={i} className="celebrate-piece" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 6) * 0.18}s` }} />)}
+        </div>
+      )}
+      {finished && !matchOver && (
+        <div data-testid="banner-hand-result" className="reveal mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[hsl(var(--accent)/.4)] bg-[hsl(var(--card))] p-4">
           <div className="flex items-center gap-3">
             <Trophy size={20} className="text-[hsl(var(--accent))]" />
             <div>
-              <div className="text-sm font-extrabold">تیم {table?.winners === 'blue' ? 'آبی' : 'قرمز'} این دست را برد</div>
-              <div className="mt-0.5 text-[10px] text-[hsl(var(--muted-foreground))]">امتیاز پایانی: آبی {formatNumber(table?.teamScores?.blue)} — قرمز {formatNumber(table?.teamScores?.red)}</div>
+              <div className="text-sm font-extrabold">دست {formatNumber(table?.handNumber ?? 1)} به تیم {table?.winners === 'blue' ? 'آبی' : 'قرمز'} رسید</div>
+              <div className="mt-0.5 text-[10px] text-[hsl(var(--muted-foreground))]">دست‌ها: آبی {formatNumber(table?.handsWon?.blue ?? 0)} — قرمز {formatNumber(table?.handsWon?.red ?? 0)} · اولین تیم به ۷ دست قهرمان می‌شود.</div>
             </div>
           </div>
-          {!isSpectator && <button data-testid="button-rematch-table" disabled={rematchMutation.isPending} onClick={startRematch} className="flex items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50"><RefreshCw size={15} /> {rematchMutation.isPending ? 'در حال آماده‌سازی...' : 'شروع دست جدید'}</button>}
+          <div className="flex items-center gap-2 text-xs font-bold text-[hsl(var(--muted-foreground))]"><RefreshCw size={14} className="animate-spin" /> دست بعدی خودکار پخش می‌شود...</div>
+        </div>
+      )}
+      {!finished && turnSecondsLeft !== null && (
+        <div data-testid="text-turn-countdown" className="mb-4 flex items-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-2 text-xs font-bold">
+          <Clock3 size={15} className="text-[hsl(var(--accent))]" />
+          <span>نوبت {currentPlayerName ?? '—'}: {formatNumber(turnSecondsLeft)} ثانیه</span>
+          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[hsl(var(--muted))]"><span className="block h-full rounded-full bg-[hsl(var(--primary))] transition-all" style={{ width: `${(turnSecondsLeft / 30) * 100}%` }} /></span>
         </div>
       )}
       <div className="grid gap-4 xl:grid-cols-[1fr_290px]">
@@ -603,7 +965,7 @@ function Table() {
               </div>
               <div className="scrollbar-thin flex max-w-full justify-start gap-1 overflow-x-auto px-1 pb-2 sm:gap-2">
                 {hand.map((card, index) => (
-                  <button key={card.id} data-testid={`button-card-${index}`} disabled={finished || !isMyTurn || playCard.isPending || !!table?.awaitingTrump} onClick={() => setSelected(card.id)} className={`playing-card flex h-[116px] min-w-[48px] w-[48px] flex-col items-center justify-between rounded-xl border-2 border-[hsl(var(--sidebar)/.18)] bg-[#fbf7ed] p-1.5 text-[#29304b] sm:h-[142px] sm:min-w-[68px] sm:w-[68px] sm:p-2 ${card.color === 'red' ? 'text-[#b44d5e]' : ''} ${selected === card.id ? 'selected' : ''} disabled:cursor-not-allowed disabled:opacity-55`}>
+                  <button key={card.id} data-testid={`button-card-${index}`} disabled={finished || !isMyTurn || playCard.isPending || !!table?.awaitingTrump} onClick={() => setSelected(card.id)} style={{ animationDelay: `${index * 45}ms` }} className={`card-deal playing-card flex h-[116px] min-w-[48px] w-[48px] flex-col items-center justify-between rounded-xl border-2 border-[hsl(var(--sidebar)/.18)] bg-[#fbf7ed] p-1.5 text-[#29304b] sm:h-[142px] sm:min-w-[68px] sm:w-[68px] sm:p-2 ${card.color === 'red' ? 'text-[#b44d5e]' : ''} ${selected === card.id ? 'selected' : ''} disabled:cursor-not-allowed disabled:opacity-55`}>
                     <span className="self-start text-[10px] font-extrabold sm:text-sm">{card.rank}</span><span className="font-display text-base sm:text-xl">{card.suit}</span><span className="self-end rotate-180 text-[9px] font-extrabold">{card.rank}</span>
                   </button>
                 ))}
@@ -641,9 +1003,63 @@ function Table() {
   );
 }
 
+function Replay() {
+  const params = useParams<{ id: string }>();
+  const id = params.id ?? '';
+  const replayQuery = useGetMatchReplay(id);
+  const replay = replayQuery.data;
+  const plays = replay?.plays ?? [];
+  const [cursor, setCursor] = useState(0);
+  const current = plays.slice(0, cursor);
+  const trickCount = plays.length;
+  const [playing, setPlaying] = useState(false);
+
+  useEffect(() => {
+    if (!playing || cursor >= trickCount) return;
+    const timer = setTimeout(() => setCursor((value) => value + 1), 260);
+    return () => clearTimeout(timer);
+  }, [playing, cursor, trickCount]);
+
+  return (
+    <Shell>
+      <div className="reveal mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <div className="mb-2 flex items-center gap-2 text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]"><Play size={13} /> بازپخش مسابقه</div>
+          <h1 className="font-display text-4xl">{replay?.code ? `میز ${replay.code}` : 'بازی تمام‌شده'}</h1>
+          {replay && <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">نتیجه: تیم {replay.matchWinner === 'blue' ? 'آبی' : 'قرمز'} برنده — {formatNumber(replay.handsBlue)} به {formatNumber(replay.handsRed)} دست</p>}
+        </div>
+        <div className="flex items-center gap-2">
+          <button data-testid="button-replay-step" onClick={() => { setPlaying(false); setCursor((value) => Math.min(trickCount, value + 1)); }} className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-2 text-xs font-bold" disabled={cursor >= trickCount}>یک برگ</button>
+          <button data-testid="button-replay-play" onClick={() => setPlaying((value) => !value)} className="flex items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))]"><Play size={13} /> {playing ? 'توقف' : 'پخش خودکار'}</button>
+        </div>
+      </div>
+      {replayQuery.isLoading && <Skeleton className="h-24" />}
+      {!replayQuery.isLoading && !replay && <div className="rounded-2xl border border-dashed border-[hsl(var(--border))] p-8 text-center text-xs text-[hsl(var(--muted-foreground))]">این بازی پیدا نشد.</div>}
+      {replay && (
+        <>
+          <div className="mb-5 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4">
+            <div className="mb-2 flex items-center justify-between text-[10px] font-bold text-[hsl(var(--muted-foreground))]"><span>برگ {formatNumber(cursor)} از {formatNumber(trickCount)}</span><span>{current.length > 0 ? `دست ${formatNumber(current[current.length - 1].handNumber)} · خیمان ${formatNumber(current[current.length - 1].trickNumber)}` : 'آماده'}</span></div>
+            <div className="h-2 overflow-hidden rounded-full bg-[hsl(var(--muted))]"><div className="h-full rounded-full bg-[hsl(var(--primary))] transition-all" style={{ width: `${trickCount ? (cursor / trickCount) * 100 : 0}%` }} /></div>
+          </div>
+          <div className="max-h-96 space-y-1.5 overflow-y-auto rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3" dir="rtl">
+            {current.slice(-13).map((play, index) => (
+              <div key={`${cursor}-${index}`} className="flex items-center justify-between rounded-xl bg-[hsl(var(--muted))] px-3 py-2 text-[11px] font-bold">
+                <span>{play.playerName}</span>
+                <span className="flex items-center gap-2"><span className="replay-card">{play.suit} {play.rank}</span><span className="text-[hsl(var(--muted-foreground))]">دست {formatNumber(play.handNumber)}</span></span>
+              </div>
+            ))}
+            {current.length === 0 && <div className="p-4 text-center text-[11px] text-[hsl(var(--muted-foreground))]">پخش خودکار را بزن تا برگه‌ها یکی‌یکی روی میز بیایند.</div>}
+          </div>
+        </>
+      )}
+      <div className="mt-5"><Link href="/profile" className="inline-flex items-center gap-1 text-xs font-bold text-[hsl(var(--accent))]">بازگشت به پروفایل <ArrowLeft size={14} /></Link></div>
+    </Shell>
+  );
+}
+
 function Router() {
   const [location] = useLocation();
-  return <ErrorBoundary resetKey={location}><Switch><Route path="/" component={Home} /><Route path="/rooms" component={Rooms} /><Route path="/shop" component={Shop} /><Route path="/rankings" component={Rankings} /><Route path="/profile" component={Profile} /><Route path="/table/:id" component={Table} /><Route component={NotFound} /></Switch></ErrorBoundary>;
+  return <ErrorBoundary resetKey={location}><Switch><Route path="/" component={Home} /><Route path="/rooms" component={Rooms} /><Route path="/shop" component={Shop} /><Route path="/rankings" component={Rankings} /><Route path="/profile" component={Profile} /><Route path="/table/:id" component={Table} /><Route path="/replay/:id" component={Replay} /><Route component={NotFound} /></Switch></ErrorBoundary>;
 }
 
 function Gate() {

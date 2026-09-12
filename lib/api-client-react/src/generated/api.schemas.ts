@@ -5,6 +5,105 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type AbuseReportInputTargetType = typeof AbuseReportInputTargetType[keyof typeof AbuseReportInputTargetType];
+
+
+export const AbuseReportInputTargetType = {
+  player: 'player',
+  room: 'room',
+} as const;
+
+export type AbuseReportInputReason = typeof AbuseReportInputReason[keyof typeof AbuseReportInputReason];
+
+
+export const AbuseReportInputReason = {
+  harassment: 'harassment',
+  cheating: 'cheating',
+  spam: 'spam',
+  inappropriate: 'inappropriate',
+  other: 'other',
+} as const;
+
+export interface AbuseReportInput {
+  targetType: AbuseReportInputTargetType;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  targetId: string;
+  reason: AbuseReportInputReason;
+  /** @maxLength 500 */
+  note?: string;
+}
+
+export interface AbuseReportView {
+  id: string;
+  reporterId: string;
+  targetType: string;
+  targetId: string;
+  reason: string;
+  note?: string;
+  status: string;
+  resolution?: string;
+  resolvedBy?: string | null;
+  createdAt: string;
+  resolvedAt?: string | null;
+}
+
+export interface ReportResolutionInput {
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  resolution: string;
+}
+
+export interface PlayerIdempotentAction {
+  /** @maxLength 200 */
+  reason?: string;
+}
+
+export interface CurrencyGrantInput {
+  /**
+     * @minimum 0
+     * @maximum 100000
+     */
+  coins?: number;
+  /**
+     * @minimum 0
+     * @maximum 1000
+     */
+  gems?: number;
+  /** @maxLength 200 */
+  reason?: string;
+}
+
+export type AuditEntryMeta = { [key: string]: unknown };
+
+export interface AuditEntry {
+  id: string;
+  actorId: string;
+  action: string;
+  targetType?: string;
+  targetId?: string;
+  meta?: AuditEntryMeta;
+  createdAt: string;
+}
+
+export interface HealthStats {
+  uptimeSeconds: number;
+  requests: number;
+  errors: number;
+  activeTurnTimers?: number;
+  activeHandTimers?: number;
+  openRooms: number;
+  onlinePlayers: number;
+  rssMb?: number;
+  heapMb?: number;
+  node?: string;
+  loadavg1?: number;
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -150,6 +249,209 @@ export interface TablePlayer {
   cardCount: number;
 }
 
+export interface MatchHistoryEntry {
+  id: string;
+  roomName: string;
+  won: boolean;
+  team: string;
+  handsBlue: number;
+  handsRed: number;
+  playedAt: string;
+  teammates: string[];
+  opponents: string[];
+}
+
+export interface MatchHistorySummary {
+  wins: number;
+  losses: number;
+  handsWon: number;
+  handsLost: number;
+}
+
+export interface MatchHistoryResponse {
+  matches: MatchHistoryEntry[];
+  summary: MatchHistorySummary;
+}
+
+export interface AchievementEntry {
+  id: string;
+  title: string;
+  description: string;
+  rewardCoins: number;
+  unlocked: boolean;
+  unlockedAt?: string | null;
+  progress: number;
+  target: number;
+}
+
+export interface MissionEntry {
+  id: string;
+  title: string;
+  description: string;
+  target: number;
+  progress: number;
+  rewardCoins: number;
+  claimed: boolean;
+  done: boolean;
+}
+
+export interface DailyMissionsResponse {
+  date: string;
+  missions: MissionEntry[];
+}
+
+export type TransactionEntryKind = typeof TransactionEntryKind[keyof typeof TransactionEntryKind];
+
+
+export const TransactionEntryKind = {
+  coins: 'coins',
+  gems: 'gems',
+} as const;
+
+export interface TransactionEntry {
+  id: string;
+  kind: TransactionEntryKind;
+  delta: number;
+  reason: string;
+  balanceAfter: number;
+  createdAt: string;
+}
+
+export interface SeasonView {
+  id: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  accent: string;
+  eventTitle?: string;
+  eventMultiplier?: number;
+}
+
+export interface WeeklyMissionsResponse {
+  weekStart: string;
+  missions: MissionEntry[];
+}
+
+export interface ClanEntry {
+  id: string;
+  name: string;
+  badge: string;
+  description: string;
+  members: number;
+  points: number;
+  mine: boolean;
+}
+
+export interface ClanMemberEntry {
+  playerId: string;
+  displayName: string;
+  level: number;
+  rating: number;
+  wins: number;
+}
+
+export interface ClanView {
+  id: string;
+  name: string;
+  badge: string;
+  description: string;
+  members: number;
+  points: number;
+  mine: boolean;
+  roster: ClanMemberEntry[];
+}
+
+export interface CreateClanBody {
+  name: string;
+  description?: string;
+  badge?: string;
+}
+
+export interface InviteFriendBody {
+  friendId: string;
+}
+
+export interface ReplayPlayEntry {
+  handNumber: number;
+  trickNumber: number;
+  seat: number;
+  playerName: string;
+  cardId: string;
+  suit: string;
+  rank: string;
+}
+
+export type ReplayResponseMatchWinner = typeof ReplayResponseMatchWinner[keyof typeof ReplayResponseMatchWinner];
+
+
+export const ReplayResponseMatchWinner = {
+  blue: 'blue',
+  red: 'red',
+} as const;
+
+export interface ReplayResponse {
+  matchId: string;
+  code: string;
+  matchWinner: ReplayResponseMatchWinner;
+  handsBlue: number;
+  handsRed: number;
+  plays: ReplayPlayEntry[];
+}
+
+export interface TournamentStandingEntry {
+  playerId: string;
+  displayName: string;
+  points: number;
+}
+
+export interface TournamentView {
+  id: string;
+  title: string;
+  entryCoins: number;
+  prizeCoins: number;
+  joined: number;
+  endsAt: string;
+  joinedByMe: boolean;
+  myPoints: number;
+  standings: TournamentStandingEntry[];
+}
+
+export interface StarsPurchaseBody {
+  itemId: string;
+}
+
+export interface StarsPurchaseResponse {
+  invoiceLink: string;
+  itemId: string;
+}
+
+export interface JoinQuickMatchBody {
+  ranked?: boolean;
+}
+
+export interface NotificationEntry {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface FriendEntry {
+  playerId: string;
+  displayName: string;
+  level: number;
+  levelTitle: string;
+  rating: number;
+  wins: number;
+  online: boolean;
+}
+
+export interface AddFriendInput {
+  query: string;
+}
+
 export interface TableChatMessage {
   playerId: string;
   playerName: string;
@@ -185,6 +487,7 @@ export interface QuickMatchStatus {
   position: number | null;
   roomId: string | null;
   joinedAt: string | null;
+  ranked: boolean;
 }
 
 export interface PlayedCard {
@@ -192,6 +495,11 @@ export interface PlayedCard {
   playerId: string;
   playerName: string;
 }
+
+export type GameTableStateHandsWon = {
+  blue: number;
+  red: number;
+};
 
 export type GameTableStateHandCountsItem = {
   playerId: string;
@@ -209,8 +517,14 @@ export interface GameTableState {
   roomName: string;
   code: string;
   you: string;
+  ranked: number;
+  stake: number;
   isSpectator: boolean;
   chatMessages: TableChatMessage[];
+  handNumber: number;
+  handsWon: GameTableStateHandsWon;
+  matchWinner: string | null;
+  turnStartedAt: string | null;
   roomId: string;
   hakemId: string | null;
   awaitingTrump: boolean;
@@ -245,6 +559,7 @@ export interface ShopItem {
   owned: boolean;
   featured: boolean;
   description?: string;
+  starsPrice?: number;
 }
 
 export type ShopPurchaseInputCurrency = typeof ShopPurchaseInputCurrency[keyof typeof ShopPurchaseInputCurrency];
@@ -265,4 +580,37 @@ export interface ShopPurchaseResult {
   gems: number;
   message: string;
 }
+
+export type MarkAllNotificationsRead200 = {
+  ok: boolean;
+};
+
+export type LeaveClan200 = {
+  ok: boolean;
+};
+
+export type InviteFriendToRoom200 = {
+  ok: boolean;
+};
+
+export type RemoveFriend200 = {
+  ok: boolean;
+};
+
+export type CloseRoomAsAdmin200 = {
+  closed?: boolean;
+};
+
+export type BanPlayer200 = {
+  banned?: boolean;
+};
+
+export type UnbanPlayer200 = {
+  banned?: boolean;
+};
+
+export type GrantCurrency200 = {
+  coins?: number;
+  gems?: number;
+};
 

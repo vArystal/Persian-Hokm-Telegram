@@ -188,6 +188,12 @@ paths:
       operationId: joinQuickMatch
       tags: [matchmaking]
       summary: Join the quick-match queue for a fast 4-player game
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JoinQuickMatchBody"
       responses:
         "200":
           description: Current quick-match status
@@ -213,6 +219,426 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/QuickMatchStatus"
+  /matches/history:
+    get:
+      operationId: listMyMatchHistory
+      tags: [profile]
+      summary: List the caller's recent finished matches with a win/loss summary
+      responses:
+        "200":
+          description: Match history with summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchHistoryResponse"
+  /profile/achievements:
+    get:
+      operationId: listMyAchievements
+      tags: [profile]
+      summary: List achievement definitions with the caller's unlock state
+      responses:
+        "200":
+          description: Achievements
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AchievementEntry"
+  /missions/daily:
+    get:
+      operationId: listDailyMissions
+      tags: [profile]
+      summary: Read today's daily missions and the caller's progress
+      responses:
+        "200":
+          description: Daily missions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyMissionsResponse"
+  /missions/daily/{missionId}/claim:
+    post:
+      operationId: claimDailyMission
+      tags: [profile]
+      summary: Claim the coin reward for a completed daily mission
+      parameters:
+        - name: missionId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Updated mission after claiming
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MissionEntry"
+        "400":
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /notifications:
+    get:
+      operationId: listMyNotifications
+      tags: [profile]
+      summary: List the caller's notification feed
+      responses:
+        "200":
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NotificationEntry"
+  /notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      tags: [profile]
+      summary: Mark every notification as read
+      responses:
+        "200":
+          description: Acknowledged
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
+  /profile/transactions:
+    get:
+      operationId: listMyTransactions
+      tags: [profile]
+      summary: Read the caller's recent coin and gem transactions, newest first
+      responses:
+        "200":
+          description: Transaction ledger
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TransactionEntry"
+  /seasons/current:
+    get:
+      operationId: getCurrentSeason
+      tags: [profile]
+      summary: Read the current season with any active event flags
+      responses:
+        "200":
+          description: Current season
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SeasonView"
+  /missions/weekly:
+    get:
+      operationId: listWeeklyMissions
+      tags: [profile]
+      summary: Read this week's missions and the caller's progress
+      responses:
+        "200":
+          description: Weekly missions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeeklyMissionsResponse"
+  /missions/weekly/{missionId}/claim:
+    post:
+      operationId: claimWeeklyMission
+      tags: [profile]
+      summary: Claim the coin reward for a completed weekly mission
+      parameters:
+        - name: missionId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Updated mission after claiming
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MissionEntry"
+        "400":
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /clans:
+    get:
+      operationId: listClans
+      tags: [social]
+      summary: List clans by points with the caller's membership flag
+      responses:
+        "200":
+          description: Clans
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ClanEntry"
+    post:
+      operationId: createClan
+      tags: [social]
+      summary: Create a new clan (the caller becomes its leader)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateClanBody"
+      responses:
+        "200":
+          description: The created clan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClanView"
+        "400":
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /clans/{clanId}:
+    get:
+      operationId: getClan
+      tags: [social]
+      summary: Read one clan with its full roster
+      parameters:
+        - name: clanId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Clan detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClanView"
+        "404":
+          description: Unknown clan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /clans/{clanId}/join:
+    post:
+      operationId: joinClan
+      tags: [social]
+      summary: Join a clan
+      parameters:
+        - name: clanId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The joined clan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClanView"
+        "400":
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /clans/{clanId}/leave:
+    post:
+      operationId: leaveClan
+      tags: [social]
+      summary: Leave the caller's clan
+      parameters:
+        - name: clanId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Acknowledged
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
+  /rooms/{roomId}/invite:
+    post:
+      operationId: inviteFriendToRoom
+      tags: [social]
+      summary: Invite a friend to an open room (sends them a notification)
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteFriendBody"
+      responses:
+        "200":
+          description: Invitation sent
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
+        "400":
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /matches/{matchId}/replay:
+    get:
+      operationId: getMatchReplay
+      tags: [profile]
+      summary: Read the recorded play-by-play script of a finished match
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Replay script
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReplayResponse"
+        "404":
+          description: Unknown match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /tournaments/weekly:
+    get:
+      operationId: getWeeklyTournament
+      tags: [events]
+      summary: Read the current weekly tournament, its standings, and the caller's entry state
+      responses:
+        "200":
+          description: Weekly tournament
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TournamentView"
+  /tournaments/weekly/join:
+    post:
+      operationId: joinWeeklyTournament
+      tags: [events]
+      summary: Join the weekly tournament (entry fee is charged once)
+      responses:
+        "200":
+          description: Weekly tournament after joining
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TournamentView"
+        "400":
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /shop/stars/purchase:
+    post:
+      operationId: purchaseWithStars
+      tags: [shop]
+      summary: Create a Telegram Stars (XTR) invoice link for a shop item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StarsPurchaseBody"
+      responses:
+        "200":
+          description: Invoice link created (open it inside the Telegram mini app)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StarsPurchaseResponse"
+        "400":
+          description: Stars purchases require the Telegram mini app and a configured bot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /friends:
+    get:
+      operationId: listMyFriends
+      tags: [social]
+      summary: List the caller's friends with live presence
+      responses:
+        "200":
+          description: Friends
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FriendEntry"
+    post:
+      operationId: addFriend
+      tags: [social]
+      summary: Add a friend by player id or exact display name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddFriendInput"
+      responses:
+        "200":
+          description: The new friend
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendEntry"
+        "400":
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /friends/{playerId}:
+    delete:
+      operationId: removeFriend
+      tags: [social]
+      summary: Remove a friend
+      parameters:
+        - name: playerId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Acknowledged
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
   /quick-match/status:
     get:
       operationId: getQuickMatchStatus
@@ -570,6 +996,203 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /reports:
+    post:
+      operationId: reportAbuse
+      tags: [moderation]
+      summary: Report an abusive player or room
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AbuseReportInput"
+      responses:
+        "200":
+          description: Report accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AbuseReportView"
+        "400":
+          description: Invalid report or duplicate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/reports:
+    get:
+      operationId: listAbuseReports
+      tags: [admin]
+      summary: List abuse reports (admin only)
+      responses:
+        "200":
+          description: Reports newest-first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AbuseReportView"
+        "403":
+          description: Caller is not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/reports/{reportId}/resolve:
+    post:
+      operationId: resolveAbuseReport
+      tags: [admin]
+      summary: Resolve an abuse report (admin only)
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportResolutionInput"
+      responses:
+        "200":
+          description: Resolved report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AbuseReportView"
+        "404":
+          description: Report not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/rooms/{roomId}/close:
+    post:
+      operationId: closeRoomAsAdmin
+      tags: [admin]
+      summary: Force-close a room and end its live match (admin only)
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      responses:
+        "200":
+          description: Room closed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  closed: { type: boolean }
+        "404":
+          description: Room not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/players/{playerId}/ban:
+    post:
+      operationId: banPlayer
+      tags: [admin]
+      summary: Ban a player and revoke sessions (admin only)
+      parameters:
+        - $ref: "#/components/parameters/PlayerId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayerIdempotentAction"
+      responses:
+        "200":
+          description: Ban result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  banned: { type: boolean }
+        "404":
+          description: Player not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/players/{playerId}/unban:
+    post:
+      operationId: unbanPlayer
+      tags: [admin]
+      summary: Lift a player ban (admin only)
+      parameters:
+        - $ref: "#/components/parameters/PlayerId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayerIdempotentAction"
+      responses:
+        "200":
+          description: Unban result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  banned: { type: boolean }
+  /admin/players/{playerId}/grant:
+    post:
+      operationId: grantCurrency
+      tags: [admin]
+      summary: Grant coins and/or gems to a player (admin only)
+      parameters:
+        - $ref: "#/components/parameters/PlayerId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CurrencyGrantInput"
+      responses:
+        "200":
+          description: Grant result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  coins: { type: integer }
+                  gems: { type: integer }
+        "404":
+          description: Player not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/audit:
+    get:
+      operationId: listAuditLogs
+      tags: [admin]
+      summary: List recent audit entries (admin only)
+      responses:
+        "200":
+          description: Audit entries newest-first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditEntry"
+  /health/stats:
+    get:
+      operationId: getHealthStats
+      tags: [health]
+      summary: Process monitoring counters (uptime, requests, errors, rooms)
+      responses:
+        "200":
+          description: Stats snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStats"
 components:
   parameters:
     RoomId:
@@ -590,7 +1213,88 @@ components:
       required: true
       schema:
         type: string
+    ReportId:
+      name: reportId
+      in: path
+      required: true
+      schema:
+        type: string
+    PlayerId:
+      name: playerId
+      in: path
+      required: true
+      schema:
+        type: string
   schemas:
+    AbuseReportInput:
+      type: object
+      required: [targetType, targetId, reason]
+      properties:
+        targetType: { type: string, enum: [player, room] }
+        targetId: { type: string, minLength: 1, maxLength: 64 }
+        reason: { type: string, enum: [harassment, cheating, spam, inappropriate, other] }
+        note: { type: string, maxLength: 500 }
+    AbuseReportView:
+      type: object
+      required: [id, reporterId, targetType, targetId, reason, status, createdAt]
+      properties:
+        id: { type: string }
+        reporterId: { type: string }
+        targetType: { type: string }
+        targetId: { type: string }
+        reason: { type: string }
+        note: { type: string }
+        status: { type: string }
+        resolution: { type: string }
+        resolvedBy: { type: string, nullable: true }
+        createdAt: { type: string }
+        resolvedAt: { type: string, nullable: true }
+    ReportResolutionInput:
+      type: object
+      required: [resolution]
+      properties:
+        resolution: { type: string, minLength: 1, maxLength: 500 }
+    PlayerIdempotentAction:
+      type: object
+      properties:
+        reason: { type: string, maxLength: 200 }
+    CurrencyGrantInput:
+      type: object
+      properties:
+        coins: { type: integer, minimum: 0, maximum: 100000 }
+        gems: { type: integer, minimum: 0, maximum: 1000 }
+        reason: { type: string, maxLength: 200 }
+    AuditEntry:
+      type: object
+      required: [id, actorId, action, createdAt]
+      properties:
+        id: { type: string }
+        actorId: { type: string }
+        action: { type: string }
+        targetType: { type: string }
+        targetId: { type: string }
+        meta:
+          type: object
+          additionalProperties: true
+        createdAt: { type: string }
+    HealthStats:
+      type: object
+      required: [uptimeSeconds, requests, errors, openRooms, onlinePlayers]
+      properties:
+        uptimeSeconds: { type: integer }
+        requests: { type: integer }
+        errors: { type: integer }
+        activeTurnTimers: { type: integer }
+        activeHandTimers: { type: integer }
+        openRooms: { type: integer }
+        onlinePlayers: { type: integer }
+        rssMb: { type: integer }
+        heapMb: { type: integer }
+        node: { type: string }
+        loadavg1: { type: number }
+        rateLimitProfile: { type: string }
+        turnTimeoutMs: { type: integer }
+        handBreakMs: { type: integer }
     HealthStatus:
       type: object
       properties:
@@ -797,6 +1501,266 @@ components:
         connected: { type: boolean }
         isHakem: { type: boolean }
         cardCount: { type: integer }
+    MatchHistoryEntry:
+      type: object
+      required:
+        - id
+        - roomName
+        - won
+        - team
+        - handsBlue
+        - handsRed
+        - playedAt
+        - teammates
+        - opponents
+      properties:
+        id: { type: string }
+        roomName: { type: string }
+        won: { type: boolean }
+        team: { type: string }
+        handsBlue: { type: integer }
+        handsRed: { type: integer }
+        playedAt: { type: string }
+        teammates:
+          type: array
+          items: { type: string }
+        opponents:
+          type: array
+          items: { type: string }
+    MatchHistorySummary:
+      type: object
+      required: [wins, losses, handsWon, handsLost]
+      properties:
+        wins: { type: integer }
+        losses: { type: integer }
+        handsWon: { type: integer }
+        handsLost: { type: integer }
+    MatchHistoryResponse:
+      type: object
+      required: [matches, summary]
+      properties:
+        matches:
+          type: array
+          items:
+            $ref: "#/components/schemas/MatchHistoryEntry"
+        summary:
+          $ref: "#/components/schemas/MatchHistorySummary"
+    AchievementEntry:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - rewardCoins
+        - unlocked
+        - progress
+        - target
+      properties:
+        id: { type: string }
+        title: { type: string }
+        description: { type: string }
+        rewardCoins: { type: integer }
+        unlocked: { type: boolean }
+        unlockedAt:
+          type: string
+          nullable: true
+        progress: { type: integer }
+        target: { type: integer }
+    MissionEntry:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - target
+        - progress
+        - rewardCoins
+        - claimed
+        - done
+      properties:
+        id: { type: string }
+        title: { type: string }
+        description: { type: string }
+        target: { type: integer }
+        progress: { type: integer }
+        rewardCoins: { type: integer }
+        claimed: { type: boolean }
+        done: { type: boolean }
+    DailyMissionsResponse:
+      type: object
+      required: [date, missions]
+      properties:
+        date: { type: string }
+        missions:
+          type: array
+          items:
+            $ref: "#/components/schemas/MissionEntry"
+    TransactionEntry:
+      type: object
+      required: [id, kind, delta, reason, balanceAfter, createdAt]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [coins, gems] }
+        delta: { type: integer }
+        reason: { type: string }
+        balanceAfter: { type: integer }
+        createdAt: { type: string }
+    SeasonView:
+      type: object
+      required: [id, title, startsAt, endsAt, accent]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        startsAt: { type: string }
+        endsAt: { type: string }
+        accent: { type: string }
+        eventTitle: { type: string }
+        eventMultiplier: { type: integer }
+    WeeklyMissionsResponse:
+      type: object
+      required: [weekStart, missions]
+      properties:
+        weekStart: { type: string }
+        missions:
+          type: array
+          items:
+            $ref: "#/components/schemas/MissionEntry"
+    ClanEntry:
+      type: object
+      required: [id, name, badge, description, members, points, mine]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        badge: { type: string }
+        description: { type: string }
+        members: { type: integer }
+        points: { type: integer }
+        mine: { type: boolean }
+    ClanMemberEntry:
+      type: object
+      required: [playerId, displayName, level, rating, wins]
+      properties:
+        playerId: { type: string }
+        displayName: { type: string }
+        level: { type: integer }
+        rating: { type: integer }
+        wins: { type: integer }
+    ClanView:
+      type: object
+      required: [id, name, badge, description, members, points, mine, roster]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        badge: { type: string }
+        description: { type: string }
+        members: { type: integer }
+        points: { type: integer }
+        mine: { type: boolean }
+        roster:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClanMemberEntry"
+    CreateClanBody:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        badge: { type: string }
+    InviteFriendBody:
+      type: object
+      required: [friendId]
+      properties:
+        friendId: { type: string }
+    ReplayPlayEntry:
+      type: object
+      required: [handNumber, trickNumber, seat, playerName, cardId, suit, rank]
+      properties:
+        handNumber: { type: integer }
+        trickNumber: { type: integer }
+        seat: { type: integer }
+        playerName: { type: string }
+        cardId: { type: string }
+        suit: { type: string }
+        rank: { type: string }
+    ReplayResponse:
+      type: object
+      required: [matchId, code, matchWinner, handsBlue, handsRed, plays]
+      properties:
+        matchId: { type: string }
+        code: { type: string }
+        matchWinner: { type: string, enum: [blue, red] }
+        handsBlue: { type: integer }
+        handsRed: { type: integer }
+        plays:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReplayPlayEntry"
+    TournamentStandingEntry:
+      type: object
+      required: [playerId, displayName, points]
+      properties:
+        playerId: { type: string }
+        displayName: { type: string }
+        points: { type: integer }
+    TournamentView:
+      type: object
+      required: [id, title, entryCoins, prizeCoins, joined, endsAt, joinedByMe, myPoints, standings]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        entryCoins: { type: integer }
+        prizeCoins: { type: integer }
+        joined: { type: integer }
+        endsAt: { type: string }
+        joinedByMe: { type: boolean }
+        myPoints: { type: integer }
+        standings:
+          type: array
+          items:
+            $ref: "#/components/schemas/TournamentStandingEntry"
+    StarsPurchaseBody:
+      type: object
+      required: [itemId]
+      properties:
+        itemId: { type: string }
+    StarsPurchaseResponse:
+      type: object
+      required: [invoiceLink, itemId]
+      properties:
+        invoiceLink: { type: string }
+        itemId: { type: string }
+    JoinQuickMatchBody:
+      type: object
+      required: []
+      properties:
+        ranked: { type: boolean }
+    NotificationEntry:
+      type: object
+      required: [id, type, title, body, read, createdAt]
+      properties:
+        id: { type: string }
+        type: { type: string }
+        title: { type: string }
+        body: { type: string }
+        read: { type: boolean }
+        createdAt: { type: string }
+    FriendEntry:
+      type: object
+      required: [playerId, displayName, level, levelTitle, rating, wins, online]
+      properties:
+        playerId: { type: string }
+        displayName: { type: string }
+        level: { type: integer }
+        levelTitle: { type: string }
+        rating: { type: integer }
+        wins: { type: integer }
+        online: { type: boolean }
+    AddFriendInput:
+      type: object
+      required: [query]
+      properties:
+        query: { type: string }
     TableChatMessage:
       type: object
       required: [playerId, playerName, text, at]
@@ -833,7 +1797,7 @@ components:
             red: { type: integer }
     QuickMatchStatus:
       type: object
-      required: [inQueue, playersInQueue, playersNeeded, position, roomId, joinedAt]
+      required: [inQueue, playersInQueue, playersNeeded, position, roomId, joinedAt, ranked]
       properties:
         inQueue: { type: boolean }
         playersInQueue: { type: integer }
@@ -847,6 +1811,7 @@ components:
         joinedAt:
           type: string
           nullable: true
+        ranked: { type: boolean }
     PlayedCard:
       type: object
       required: [card, playerId, playerName]
@@ -881,16 +1846,37 @@ components:
         - winners
         - isSpectator
         - chatMessages
+        - handNumber
+        - handsWon
+        - matchWinner
+        - turnStartedAt
+        - ranked
+        - stake
       properties:
         id: { type: string }
         roomName: { type: string }
         code: { type: string }
         you: { type: string }
+        ranked: { type: integer }
+        stake: { type: integer }
         isSpectator: { type: boolean }
         chatMessages:
           type: array
           items:
             $ref: "#/components/schemas/TableChatMessage"
+        handNumber: { type: integer }
+        handsWon:
+          type: object
+          required: [blue, red]
+          properties:
+            blue: { type: integer }
+            red: { type: integer }
+        matchWinner:
+          type: string
+          nullable: true
+        turnStartedAt:
+          type: string
+          nullable: true
         roomId: { type: string }
         hakemId:
           type: string
@@ -963,6 +1949,7 @@ components:
         owned: { type: boolean }
         featured: { type: boolean }
         description: { type: string }
+        starsPrice: { type: integer }
     ShopPurchaseInput:
       type: object
       required: [currency]

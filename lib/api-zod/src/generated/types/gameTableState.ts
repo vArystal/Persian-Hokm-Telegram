@@ -7,6 +7,7 @@
  */
 import type { Card } from './card';
 import type { GameTableStateHandCountsItem } from './gameTableStateHandCountsItem';
+import type { GameTableStateHandsWon } from './gameTableStateHandsWon';
 import type { GameTableStateTeamScores } from './gameTableStateTeamScores';
 import type { PlayedCard } from './playedCard';
 import type { TableChatMessage } from './tableChatMessage';
@@ -17,8 +18,14 @@ export interface GameTableState {
   roomName: string;
   code: string;
   you: string;
+  ranked: number;
+  stake: number;
   isSpectator: boolean;
   chatMessages: TableChatMessage[];
+  handNumber: number;
+  handsWon: GameTableStateHandsWon;
+  matchWinner: string | null;
+  turnStartedAt: string | null;
   roomId: string;
   hakemId: string | null;
   awaitingTrump: boolean;

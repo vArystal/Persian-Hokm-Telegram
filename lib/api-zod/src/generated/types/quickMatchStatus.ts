@@ -13,4 +13,5 @@ export interface QuickMatchStatus {
   position: number | null;
   roomId: string | null;
   joinedAt: string | null;
+  ranked: boolean;
 }

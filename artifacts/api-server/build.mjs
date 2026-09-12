@@ -15,7 +15,10 @@ async function buildAll() {
   await rm(distDir, { recursive: true, force: true });
 
   await esbuild({
-    entryPoints: [path.resolve(artifactDir, "src/index.ts")],
+    entryPoints: [
+      path.resolve(artifactDir, "src/index.ts"),
+      path.resolve(artifactDir, "src/migrate.ts"),
+    ],
     platform: "node",
     bundle: true,
     format: "esm",
@@ -118,6 +121,15 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
     `,
     },
   });
+
+  // Ship the generated Drizzle migrations next to the bundle so
+  // dist/migrate.mjs can apply them at deploy time.
+  const { cp } = await import("node:fs/promises");
+  await cp(
+    path.resolve(artifactDir, "../../lib/db/drizzle"),
+    path.join(distDir, "drizzle"),
+    { recursive: true },
+  );
 }
 
 buildAll().catch((err) => {

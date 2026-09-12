@@ -15,6 +15,7 @@ export const playerProfiles = pgTable("player_profiles", {
   wins: integer("wins").notNull().default(0),
   koots: integer("koots").notNull().default(0),
   streak: integer("streak").notNull().default(0),
+  banned: integer("banned").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -86,6 +87,86 @@ export const playerSessions = pgTable(
   }),
 );
 
+export const matchRecords = pgTable(
+  "match_records",
+  {
+    id: text("id").primaryKey(),
+    tableId: text("table_id").notNull(),
+    roomName: text("room_name").notNull(),
+    mode: text("mode").notNull().default("کلاسیک"),
+    code: text("code").notNull().default(""),
+    bluePlayerIds: jsonb("blue_player_ids").notNull(),
+    redPlayerIds: jsonb("red_player_ids").notNull(),
+    playerNames: jsonb("player_names").notNull(),
+    handsBlue: integer("hands_blue").notNull().default(0),
+    handsRed: integer("hands_red").notNull().default(0),
+    winner: text("winner").notNull(),
+    seasonId: text("season_id").notNull().default("season-1"),
+    ranked: integer("ranked").notNull().default(0),
+    stakeCoins: integer("stake_coins").notNull().default(0),
+    playLog: jsonb("play_log").notNull().default([]),
+    playedAt: timestamp("played_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    playedAtIdx: index("match_records_played_at_idx").on(table.playedAt),
+  }),
+);
+
+export const playerAchievements = pgTable(
+  "player_achievements",
+  {
+    playerId: text("player_id").notNull(),
+    achievementId: text("achievement_id").notNull(),
+    unlockedAt: timestamp("unlocked_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    playerAchievement: primaryKey({ columns: [table.playerId, table.achievementId] }),
+  }),
+);
+
+export const playerMissions = pgTable("player_missions", {
+  playerId: text("player_id").primaryKey(),
+  date: text("date").notNull(),
+  progress: jsonb("progress").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const playerNotifications = pgTable(
+  "player_notifications",
+  {
+    id: text("id").primaryKey(),
+    playerId: text("player_id").notNull(),
+    type: text("type").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    readAt: timestamp("read_at", { withTimezone: true }),
+  },
+  (table) => ({
+    playerIdx: index("player_notifications_player_idx").on(table.playerId),
+  }),
+);
+
+export const playerFriends = pgTable(
+  "player_friends",
+  {
+    playerId: text("player_id").notNull(),
+    friendId: text("friend_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    playerFriend: primaryKey({ columns: [table.playerId, table.friendId] }),
+  }),
+);
+
+export const playerMissionsWeekly = pgTable("player_missions_weekly", {
+  playerId: text("player_id").primaryKey(),
+  week: text("week").notNull().default(""),
+  progress: jsonb("progress").notNull().default({}),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const playerRewards = pgTable("player_rewards", {
   playerId: text("player_id").primaryKey(),
   day: integer("day").notNull().default(1),
@@ -93,10 +174,111 @@ export const playerRewards = pgTable("player_rewards", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const playerTransactions = pgTable(
+  "player_transactions",
+  {
+    id: text("id").primaryKey(),
+    playerId: text("player_id").notNull(),
+    kind: text("kind").notNull(), // coins | gems
+    delta: integer("delta").notNull(),
+    reason: text("reason").notNull(),
+    balanceAfter: integer("balance_after").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    playerIdx: index("player_transactions_player_idx").on(table.playerId, table.createdAt),
+  }),
+);
+
+export const clans = pgTable("clans", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  badge: text("badge").notNull().default("🛡️"),
+  description: text("description").notNull().default(""),
+  leaderPlayerId: text("leader_player_id").notNull(),
+  points: integer("points").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const clanMembers = pgTable(
+  "clan_members",
+  {
+    clanId: text("clan_id").notNull(),
+    playerId: text("player_id").notNull(),
+    displayName: text("display_name").notNull(),
+    joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.clanId, table.playerId] }),
+    clanIdx: index("clan_members_clan_idx").on(table.clanId),
+  }),
+);
+
+export const tournamentEntries = pgTable(
+  "tournament_entries",
+  {
+    playerId: text("player_id").primaryKey(),
+    seasonId: text("season_id").notNull(),
+    points: integer("points").notNull().default(0),
+    joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    seasonIdx: index("tournament_entries_season_idx").on(table.seasonId, table.points),
+  }),
+);
+
+export const abuseReports = pgTable(
+  "abuse_reports",
+  {
+    id: text("id").primaryKey(),
+    reporterId: text("reporter_id").notNull(),
+    targetType: text("target_type").notNull(), // player | room
+    targetId: text("target_id").notNull(),
+    reason: text("reason").notNull(),
+    note: text("note").notNull().default(""),
+    status: text("status").notNull().default("open"), // open | resolved
+    resolution: text("resolution").notNull().default(""),
+    resolvedBy: text("resolved_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (table) => ({
+    reporterIdx: index("abuse_reports_reporter_idx").on(table.reporterId, table.createdAt),
+  }),
+);
+
+export const auditLogs = pgTable(
+  "audit_logs",
+  {
+    id: text("id").primaryKey(),
+    actorId: text("actor_id").notNull(),
+    action: text("action").notNull(),
+    targetType: text("target_type").notNull().default(""),
+    targetId: text("target_id").notNull().default(""),
+    meta: jsonb("meta").notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    actorIdx: index("audit_logs_actor_idx").on(table.actorId, table.createdAt),
+  }),
+);
+
 export type PlayerProfile = typeof playerProfiles.$inferSelect;
+export type AbuseReport = typeof abuseReports.$inferSelect;
+export type AuditLog = typeof auditLogs.$inferSelect;
 export type PlayerSession = typeof playerSessions.$inferSelect;
 export type GameMatch = typeof gameMatches.$inferSelect;
 export type ShopInventoryItem = typeof shopInventory.$inferSelect;
 export type GameRoom = typeof gameRooms.$inferSelect;
 export type RoomMember = typeof roomMembers.$inferSelect;
+export type MatchRecord = typeof matchRecords.$inferSelect;
+export type PlayerAchievement = typeof playerAchievements.$inferSelect;
+export type PlayerMission = typeof playerMissions.$inferSelect;
+export type PlayerNotification = typeof playerNotifications.$inferSelect;
+export type PlayerFriend = typeof playerFriends.$inferSelect;
 export type PlayerReward = typeof playerRewards.$inferSelect;
+export type PlayerTransaction = typeof playerTransactions.$inferSelect;
+export type PlayerMissionWeekly = typeof playerMissionsWeekly.$inferSelect;
+export type Clan = typeof clans.$inferSelect;
+export type ClanMember = typeof clanMembers.$inferSelect;
+export type TournamentEntry = typeof tournamentEntries.$inferSelect;

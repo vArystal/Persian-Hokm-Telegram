@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import { playerStore, type Player } from "../auth/players";
+import { playerStore, isAdminPlayer, type Player } from "../auth/players";
 import { verifySessionToken, type SessionPayload } from "../auth/tokens";
 
 export type AuthedRequest = Request & {
@@ -7,7 +7,7 @@ export type AuthedRequest = Request & {
   session?: SessionPayload;
 };
 
-function extractToken(req: Request): string | null {
+export function extractToken(req: Request): string | null {
   // EventSource cannot send Authorization headers, so SSE clients pass the
   // session token as an `access_token` query parameter.
   if (typeof req.query?.access_token === "string" && req.query.access_token) {
@@ -50,10 +50,25 @@ export async function requireAuth(
       res.status(401).json({ error: "Unknown player. Please sign in again." });
       return;
     }
+    if (player.banned) {
+      res.status(403).json({ error: "حساب شما توسط مدیریت مسدود شده است." });
+      return;
+    }
     req.player = player;
     req.session = payload;
     next();
   } catch (error) {
     res.status(500).json({ error: "Authentication failed" });
   }
+}
+
+
+/** Phase 7: require the caller to be an admin (ADMIN_IDS env). */
+export function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
+  const player = req.player;
+  if (!player || !isAdminPlayer(player)) {
+    res.status(403).json({ error: "این عملیات فقط برای مدیران مجاز است." });
+    return;
+  }
+  next();
 }

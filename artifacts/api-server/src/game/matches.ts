@@ -76,11 +76,27 @@ export type MatchState = {
   lastPlayed: PlayedCard[];
   status: string;
   winners: "blue" | "red" | null;
+  handNumber: number;
+  handsWon: { blue: number; red: number };
+  matchWinner: "blue" | "red" | null;
+  turnStartedAt: string | null;
   createdAt: string;
   chat: TableChatMessage[];
+  ranked: number; // 1 = ranked quick-match, 0 = casual
+  playLog: PlayLogEntry[];
 };
 
-export type MatchView = Omit<MatchState, "hands" | "chat"> & {
+export type PlayLogEntry = {
+  handNumber: number;
+  trickNumber: number;
+  seat: number;
+  playerName: string;
+  cardId: string;
+  suit: string;
+  rank: string;
+};
+
+export type MatchView = Omit<MatchState, "hands" | "chat" | "playLog"> & {
   hand: Card[];
   you: string;
   isSpectator: boolean;
@@ -130,6 +146,7 @@ function shuffle<T>(items: T[]): T[] {
 }
 
 const TRICKS_TO_WIN = 7;
+export const HANDS_TO_WIN = Number(process.env.HANDS_TO_WIN ?? 7) || 7;
 
 /** Create a fresh dealt match for a room with exactly four seated members. */
 export function createMatch(input: {
@@ -138,6 +155,7 @@ export function createMatch(input: {
   code: string;
   mode: string;
   stake: number;
+  ranked?: number;
   members: Array<{ playerId: string; displayName: string; seat: number }>;
   previousHakemSeat?: number;
 }): MatchState {
@@ -185,9 +203,83 @@ export function createMatch(input: {
     lastPlayed: [],
     status: "در انتظار حکم",
     winners: null,
+    handNumber: 1,
+    handsWon: { blue: 0, red: 0 },
+    matchWinner: null,
+    turnStartedAt: new Date().toISOString(),
     createdAt: new Date().toISOString(),
     chat: [],
+    ranked: input.ranked ?? 0,
+    playLog: [],
   };
+}
+
+/**
+ * Deal the next hand of an ongoing match. The hakem seat rotates to the next
+ * player belonging to the team that won the previous hand. Match-level scores
+ * (`handsWon`, `matchWinner`) are preserved.
+ */
+export function nextHand(match: MatchState): MatchState {
+  if (match.status !== "پایان دست" || match.matchWinner) {
+    throw new PlayError("The next hand can only be dealt after a finished hand", 400);
+  }
+  const winnerTeam = match.winners ?? "blue";
+  const ordered = [...match.players].sort((a, b) => a.seat - b.seat);
+  const previousHakemSeat =
+    match.players.find((player) => player.playerId === match.hakemId)?.seat ?? ordered[0].seat;
+  let hakemIndex = 0;
+  for (let step = 1; step <= 4; step += 1) {
+    const candidate = ordered[(previousHakemSeat + step) % ordered.length];
+    if (candidate.team === winnerTeam) {
+      hakemIndex = ordered.findIndex((player) => player.playerId === candidate.playerId);
+      break;
+    }
+  }
+  const hakem = ordered[hakemIndex];
+
+  const deck = shuffle(buildDeck());
+  match.hands = {};
+  for (const player of ordered) {
+    match.hands[player.playerId] = deck.splice(0, 13);
+  }
+  match.players.forEach((player) => {
+    player.isHakem = player.playerId === hakem.playerId;
+  });
+  match.hakemId = hakem.playerId;
+  match.awaitingTrump = true;
+  match.trumpSuit = null;
+  match.currentTurn = hakem.playerId;
+  match.leaderId = hakem.playerId;
+  match.ledSuit = null;
+  match.trick = 0;
+  match.teamScores = { blue: 0, red: 0 };
+  match.currentTrick = [];
+  match.lastPlayed = [];
+  match.winners = null;
+  match.status = "در انتظار حکم";
+  match.handNumber += 1;
+  match.turnStartedAt = new Date().toISOString();
+  void saveMatch(match);
+  return match;
+}
+
+/** The lowest-ranked legal card for a player (used by the turn timer). */
+export function lowestLegalCardId(match: MatchState, playerId: string): string | null {
+  const hand = match.hands[playerId];
+  if (!hand || hand.length === 0) return null;
+  const ledSuit = match.ledSuit;
+  const legal =
+    ledSuit && hand.some((card) => card.suit === ledSuit)
+      ? hand.filter((card) => card.suit === ledSuit)
+      : hand;
+  const best = legal.reduce((low, card) =>
+    (RANK_VALUES[card.rank] ?? 0) < (RANK_VALUES[low.rank] ?? 0) ? card : low,
+  );
+  return best.id;
+}
+
+export function randomTrumpSuit(): string {
+  return SUITS[randomInt(SUITS.length)].name;
 }
 
 /** The hakem declares the trump suit for this hand. */
@@ -207,6 +299,7 @@ export function chooseTrump(match: MatchState, playerId: string, suit: string): 
   match.trumpSuit = suit;
   match.awaitingTrump = false;
   match.status = "در جریان";
+  match.turnStartedAt = new Date().toISOString();
   void saveMatch(match);
   return match;
 }
@@ -247,6 +340,15 @@ export function playCard(match: MatchState, playerId: string, cardId: string): M
   }
 
   const [card] = hand.splice(cardIndex, 1);
+  match.playLog.push({
+    handNumber: match.handNumber,
+    trickNumber: match.trick + 1,
+    seat: match.players.find((player) => player.playerId === playerId)?.seat ?? -1,
+    playerName: match.players.find((player) => player.playerId === playerId)?.name ?? "",
+    cardId: card.id,
+    suit: card.suit,
+    rank: card.rank,
+  });
   if (!match.ledSuit) match.ledSuit = card.suit;
   match.currentTrick.push({
     card,
@@ -281,20 +383,31 @@ export function playCard(match: MatchState, playerId: string, cardId: string): M
       match.winners = match.teamScores.blue > match.teamScores.red ? "blue" : "red";
       match.currentTurn = null;
     }
+    if (match.status === "پایان دست") {
+      match.handsWon[match.winners!] += 1;
+      match.turnStartedAt = null;
+      if (match.handsWon[match.winners!] >= HANDS_TO_WIN) {
+        match.status = "پایان بازی";
+        match.matchWinner = match.winners;
+      }
+    } else {
+      match.turnStartedAt = new Date().toISOString();
+    }
   } else {
     const seatOrder = [...match.players].sort((a, b) => a.seat - b.seat);
     const currentIndex = seatOrder.findIndex((player) => player.playerId === playerId);
     match.currentTurn = seatOrder[(currentIndex + 1) % seatOrder.length].playerId;
+    match.turnStartedAt = new Date().toISOString();
   }
 
   void saveMatch(match);
   return match;
 }
 
-/** Redeal: rotate the hakem seat and reset the hand. Only after a finished hand. */
+/** Start a completely fresh match on the same table. Only after a finished game. */
 export function rematch(match: MatchState): MatchState {
-  if (match.status !== "پایان دست") {
-    throw new PlayError("The current hand is still in progress", 400);
+  if (match.status !== "پایان بازی" || !match.matchWinner) {
+    throw new PlayError("The current game is still in progress", 400);
   }
   const members = match.players.map((player) => ({
     playerId: player.playerId,
@@ -311,7 +424,12 @@ export function rematch(match: MatchState): MatchState {
     members,
     previousHakemSeat,
   });
-  Object.assign(match, fresh);
+  Object.assign(match, fresh, {
+    handsWon: { blue: 0, red: 0 },
+    matchWinner: null,
+    ranked: match.ranked,
+    playLog: [],
+  });
   void saveMatch(match);
   return match;
 }
@@ -333,6 +451,7 @@ export function viewFor(
     code: match.code,
     mode: match.mode,
     stake: match.stake,
+    ranked: match.ranked,
     you: viewerId ?? "",
     players: match.players.map((player) => ({
       ...player,
@@ -352,6 +471,10 @@ export function viewFor(
     currentTrick: match.currentTrick.map((played) => ({ ...played })),
     lastPlayed: match.lastPlayed.map((played) => ({ ...played })),
     status: match.status,
+    handNumber: match.handNumber,
+    handsWon: { ...match.handsWon },
+    matchWinner: match.matchWinner,
+    turnStartedAt: match.turnStartedAt,
     winners: match.winners,
     handCounts: match.players.map((player) => ({
       playerId: player.playerId,
@@ -405,7 +528,7 @@ export function removeMatch(tableId: string) {
 export function liveMatchCount(): number {
   let count = 0;
   for (const match of matches.values()) {
-    if (match.status !== "پایان دست") count += 1;
+    if (match.status !== "پایان بازی") count += 1;
   }
   return count;
 }

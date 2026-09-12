@@ -146,6 +146,8 @@ export const SendTableChatResponse = zod.object({
   "roomName": zod.string(),
   "code": zod.string(),
   "you": zod.string(),
+  "ranked": zod.number().int(),
+  "stake": zod.number().int(),
   "isSpectator": zod.boolean(),
   "chatMessages": zod.array(zod.object({
   "playerId": zod.string(),
@@ -153,6 +155,13 @@ export const SendTableChatResponse = zod.object({
   "text": zod.string(),
   "at": zod.string()
 })),
+  "handNumber": zod.number().int(),
+  "handsWon": zod.object({
+  "blue": zod.number().int(),
+  "red": zod.number().int()
+}),
+  "matchWinner": zod.string().nullable(),
+  "turnStartedAt": zod.string().nullable(),
   "roomId": zod.string(),
   "hakemId": zod.string().nullable(),
   "awaitingTrump": zod.boolean(),
@@ -214,13 +223,18 @@ export const SendTableChatResponse = zod.object({
 /**
  * @summary Join the quick-match queue for a fast 4-player game
  */
+export const JoinQuickMatchBody = zod.object({
+  "ranked": zod.boolean().optional()
+})
+
 export const JoinQuickMatchResponse = zod.object({
   "inQueue": zod.boolean(),
   "playersInQueue": zod.number().int(),
   "playersNeeded": zod.number().int(),
   "position": zod.number().int().nullable(),
   "roomId": zod.string().nullable(),
-  "joinedAt": zod.string().nullable()
+  "joinedAt": zod.string().nullable(),
+  "ranked": zod.boolean()
 })
 
 
@@ -233,7 +247,415 @@ export const LeaveQuickMatchResponse = zod.object({
   "playersNeeded": zod.number().int(),
   "position": zod.number().int().nullable(),
   "roomId": zod.string().nullable(),
-  "joinedAt": zod.string().nullable()
+  "joinedAt": zod.string().nullable(),
+  "ranked": zod.boolean()
+})
+
+
+/**
+ * @summary List the caller's recent finished matches with a win/loss summary
+ */
+export const ListMyMatchHistoryResponse = zod.object({
+  "matches": zod.array(zod.object({
+  "id": zod.string(),
+  "roomName": zod.string(),
+  "won": zod.boolean(),
+  "team": zod.string(),
+  "handsBlue": zod.number().int(),
+  "handsRed": zod.number().int(),
+  "playedAt": zod.string(),
+  "teammates": zod.array(zod.string()),
+  "opponents": zod.array(zod.string())
+})),
+  "summary": zod.object({
+  "wins": zod.number().int(),
+  "losses": zod.number().int(),
+  "handsWon": zod.number().int(),
+  "handsLost": zod.number().int()
+})
+})
+
+
+/**
+ * @summary List achievement definitions with the caller's unlock state
+ */
+export const ListMyAchievementsResponseItem = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "rewardCoins": zod.number().int(),
+  "unlocked": zod.boolean(),
+  "unlockedAt": zod.string().nullish(),
+  "progress": zod.number().int(),
+  "target": zod.number().int()
+})
+export const ListMyAchievementsResponse = zod.array(ListMyAchievementsResponseItem)
+
+
+/**
+ * @summary Read today's daily missions and the caller's progress
+ */
+export const ListDailyMissionsResponse = zod.object({
+  "date": zod.string(),
+  "missions": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "target": zod.number().int(),
+  "progress": zod.number().int(),
+  "rewardCoins": zod.number().int(),
+  "claimed": zod.boolean(),
+  "done": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Claim the coin reward for a completed daily mission
+ */
+export const ClaimDailyMissionParams = zod.object({
+  "missionId": zod.coerce.string()
+})
+
+export const ClaimDailyMissionResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "target": zod.number().int(),
+  "progress": zod.number().int(),
+  "rewardCoins": zod.number().int(),
+  "claimed": zod.boolean(),
+  "done": zod.boolean()
+})
+
+
+/**
+ * @summary List the caller's notification feed
+ */
+export const ListMyNotificationsResponseItem = zod.object({
+  "id": zod.string(),
+  "type": zod.string(),
+  "title": zod.string(),
+  "body": zod.string(),
+  "read": zod.boolean(),
+  "createdAt": zod.string()
+})
+export const ListMyNotificationsResponse = zod.array(ListMyNotificationsResponseItem)
+
+
+/**
+ * @summary Mark every notification as read
+ */
+export const MarkAllNotificationsReadResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
+/**
+ * @summary Read the caller's recent coin and gem transactions, newest first
+ */
+export const ListMyTransactionsResponseItem = zod.object({
+  "id": zod.string(),
+  "kind": zod.enum(['coins', 'gems']),
+  "delta": zod.number().int(),
+  "reason": zod.string(),
+  "balanceAfter": zod.number().int(),
+  "createdAt": zod.string()
+})
+export const ListMyTransactionsResponse = zod.array(ListMyTransactionsResponseItem)
+
+
+/**
+ * @summary Read the current season with any active event flags
+ */
+export const GetCurrentSeasonResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "startsAt": zod.string(),
+  "endsAt": zod.string(),
+  "accent": zod.string(),
+  "eventTitle": zod.string().optional(),
+  "eventMultiplier": zod.number().int().optional()
+})
+
+
+/**
+ * @summary Read this week's missions and the caller's progress
+ */
+export const ListWeeklyMissionsResponse = zod.object({
+  "weekStart": zod.string(),
+  "missions": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "target": zod.number().int(),
+  "progress": zod.number().int(),
+  "rewardCoins": zod.number().int(),
+  "claimed": zod.boolean(),
+  "done": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Claim the coin reward for a completed weekly mission
+ */
+export const ClaimWeeklyMissionParams = zod.object({
+  "missionId": zod.coerce.string()
+})
+
+export const ClaimWeeklyMissionResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "target": zod.number().int(),
+  "progress": zod.number().int(),
+  "rewardCoins": zod.number().int(),
+  "claimed": zod.boolean(),
+  "done": zod.boolean()
+})
+
+
+/**
+ * @summary List clans by points with the caller's membership flag
+ */
+export const ListClansResponseItem = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "badge": zod.string(),
+  "description": zod.string(),
+  "members": zod.number().int(),
+  "points": zod.number().int(),
+  "mine": zod.boolean()
+})
+export const ListClansResponse = zod.array(ListClansResponseItem)
+
+
+/**
+ * @summary Create a new clan (the caller becomes its leader)
+ */
+export const CreateClanBody = zod.object({
+  "name": zod.string(),
+  "description": zod.string().optional(),
+  "badge": zod.string().optional()
+})
+
+export const CreateClanResponse = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "badge": zod.string(),
+  "description": zod.string(),
+  "members": zod.number().int(),
+  "points": zod.number().int(),
+  "mine": zod.boolean(),
+  "roster": zod.array(zod.object({
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "level": zod.number().int(),
+  "rating": zod.number().int(),
+  "wins": zod.number().int()
+}))
+})
+
+
+/**
+ * @summary Read one clan with its full roster
+ */
+export const GetClanParams = zod.object({
+  "clanId": zod.coerce.string()
+})
+
+export const GetClanResponse = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "badge": zod.string(),
+  "description": zod.string(),
+  "members": zod.number().int(),
+  "points": zod.number().int(),
+  "mine": zod.boolean(),
+  "roster": zod.array(zod.object({
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "level": zod.number().int(),
+  "rating": zod.number().int(),
+  "wins": zod.number().int()
+}))
+})
+
+
+/**
+ * @summary Join a clan
+ */
+export const JoinClanParams = zod.object({
+  "clanId": zod.coerce.string()
+})
+
+export const JoinClanResponse = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "badge": zod.string(),
+  "description": zod.string(),
+  "members": zod.number().int(),
+  "points": zod.number().int(),
+  "mine": zod.boolean(),
+  "roster": zod.array(zod.object({
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "level": zod.number().int(),
+  "rating": zod.number().int(),
+  "wins": zod.number().int()
+}))
+})
+
+
+/**
+ * @summary Leave the caller's clan
+ */
+export const LeaveClanParams = zod.object({
+  "clanId": zod.coerce.string()
+})
+
+export const LeaveClanResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
+/**
+ * @summary Invite a friend to an open room (sends them a notification)
+ */
+export const InviteFriendToRoomParams = zod.object({
+  "roomId": zod.coerce.string()
+})
+
+export const InviteFriendToRoomBody = zod.object({
+  "friendId": zod.string()
+})
+
+export const InviteFriendToRoomResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
+/**
+ * @summary Read the recorded play-by-play script of a finished match
+ */
+export const GetMatchReplayParams = zod.object({
+  "matchId": zod.coerce.string()
+})
+
+export const GetMatchReplayResponse = zod.object({
+  "matchId": zod.string(),
+  "code": zod.string(),
+  "matchWinner": zod.enum(['blue', 'red']),
+  "handsBlue": zod.number().int(),
+  "handsRed": zod.number().int(),
+  "plays": zod.array(zod.object({
+  "handNumber": zod.number().int(),
+  "trickNumber": zod.number().int(),
+  "seat": zod.number().int(),
+  "playerName": zod.string(),
+  "cardId": zod.string(),
+  "suit": zod.string(),
+  "rank": zod.string()
+}))
+})
+
+
+/**
+ * @summary Read the current weekly tournament, its standings, and the caller's entry state
+ */
+export const GetWeeklyTournamentResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "entryCoins": zod.number().int(),
+  "prizeCoins": zod.number().int(),
+  "joined": zod.number().int(),
+  "endsAt": zod.string(),
+  "joinedByMe": zod.boolean(),
+  "myPoints": zod.number().int(),
+  "standings": zod.array(zod.object({
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "points": zod.number().int()
+}))
+})
+
+
+/**
+ * @summary Join the weekly tournament (entry fee is charged once)
+ */
+export const JoinWeeklyTournamentResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "entryCoins": zod.number().int(),
+  "prizeCoins": zod.number().int(),
+  "joined": zod.number().int(),
+  "endsAt": zod.string(),
+  "joinedByMe": zod.boolean(),
+  "myPoints": zod.number().int(),
+  "standings": zod.array(zod.object({
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "points": zod.number().int()
+}))
+})
+
+
+/**
+ * @summary Create a Telegram Stars (XTR) invoice link for a shop item
+ */
+export const PurchaseWithStarsBody = zod.object({
+  "itemId": zod.string()
+})
+
+export const PurchaseWithStarsResponse = zod.object({
+  "invoiceLink": zod.string(),
+  "itemId": zod.string()
+})
+
+
+/**
+ * @summary List the caller's friends with live presence
+ */
+export const ListMyFriendsResponseItem = zod.object({
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "level": zod.number().int(),
+  "levelTitle": zod.string(),
+  "rating": zod.number().int(),
+  "wins": zod.number().int(),
+  "online": zod.boolean()
+})
+export const ListMyFriendsResponse = zod.array(ListMyFriendsResponseItem)
+
+
+/**
+ * @summary Add a friend by player id or exact display name
+ */
+export const AddFriendBody = zod.object({
+  "query": zod.string()
+})
+
+export const AddFriendResponse = zod.object({
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "level": zod.number().int(),
+  "levelTitle": zod.string(),
+  "rating": zod.number().int(),
+  "wins": zod.number().int(),
+  "online": zod.boolean()
+})
+
+
+/**
+ * @summary Remove a friend
+ */
+export const RemoveFriendParams = zod.object({
+  "playerId": zod.coerce.string()
+})
+
+export const RemoveFriendResponse = zod.object({
+  "ok": zod.boolean()
 })
 
 
@@ -246,7 +668,8 @@ export const GetQuickMatchStatusResponse = zod.object({
   "playersNeeded": zod.number().int(),
   "position": zod.number().int().nullable(),
   "roomId": zod.string().nullable(),
-  "joinedAt": zod.string().nullable()
+  "joinedAt": zod.string().nullable(),
+  "ranked": zod.boolean()
 })
 
 
@@ -275,6 +698,8 @@ export const ChooseTrumpResponse = zod.object({
   "roomName": zod.string(),
   "code": zod.string(),
   "you": zod.string(),
+  "ranked": zod.number().int(),
+  "stake": zod.number().int(),
   "isSpectator": zod.boolean(),
   "chatMessages": zod.array(zod.object({
   "playerId": zod.string(),
@@ -282,6 +707,13 @@ export const ChooseTrumpResponse = zod.object({
   "text": zod.string(),
   "at": zod.string()
 })),
+  "handNumber": zod.number().int(),
+  "handsWon": zod.object({
+  "blue": zod.number().int(),
+  "red": zod.number().int()
+}),
+  "matchWinner": zod.string().nullable(),
+  "turnStartedAt": zod.string().nullable(),
   "roomId": zod.string(),
   "hakemId": zod.string().nullable(),
   "awaitingTrump": zod.boolean(),
@@ -654,6 +1086,8 @@ export const GetTableStateResponse = zod.object({
   "roomName": zod.string(),
   "code": zod.string(),
   "you": zod.string(),
+  "ranked": zod.number().int(),
+  "stake": zod.number().int(),
   "isSpectator": zod.boolean(),
   "chatMessages": zod.array(zod.object({
   "playerId": zod.string(),
@@ -661,6 +1095,13 @@ export const GetTableStateResponse = zod.object({
   "text": zod.string(),
   "at": zod.string()
 })),
+  "handNumber": zod.number().int(),
+  "handsWon": zod.object({
+  "blue": zod.number().int(),
+  "red": zod.number().int()
+}),
+  "matchWinner": zod.string().nullable(),
+  "turnStartedAt": zod.string().nullable(),
   "roomId": zod.string(),
   "hakemId": zod.string().nullable(),
   "awaitingTrump": zod.boolean(),
@@ -741,6 +1182,8 @@ export const RematchTableResponse = zod.object({
   "roomName": zod.string(),
   "code": zod.string(),
   "you": zod.string(),
+  "ranked": zod.number().int(),
+  "stake": zod.number().int(),
   "isSpectator": zod.boolean(),
   "chatMessages": zod.array(zod.object({
   "playerId": zod.string(),
@@ -748,6 +1191,13 @@ export const RematchTableResponse = zod.object({
   "text": zod.string(),
   "at": zod.string()
 })),
+  "handNumber": zod.number().int(),
+  "handsWon": zod.object({
+  "blue": zod.number().int(),
+  "red": zod.number().int()
+}),
+  "matchWinner": zod.string().nullable(),
+  "turnStartedAt": zod.string().nullable(),
   "roomId": zod.string(),
   "hakemId": zod.string().nullable(),
   "awaitingTrump": zod.boolean(),
@@ -825,6 +1275,8 @@ export const PlayCardResponse = zod.object({
   "roomName": zod.string(),
   "code": zod.string(),
   "you": zod.string(),
+  "ranked": zod.number().int(),
+  "stake": zod.number().int(),
   "isSpectator": zod.boolean(),
   "chatMessages": zod.array(zod.object({
   "playerId": zod.string(),
@@ -832,6 +1284,13 @@ export const PlayCardResponse = zod.object({
   "text": zod.string(),
   "at": zod.string()
 })),
+  "handNumber": zod.number().int(),
+  "handsWon": zod.object({
+  "blue": zod.number().int(),
+  "red": zod.number().int()
+}),
+  "matchWinner": zod.string().nullable(),
+  "turnStartedAt": zod.string().nullable(),
   "roomId": zod.string(),
   "hakemId": zod.string().nullable(),
   "awaitingTrump": zod.boolean(),
@@ -902,7 +1361,8 @@ export const GetShopCatalogResponseItem = zod.object({
   "currency": zod.string(),
   "owned": zod.boolean(),
   "featured": zod.boolean(),
-  "description": zod.string().optional()
+  "description": zod.string().optional(),
+  "starsPrice": zod.number().int().optional()
 })
 export const GetShopCatalogResponse = zod.array(GetShopCatalogResponseItem)
 
@@ -928,11 +1388,209 @@ export const PurchaseShopItemResponse = zod.object({
   "currency": zod.string(),
   "owned": zod.boolean(),
   "featured": zod.boolean(),
-  "description": zod.string().optional()
+  "description": zod.string().optional(),
+  "starsPrice": zod.number().int().optional()
 }),
   "coins": zod.number().int(),
   "gems": zod.number().int(),
   "message": zod.string()
+})
+
+
+/**
+ * @summary Report an abusive player or room
+ */
+export const reportAbuseBodyTargetIdMax = 64;
+
+export const reportAbuseBodyNoteMax = 500;
+
+
+
+export const ReportAbuseBody = zod.object({
+  "targetType": zod.enum(['player', 'room']),
+  "targetId": zod.string().min(1).max(reportAbuseBodyTargetIdMax),
+  "reason": zod.enum(['harassment', 'cheating', 'spam', 'inappropriate', 'other']),
+  "note": zod.string().max(reportAbuseBodyNoteMax).optional()
+})
+
+export const ReportAbuseResponse = zod.object({
+  "id": zod.string(),
+  "reporterId": zod.string(),
+  "targetType": zod.string(),
+  "targetId": zod.string(),
+  "reason": zod.string(),
+  "note": zod.string().optional(),
+  "status": zod.string(),
+  "resolution": zod.string().optional(),
+  "resolvedBy": zod.string().nullish(),
+  "createdAt": zod.string(),
+  "resolvedAt": zod.string().nullish()
+})
+
+
+/**
+ * @summary List abuse reports (admin only)
+ */
+export const ListAbuseReportsResponseItem = zod.object({
+  "id": zod.string(),
+  "reporterId": zod.string(),
+  "targetType": zod.string(),
+  "targetId": zod.string(),
+  "reason": zod.string(),
+  "note": zod.string().optional(),
+  "status": zod.string(),
+  "resolution": zod.string().optional(),
+  "resolvedBy": zod.string().nullish(),
+  "createdAt": zod.string(),
+  "resolvedAt": zod.string().nullish()
+})
+export const ListAbuseReportsResponse = zod.array(ListAbuseReportsResponseItem)
+
+
+/**
+ * @summary Resolve an abuse report (admin only)
+ */
+export const ResolveAbuseReportParams = zod.object({
+  "reportId": zod.coerce.string()
+})
+
+export const resolveAbuseReportBodyResolutionMax = 500;
+
+
+
+export const ResolveAbuseReportBody = zod.object({
+  "resolution": zod.string().min(1).max(resolveAbuseReportBodyResolutionMax)
+})
+
+export const ResolveAbuseReportResponse = zod.object({
+  "id": zod.string(),
+  "reporterId": zod.string(),
+  "targetType": zod.string(),
+  "targetId": zod.string(),
+  "reason": zod.string(),
+  "note": zod.string().optional(),
+  "status": zod.string(),
+  "resolution": zod.string().optional(),
+  "resolvedBy": zod.string().nullish(),
+  "createdAt": zod.string(),
+  "resolvedAt": zod.string().nullish()
+})
+
+
+/**
+ * @summary Force-close a room and end its live match (admin only)
+ */
+export const CloseRoomAsAdminParams = zod.object({
+  "roomId": zod.coerce.string()
+})
+
+export const CloseRoomAsAdminResponse = zod.object({
+  "closed": zod.boolean().optional()
+})
+
+
+/**
+ * @summary Ban a player and revoke sessions (admin only)
+ */
+export const BanPlayerParams = zod.object({
+  "playerId": zod.coerce.string()
+})
+
+export const banPlayerBodyReasonMax = 200;
+
+
+
+export const BanPlayerBody = zod.object({
+  "reason": zod.string().max(banPlayerBodyReasonMax).optional()
+})
+
+export const BanPlayerResponse = zod.object({
+  "banned": zod.boolean().optional()
+})
+
+
+/**
+ * @summary Lift a player ban (admin only)
+ */
+export const UnbanPlayerParams = zod.object({
+  "playerId": zod.coerce.string()
+})
+
+export const unbanPlayerBodyReasonMax = 200;
+
+
+
+export const UnbanPlayerBody = zod.object({
+  "reason": zod.string().max(unbanPlayerBodyReasonMax).optional()
+})
+
+export const UnbanPlayerResponse = zod.object({
+  "banned": zod.boolean().optional()
+})
+
+
+/**
+ * @summary Grant coins and/or gems to a player (admin only)
+ */
+export const GrantCurrencyParams = zod.object({
+  "playerId": zod.coerce.string()
+})
+
+export const grantCurrencyBodyCoinsMin = 0;
+export const grantCurrencyBodyCoinsMax = 100000;
+
+export const grantCurrencyBodyGemsMin = 0;
+export const grantCurrencyBodyGemsMax = 1000;
+
+export const grantCurrencyBodyReasonMax = 200;
+
+
+
+export const GrantCurrencyBody = zod.object({
+  "coins": zod.number().int().min(grantCurrencyBodyCoinsMin).max(grantCurrencyBodyCoinsMax).optional(),
+  "gems": zod.number().int().min(grantCurrencyBodyGemsMin).max(grantCurrencyBodyGemsMax).optional(),
+  "reason": zod.string().max(grantCurrencyBodyReasonMax).optional()
+})
+
+export const GrantCurrencyResponse = zod.object({
+  "coins": zod.number().int().optional(),
+  "gems": zod.number().int().optional()
+})
+
+
+/**
+ * @summary List recent audit entries (admin only)
+ */
+export const ListAuditLogsResponseItem = zod.object({
+  "id": zod.string(),
+  "actorId": zod.string(),
+  "action": zod.string(),
+  "targetType": zod.string().optional(),
+  "targetId": zod.string().optional(),
+  "meta": zod.record(zod.string(), zod.unknown()).optional(),
+  "createdAt": zod.string()
+})
+export const ListAuditLogsResponse = zod.array(ListAuditLogsResponseItem)
+
+
+/**
+ * @summary Process monitoring counters (uptime, requests, errors, rooms)
+ */
+export const GetHealthStatsResponse = zod.object({
+  "uptimeSeconds": zod.number().int(),
+  "requests": zod.number().int(),
+  "errors": zod.number().int(),
+  "activeTurnTimers": zod.number().int().optional(),
+  "activeHandTimers": zod.number().int().optional(),
+  "openRooms": zod.number().int(),
+  "onlinePlayers": zod.number().int(),
+  "rssMb": zod.number().int().optional(),
+  "heapMb": zod.number().int().optional(),
+  "node": zod.string().optional(),
+  "loadavg1": zod.number().optional(),
+  "rateLimitProfile": zod.string().optional(),
+  "turnTimeoutMs": zod.number().int().optional(),
+  "handBreakMs": zod.number().int().optional()
 })
 
 

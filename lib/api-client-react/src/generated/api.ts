@@ -20,28 +20,62 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AbuseReportInput,
+  AbuseReportView,
+  AchievementEntry,
+  AddFriendInput,
+  AuditEntry,
   AuthSession,
+  BanPlayer200,
+  ClanEntry,
+  ClanView,
+  CloseRoomAsAdmin200,
+  CreateClanBody,
+  CurrencyGrantInput,
+  DailyMissionsResponse,
   DailyReward,
   ErrorResponse,
+  FriendEntry,
   GameTableState,
+  GrantCurrency200,
   GuestAuthInput,
+  HealthStats,
   HealthStatus,
   HeartbeatResult,
+  InviteFriendBody,
+  InviteFriendToRoom200,
+  JoinQuickMatchBody,
+  LeaveClan200,
   LobbySummary,
+  MarkAllNotificationsRead200,
+  MatchHistoryResponse,
+  MissionEntry,
+  NotificationEntry,
   PlayCardInput,
+  PlayerIdempotentAction,
   PlayerProfile,
   QuickMatchStatus,
   RankingEntry,
+  RemoveFriend200,
+  ReplayResponse,
+  ReportResolutionInput,
   Room,
   RoomInput,
   RoomReadyInput,
+  SeasonView,
   ShopItem,
   ShopPurchaseInput,
   ShopPurchaseResult,
+  StarsPurchaseBody,
+  StarsPurchaseResponse,
   TableChatInput,
   TableSummary,
   TelegramAuthInput,
-  TrumpInput
+  TournamentView,
+  TransactionEntry,
+  TrumpInput,
+  UnbanPlayer200,
+  WeeklyMissionsResponse
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -598,14 +632,14 @@ export const getJoinQuickMatchUrl = () => {
 /**
  * @summary Join the quick-match queue for a fast 4-player game
  */
-export const joinQuickMatch = async ( options?: Parameters<typeof customFetch>[1]): Promise<QuickMatchStatus> => {
+export const joinQuickMatch = async (joinQuickMatchBody?: JoinQuickMatchBody, options?: Parameters<typeof customFetch>[1]): Promise<QuickMatchStatus> => {
 
   return customFetch<QuickMatchStatus>(getJoinQuickMatchUrl(),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(joinQuickMatchBody)
   }
 );}
 
@@ -614,8 +648,8 @@ export const joinQuickMatch = async ( options?: Parameters<typeof customFetch>[1
 
 
 export const getJoinQuickMatchMutationOptions = <TError = ErrorType<ErrorResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinQuickMatch>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof joinQuickMatch>>, TError,void, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinQuickMatch>>, TError,{data?: BodyType<JoinQuickMatchBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof joinQuickMatch>>, TError,{data?: BodyType<JoinQuickMatchBody>}, TContext> => {
 
 const mutationKey = ['joinQuickMatch'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -627,10 +661,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof joinQuickMatch>>, void> = () => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof joinQuickMatch>>, {data?: BodyType<JoinQuickMatchBody>}> = (props) => {
+          const {data} = props ?? {};
 
-
-          return  joinQuickMatch(requestOptions)
+          return  joinQuickMatch(data,requestOptions)
         }
 
 
@@ -641,18 +675,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type JoinQuickMatchMutationResult = NonNullable<Awaited<ReturnType<typeof joinQuickMatch>>>
-
+    export type JoinQuickMatchMutationBody = BodyType<JoinQuickMatchBody> | undefined
     export type JoinQuickMatchMutationError = ErrorType<ErrorResponse>
 
     /**
  * @summary Join the quick-match queue for a fast 4-player game
  */
 export const useJoinQuickMatch = <TError = ErrorType<ErrorResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinQuickMatch>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinQuickMatch>>, TError,{data?: BodyType<JoinQuickMatchBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof joinQuickMatch>>,
         TError,
-        void,
+        {data?: BodyType<JoinQuickMatchBody>},
         TContext
       > => {
       return useMutation(getJoinQuickMatchMutationOptions(options));
@@ -727,6 +761,1712 @@ export const useLeaveQuickMatch = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getLeaveQuickMatchMutationOptions(options));
+    }
+
+export const getListMyMatchHistoryUrl = () => {
+
+
+
+
+  return `/api/matches/history`
+}
+
+/**
+ * @summary List the caller's recent finished matches with a win/loss summary
+ */
+export const listMyMatchHistory = async ( options?: Parameters<typeof customFetch>[1]): Promise<MatchHistoryResponse> => {
+
+  return customFetch<MatchHistoryResponse>(getListMyMatchHistoryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMyMatchHistoryQueryKey = () => {
+    return [
+    `/api/matches/history`
+    ] as const;
+    }
+
+
+export const getListMyMatchHistoryQueryOptions = <TData = Awaited<ReturnType<typeof listMyMatchHistory>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyMatchHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMyMatchHistoryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyMatchHistory>>> = ({ signal }) => listMyMatchHistory({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMyMatchHistory>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMyMatchHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof listMyMatchHistory>>>
+export type ListMyMatchHistoryQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List the caller's recent finished matches with a win/loss summary
+ */
+
+export function useListMyMatchHistory<TData = Awaited<ReturnType<typeof listMyMatchHistory>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyMatchHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMyMatchHistoryQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListMyAchievementsUrl = () => {
+
+
+
+
+  return `/api/profile/achievements`
+}
+
+/**
+ * @summary List achievement definitions with the caller's unlock state
+ */
+export const listMyAchievements = async ( options?: Parameters<typeof customFetch>[1]): Promise<AchievementEntry[]> => {
+
+  return customFetch<AchievementEntry[]>(getListMyAchievementsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMyAchievementsQueryKey = () => {
+    return [
+    `/api/profile/achievements`
+    ] as const;
+    }
+
+
+export const getListMyAchievementsQueryOptions = <TData = Awaited<ReturnType<typeof listMyAchievements>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyAchievements>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMyAchievementsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyAchievements>>> = ({ signal }) => listMyAchievements({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMyAchievements>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMyAchievementsQueryResult = NonNullable<Awaited<ReturnType<typeof listMyAchievements>>>
+export type ListMyAchievementsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List achievement definitions with the caller's unlock state
+ */
+
+export function useListMyAchievements<TData = Awaited<ReturnType<typeof listMyAchievements>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyAchievements>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMyAchievementsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListDailyMissionsUrl = () => {
+
+
+
+
+  return `/api/missions/daily`
+}
+
+/**
+ * @summary Read today's daily missions and the caller's progress
+ */
+export const listDailyMissions = async ( options?: Parameters<typeof customFetch>[1]): Promise<DailyMissionsResponse> => {
+
+  return customFetch<DailyMissionsResponse>(getListDailyMissionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListDailyMissionsQueryKey = () => {
+    return [
+    `/api/missions/daily`
+    ] as const;
+    }
+
+
+export const getListDailyMissionsQueryOptions = <TData = Awaited<ReturnType<typeof listDailyMissions>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDailyMissions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListDailyMissionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDailyMissions>>> = ({ signal }) => listDailyMissions({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDailyMissions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListDailyMissionsQueryResult = NonNullable<Awaited<ReturnType<typeof listDailyMissions>>>
+export type ListDailyMissionsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Read today's daily missions and the caller's progress
+ */
+
+export function useListDailyMissions<TData = Awaited<ReturnType<typeof listDailyMissions>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDailyMissions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListDailyMissionsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getClaimDailyMissionUrl = (missionId: string,) => {
+
+
+
+
+  return `/api/missions/daily/${missionId}/claim`
+}
+
+/**
+ * @summary Claim the coin reward for a completed daily mission
+ */
+export const claimDailyMission = async (missionId: string, options?: Parameters<typeof customFetch>[1]): Promise<MissionEntry> => {
+
+  return customFetch<MissionEntry>(getClaimDailyMissionUrl(missionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getClaimDailyMissionMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof claimDailyMission>>, TError,{missionId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof claimDailyMission>>, TError,{missionId: string}, TContext> => {
+
+const mutationKey = ['claimDailyMission'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof claimDailyMission>>, {missionId: string}> = (props) => {
+          const {missionId} = props ?? {};
+
+          return  claimDailyMission(missionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ClaimDailyMissionMutationResult = NonNullable<Awaited<ReturnType<typeof claimDailyMission>>>
+
+    export type ClaimDailyMissionMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Claim the coin reward for a completed daily mission
+ */
+export const useClaimDailyMission = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof claimDailyMission>>, TError,{missionId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof claimDailyMission>>,
+        TError,
+        {missionId: string},
+        TContext
+      > => {
+      return useMutation(getClaimDailyMissionMutationOptions(options));
+    }
+
+export const getListMyNotificationsUrl = () => {
+
+
+
+
+  return `/api/notifications`
+}
+
+/**
+ * @summary List the caller's notification feed
+ */
+export const listMyNotifications = async ( options?: Parameters<typeof customFetch>[1]): Promise<NotificationEntry[]> => {
+
+  return customFetch<NotificationEntry[]>(getListMyNotificationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMyNotificationsQueryKey = () => {
+    return [
+    `/api/notifications`
+    ] as const;
+    }
+
+
+export const getListMyNotificationsQueryOptions = <TData = Awaited<ReturnType<typeof listMyNotifications>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyNotifications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMyNotificationsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyNotifications>>> = ({ signal }) => listMyNotifications({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMyNotifications>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMyNotificationsQueryResult = NonNullable<Awaited<ReturnType<typeof listMyNotifications>>>
+export type ListMyNotificationsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List the caller's notification feed
+ */
+
+export function useListMyNotifications<TData = Awaited<ReturnType<typeof listMyNotifications>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyNotifications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMyNotificationsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getMarkAllNotificationsReadUrl = () => {
+
+
+
+
+  return `/api/notifications/read-all`
+}
+
+/**
+ * @summary Mark every notification as read
+ */
+export const markAllNotificationsRead = async ( options?: Parameters<typeof customFetch>[1]): Promise<MarkAllNotificationsRead200> => {
+
+  return customFetch<MarkAllNotificationsRead200>(getMarkAllNotificationsReadUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getMarkAllNotificationsReadMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationsRead>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationsRead>>, TError,void, TContext> => {
+
+const mutationKey = ['markAllNotificationsRead'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markAllNotificationsRead>>, void> = () => {
+
+
+          return  markAllNotificationsRead(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkAllNotificationsReadMutationResult = NonNullable<Awaited<ReturnType<typeof markAllNotificationsRead>>>
+
+    export type MarkAllNotificationsReadMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Mark every notification as read
+ */
+export const useMarkAllNotificationsRead = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationsRead>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markAllNotificationsRead>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getMarkAllNotificationsReadMutationOptions(options));
+    }
+
+export const getListMyTransactionsUrl = () => {
+
+
+
+
+  return `/api/profile/transactions`
+}
+
+/**
+ * @summary Read the caller's recent coin and gem transactions, newest first
+ */
+export const listMyTransactions = async ( options?: Parameters<typeof customFetch>[1]): Promise<TransactionEntry[]> => {
+
+  return customFetch<TransactionEntry[]>(getListMyTransactionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMyTransactionsQueryKey = () => {
+    return [
+    `/api/profile/transactions`
+    ] as const;
+    }
+
+
+export const getListMyTransactionsQueryOptions = <TData = Awaited<ReturnType<typeof listMyTransactions>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyTransactions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMyTransactionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyTransactions>>> = ({ signal }) => listMyTransactions({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMyTransactions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMyTransactionsQueryResult = NonNullable<Awaited<ReturnType<typeof listMyTransactions>>>
+export type ListMyTransactionsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Read the caller's recent coin and gem transactions, newest first
+ */
+
+export function useListMyTransactions<TData = Awaited<ReturnType<typeof listMyTransactions>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyTransactions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMyTransactionsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetCurrentSeasonUrl = () => {
+
+
+
+
+  return `/api/seasons/current`
+}
+
+/**
+ * @summary Read the current season with any active event flags
+ */
+export const getCurrentSeason = async ( options?: Parameters<typeof customFetch>[1]): Promise<SeasonView> => {
+
+  return customFetch<SeasonView>(getGetCurrentSeasonUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCurrentSeasonQueryKey = () => {
+    return [
+    `/api/seasons/current`
+    ] as const;
+    }
+
+
+export const getGetCurrentSeasonQueryOptions = <TData = Awaited<ReturnType<typeof getCurrentSeason>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCurrentSeason>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCurrentSeasonQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCurrentSeason>>> = ({ signal }) => getCurrentSeason({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCurrentSeason>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCurrentSeasonQueryResult = NonNullable<Awaited<ReturnType<typeof getCurrentSeason>>>
+export type GetCurrentSeasonQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Read the current season with any active event flags
+ */
+
+export function useGetCurrentSeason<TData = Awaited<ReturnType<typeof getCurrentSeason>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCurrentSeason>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCurrentSeasonQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListWeeklyMissionsUrl = () => {
+
+
+
+
+  return `/api/missions/weekly`
+}
+
+/**
+ * @summary Read this week's missions and the caller's progress
+ */
+export const listWeeklyMissions = async ( options?: Parameters<typeof customFetch>[1]): Promise<WeeklyMissionsResponse> => {
+
+  return customFetch<WeeklyMissionsResponse>(getListWeeklyMissionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListWeeklyMissionsQueryKey = () => {
+    return [
+    `/api/missions/weekly`
+    ] as const;
+    }
+
+
+export const getListWeeklyMissionsQueryOptions = <TData = Awaited<ReturnType<typeof listWeeklyMissions>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWeeklyMissions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListWeeklyMissionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listWeeklyMissions>>> = ({ signal }) => listWeeklyMissions({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWeeklyMissions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListWeeklyMissionsQueryResult = NonNullable<Awaited<ReturnType<typeof listWeeklyMissions>>>
+export type ListWeeklyMissionsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Read this week's missions and the caller's progress
+ */
+
+export function useListWeeklyMissions<TData = Awaited<ReturnType<typeof listWeeklyMissions>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWeeklyMissions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListWeeklyMissionsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getClaimWeeklyMissionUrl = (missionId: string,) => {
+
+
+
+
+  return `/api/missions/weekly/${missionId}/claim`
+}
+
+/**
+ * @summary Claim the coin reward for a completed weekly mission
+ */
+export const claimWeeklyMission = async (missionId: string, options?: Parameters<typeof customFetch>[1]): Promise<MissionEntry> => {
+
+  return customFetch<MissionEntry>(getClaimWeeklyMissionUrl(missionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getClaimWeeklyMissionMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof claimWeeklyMission>>, TError,{missionId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof claimWeeklyMission>>, TError,{missionId: string}, TContext> => {
+
+const mutationKey = ['claimWeeklyMission'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof claimWeeklyMission>>, {missionId: string}> = (props) => {
+          const {missionId} = props ?? {};
+
+          return  claimWeeklyMission(missionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ClaimWeeklyMissionMutationResult = NonNullable<Awaited<ReturnType<typeof claimWeeklyMission>>>
+
+    export type ClaimWeeklyMissionMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Claim the coin reward for a completed weekly mission
+ */
+export const useClaimWeeklyMission = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof claimWeeklyMission>>, TError,{missionId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof claimWeeklyMission>>,
+        TError,
+        {missionId: string},
+        TContext
+      > => {
+      return useMutation(getClaimWeeklyMissionMutationOptions(options));
+    }
+
+export const getListClansUrl = () => {
+
+
+
+
+  return `/api/clans`
+}
+
+/**
+ * @summary List clans by points with the caller's membership flag
+ */
+export const listClans = async ( options?: Parameters<typeof customFetch>[1]): Promise<ClanEntry[]> => {
+
+  return customFetch<ClanEntry[]>(getListClansUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListClansQueryKey = () => {
+    return [
+    `/api/clans`
+    ] as const;
+    }
+
+
+export const getListClansQueryOptions = <TData = Awaited<ReturnType<typeof listClans>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listClans>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListClansQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listClans>>> = ({ signal }) => listClans({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listClans>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListClansQueryResult = NonNullable<Awaited<ReturnType<typeof listClans>>>
+export type ListClansQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List clans by points with the caller's membership flag
+ */
+
+export function useListClans<TData = Awaited<ReturnType<typeof listClans>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listClans>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListClansQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateClanUrl = () => {
+
+
+
+
+  return `/api/clans`
+}
+
+/**
+ * @summary Create a new clan (the caller becomes its leader)
+ */
+export const createClan = async (createClanBody: CreateClanBody, options?: Parameters<typeof customFetch>[1]): Promise<ClanView> => {
+
+  return customFetch<ClanView>(getCreateClanUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(createClanBody)
+  }
+);}
+
+
+
+
+
+export const getCreateClanMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createClan>>, TError,{data: BodyType<CreateClanBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createClan>>, TError,{data: BodyType<CreateClanBody>}, TContext> => {
+
+const mutationKey = ['createClan'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createClan>>, {data: BodyType<CreateClanBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createClan(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateClanMutationResult = NonNullable<Awaited<ReturnType<typeof createClan>>>
+    export type CreateClanMutationBody = BodyType<CreateClanBody>
+    export type CreateClanMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Create a new clan (the caller becomes its leader)
+ */
+export const useCreateClan = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createClan>>, TError,{data: BodyType<CreateClanBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createClan>>,
+        TError,
+        {data: BodyType<CreateClanBody>},
+        TContext
+      > => {
+      return useMutation(getCreateClanMutationOptions(options));
+    }
+
+export const getGetClanUrl = (clanId: string,) => {
+
+
+
+
+  return `/api/clans/${clanId}`
+}
+
+/**
+ * @summary Read one clan with its full roster
+ */
+export const getClan = async (clanId: string, options?: Parameters<typeof customFetch>[1]): Promise<ClanView> => {
+
+  return customFetch<ClanView>(getGetClanUrl(clanId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetClanQueryKey = (clanId: string,) => {
+    return [
+    `/api/clans/${clanId}`
+    ] as const;
+    }
+
+
+export const getGetClanQueryOptions = <TData = Awaited<ReturnType<typeof getClan>>, TError = ErrorType<ErrorResponse>>(clanId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getClan>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetClanQueryKey(clanId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getClan>>> = ({ signal }) => getClan(clanId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: clanId !== null && clanId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getClan>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetClanQueryResult = NonNullable<Awaited<ReturnType<typeof getClan>>>
+export type GetClanQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Read one clan with its full roster
+ */
+
+export function useGetClan<TData = Awaited<ReturnType<typeof getClan>>, TError = ErrorType<ErrorResponse>>(
+ clanId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getClan>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetClanQueryOptions(clanId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getJoinClanUrl = (clanId: string,) => {
+
+
+
+
+  return `/api/clans/${clanId}/join`
+}
+
+/**
+ * @summary Join a clan
+ */
+export const joinClan = async (clanId: string, options?: Parameters<typeof customFetch>[1]): Promise<ClanView> => {
+
+  return customFetch<ClanView>(getJoinClanUrl(clanId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getJoinClanMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinClan>>, TError,{clanId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof joinClan>>, TError,{clanId: string}, TContext> => {
+
+const mutationKey = ['joinClan'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof joinClan>>, {clanId: string}> = (props) => {
+          const {clanId} = props ?? {};
+
+          return  joinClan(clanId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type JoinClanMutationResult = NonNullable<Awaited<ReturnType<typeof joinClan>>>
+
+    export type JoinClanMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Join a clan
+ */
+export const useJoinClan = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinClan>>, TError,{clanId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof joinClan>>,
+        TError,
+        {clanId: string},
+        TContext
+      > => {
+      return useMutation(getJoinClanMutationOptions(options));
+    }
+
+export const getLeaveClanUrl = (clanId: string,) => {
+
+
+
+
+  return `/api/clans/${clanId}/leave`
+}
+
+/**
+ * @summary Leave the caller's clan
+ */
+export const leaveClan = async (clanId: string, options?: Parameters<typeof customFetch>[1]): Promise<LeaveClan200> => {
+
+  return customFetch<LeaveClan200>(getLeaveClanUrl(clanId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getLeaveClanMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof leaveClan>>, TError,{clanId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof leaveClan>>, TError,{clanId: string}, TContext> => {
+
+const mutationKey = ['leaveClan'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof leaveClan>>, {clanId: string}> = (props) => {
+          const {clanId} = props ?? {};
+
+          return  leaveClan(clanId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LeaveClanMutationResult = NonNullable<Awaited<ReturnType<typeof leaveClan>>>
+
+    export type LeaveClanMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Leave the caller's clan
+ */
+export const useLeaveClan = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof leaveClan>>, TError,{clanId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof leaveClan>>,
+        TError,
+        {clanId: string},
+        TContext
+      > => {
+      return useMutation(getLeaveClanMutationOptions(options));
+    }
+
+export const getInviteFriendToRoomUrl = (roomId: string,) => {
+
+
+
+
+  return `/api/rooms/${roomId}/invite`
+}
+
+/**
+ * @summary Invite a friend to an open room (sends them a notification)
+ */
+export const inviteFriendToRoom = async (roomId: string,
+    inviteFriendBody: InviteFriendBody, options?: Parameters<typeof customFetch>[1]): Promise<InviteFriendToRoom200> => {
+
+  return customFetch<InviteFriendToRoom200>(getInviteFriendToRoomUrl(roomId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(inviteFriendBody)
+  }
+);}
+
+
+
+
+
+export const getInviteFriendToRoomMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteFriendToRoom>>, TError,{roomId: string;data: BodyType<InviteFriendBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof inviteFriendToRoom>>, TError,{roomId: string;data: BodyType<InviteFriendBody>}, TContext> => {
+
+const mutationKey = ['inviteFriendToRoom'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof inviteFriendToRoom>>, {roomId: string;data: BodyType<InviteFriendBody>}> = (props) => {
+          const {roomId,data} = props ?? {};
+
+          return  inviteFriendToRoom(roomId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type InviteFriendToRoomMutationResult = NonNullable<Awaited<ReturnType<typeof inviteFriendToRoom>>>
+    export type InviteFriendToRoomMutationBody = BodyType<InviteFriendBody>
+    export type InviteFriendToRoomMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Invite a friend to an open room (sends them a notification)
+ */
+export const useInviteFriendToRoom = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteFriendToRoom>>, TError,{roomId: string;data: BodyType<InviteFriendBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof inviteFriendToRoom>>,
+        TError,
+        {roomId: string;data: BodyType<InviteFriendBody>},
+        TContext
+      > => {
+      return useMutation(getInviteFriendToRoomMutationOptions(options));
+    }
+
+export const getGetMatchReplayUrl = (matchId: string,) => {
+
+
+
+
+  return `/api/matches/${matchId}/replay`
+}
+
+/**
+ * @summary Read the recorded play-by-play script of a finished match
+ */
+export const getMatchReplay = async (matchId: string, options?: Parameters<typeof customFetch>[1]): Promise<ReplayResponse> => {
+
+  return customFetch<ReplayResponse>(getGetMatchReplayUrl(matchId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMatchReplayQueryKey = (matchId: string,) => {
+    return [
+    `/api/matches/${matchId}/replay`
+    ] as const;
+    }
+
+
+export const getGetMatchReplayQueryOptions = <TData = Awaited<ReturnType<typeof getMatchReplay>>, TError = ErrorType<ErrorResponse>>(matchId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMatchReplay>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMatchReplayQueryKey(matchId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMatchReplay>>> = ({ signal }) => getMatchReplay(matchId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: matchId !== null && matchId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMatchReplay>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMatchReplayQueryResult = NonNullable<Awaited<ReturnType<typeof getMatchReplay>>>
+export type GetMatchReplayQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Read the recorded play-by-play script of a finished match
+ */
+
+export function useGetMatchReplay<TData = Awaited<ReturnType<typeof getMatchReplay>>, TError = ErrorType<ErrorResponse>>(
+ matchId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMatchReplay>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMatchReplayQueryOptions(matchId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetWeeklyTournamentUrl = () => {
+
+
+
+
+  return `/api/tournaments/weekly`
+}
+
+/**
+ * @summary Read the current weekly tournament, its standings, and the caller's entry state
+ */
+export const getWeeklyTournament = async ( options?: Parameters<typeof customFetch>[1]): Promise<TournamentView> => {
+
+  return customFetch<TournamentView>(getGetWeeklyTournamentUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWeeklyTournamentQueryKey = () => {
+    return [
+    `/api/tournaments/weekly`
+    ] as const;
+    }
+
+
+export const getGetWeeklyTournamentQueryOptions = <TData = Awaited<ReturnType<typeof getWeeklyTournament>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWeeklyTournament>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWeeklyTournamentQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWeeklyTournament>>> = ({ signal }) => getWeeklyTournament({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWeeklyTournament>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWeeklyTournamentQueryResult = NonNullable<Awaited<ReturnType<typeof getWeeklyTournament>>>
+export type GetWeeklyTournamentQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Read the current weekly tournament, its standings, and the caller's entry state
+ */
+
+export function useGetWeeklyTournament<TData = Awaited<ReturnType<typeof getWeeklyTournament>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWeeklyTournament>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWeeklyTournamentQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getJoinWeeklyTournamentUrl = () => {
+
+
+
+
+  return `/api/tournaments/weekly/join`
+}
+
+/**
+ * @summary Join the weekly tournament (entry fee is charged once)
+ */
+export const joinWeeklyTournament = async ( options?: Parameters<typeof customFetch>[1]): Promise<TournamentView> => {
+
+  return customFetch<TournamentView>(getJoinWeeklyTournamentUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getJoinWeeklyTournamentMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinWeeklyTournament>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof joinWeeklyTournament>>, TError,void, TContext> => {
+
+const mutationKey = ['joinWeeklyTournament'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof joinWeeklyTournament>>, void> = () => {
+
+
+          return  joinWeeklyTournament(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type JoinWeeklyTournamentMutationResult = NonNullable<Awaited<ReturnType<typeof joinWeeklyTournament>>>
+
+    export type JoinWeeklyTournamentMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Join the weekly tournament (entry fee is charged once)
+ */
+export const useJoinWeeklyTournament = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinWeeklyTournament>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof joinWeeklyTournament>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getJoinWeeklyTournamentMutationOptions(options));
+    }
+
+export const getPurchaseWithStarsUrl = () => {
+
+
+
+
+  return `/api/shop/stars/purchase`
+}
+
+/**
+ * @summary Create a Telegram Stars (XTR) invoice link for a shop item
+ */
+export const purchaseWithStars = async (starsPurchaseBody: StarsPurchaseBody, options?: Parameters<typeof customFetch>[1]): Promise<StarsPurchaseResponse> => {
+
+  return customFetch<StarsPurchaseResponse>(getPurchaseWithStarsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(starsPurchaseBody)
+  }
+);}
+
+
+
+
+
+export const getPurchaseWithStarsMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof purchaseWithStars>>, TError,{data: BodyType<StarsPurchaseBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof purchaseWithStars>>, TError,{data: BodyType<StarsPurchaseBody>}, TContext> => {
+
+const mutationKey = ['purchaseWithStars'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof purchaseWithStars>>, {data: BodyType<StarsPurchaseBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  purchaseWithStars(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PurchaseWithStarsMutationResult = NonNullable<Awaited<ReturnType<typeof purchaseWithStars>>>
+    export type PurchaseWithStarsMutationBody = BodyType<StarsPurchaseBody>
+    export type PurchaseWithStarsMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Create a Telegram Stars (XTR) invoice link for a shop item
+ */
+export const usePurchaseWithStars = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof purchaseWithStars>>, TError,{data: BodyType<StarsPurchaseBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof purchaseWithStars>>,
+        TError,
+        {data: BodyType<StarsPurchaseBody>},
+        TContext
+      > => {
+      return useMutation(getPurchaseWithStarsMutationOptions(options));
+    }
+
+export const getListMyFriendsUrl = () => {
+
+
+
+
+  return `/api/friends`
+}
+
+/**
+ * @summary List the caller's friends with live presence
+ */
+export const listMyFriends = async ( options?: Parameters<typeof customFetch>[1]): Promise<FriendEntry[]> => {
+
+  return customFetch<FriendEntry[]>(getListMyFriendsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMyFriendsQueryKey = () => {
+    return [
+    `/api/friends`
+    ] as const;
+    }
+
+
+export const getListMyFriendsQueryOptions = <TData = Awaited<ReturnType<typeof listMyFriends>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyFriends>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMyFriendsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyFriends>>> = ({ signal }) => listMyFriends({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMyFriends>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMyFriendsQueryResult = NonNullable<Awaited<ReturnType<typeof listMyFriends>>>
+export type ListMyFriendsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List the caller's friends with live presence
+ */
+
+export function useListMyFriends<TData = Awaited<ReturnType<typeof listMyFriends>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyFriends>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMyFriendsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAddFriendUrl = () => {
+
+
+
+
+  return `/api/friends`
+}
+
+/**
+ * @summary Add a friend by player id or exact display name
+ */
+export const addFriend = async (addFriendInput: AddFriendInput, options?: Parameters<typeof customFetch>[1]): Promise<FriendEntry> => {
+
+  return customFetch<FriendEntry>(getAddFriendUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(addFriendInput)
+  }
+);}
+
+
+
+
+
+export const getAddFriendMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addFriend>>, TError,{data: BodyType<AddFriendInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addFriend>>, TError,{data: BodyType<AddFriendInput>}, TContext> => {
+
+const mutationKey = ['addFriend'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addFriend>>, {data: BodyType<AddFriendInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  addFriend(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddFriendMutationResult = NonNullable<Awaited<ReturnType<typeof addFriend>>>
+    export type AddFriendMutationBody = BodyType<AddFriendInput>
+    export type AddFriendMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Add a friend by player id or exact display name
+ */
+export const useAddFriend = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addFriend>>, TError,{data: BodyType<AddFriendInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addFriend>>,
+        TError,
+        {data: BodyType<AddFriendInput>},
+        TContext
+      > => {
+      return useMutation(getAddFriendMutationOptions(options));
+    }
+
+export const getRemoveFriendUrl = (playerId: string,) => {
+
+
+
+
+  return `/api/friends/${playerId}`
+}
+
+/**
+ * @summary Remove a friend
+ */
+export const removeFriend = async (playerId: string, options?: Parameters<typeof customFetch>[1]): Promise<RemoveFriend200> => {
+
+  return customFetch<RemoveFriend200>(getRemoveFriendUrl(playerId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveFriendMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeFriend>>, TError,{playerId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeFriend>>, TError,{playerId: string}, TContext> => {
+
+const mutationKey = ['removeFriend'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeFriend>>, {playerId: string}> = (props) => {
+          const {playerId} = props ?? {};
+
+          return  removeFriend(playerId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveFriendMutationResult = NonNullable<Awaited<ReturnType<typeof removeFriend>>>
+
+    export type RemoveFriendMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Remove a friend
+ */
+export const useRemoveFriend = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeFriend>>, TError,{playerId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof removeFriend>>,
+        TError,
+        {playerId: string},
+        TContext
+      > => {
+      return useMutation(getRemoveFriendMutationOptions(options));
     }
 
 export const getGetQuickMatchStatusUrl = () => {
@@ -2367,4 +4107,665 @@ export const usePurchaseShopItem = <TError = ErrorType<ErrorResponse>,
       > => {
       return useMutation(getPurchaseShopItemMutationOptions(options));
     }
+
+export const getReportAbuseUrl = () => {
+
+
+
+
+  return `/api/reports`
+}
+
+/**
+ * @summary Report an abusive player or room
+ */
+export const reportAbuse = async (abuseReportInput: AbuseReportInput, options?: Parameters<typeof customFetch>[1]): Promise<AbuseReportView> => {
+
+  return customFetch<AbuseReportView>(getReportAbuseUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(abuseReportInput)
+  }
+);}
+
+
+
+
+
+export const getReportAbuseMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportAbuse>>, TError,{data: BodyType<AbuseReportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reportAbuse>>, TError,{data: BodyType<AbuseReportInput>}, TContext> => {
+
+const mutationKey = ['reportAbuse'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reportAbuse>>, {data: BodyType<AbuseReportInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  reportAbuse(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReportAbuseMutationResult = NonNullable<Awaited<ReturnType<typeof reportAbuse>>>
+    export type ReportAbuseMutationBody = BodyType<AbuseReportInput>
+    export type ReportAbuseMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Report an abusive player or room
+ */
+export const useReportAbuse = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportAbuse>>, TError,{data: BodyType<AbuseReportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reportAbuse>>,
+        TError,
+        {data: BodyType<AbuseReportInput>},
+        TContext
+      > => {
+      return useMutation(getReportAbuseMutationOptions(options));
+    }
+
+export const getListAbuseReportsUrl = () => {
+
+
+
+
+  return `/api/admin/reports`
+}
+
+/**
+ * @summary List abuse reports (admin only)
+ */
+export const listAbuseReports = async ( options?: Parameters<typeof customFetch>[1]): Promise<AbuseReportView[]> => {
+
+  return customFetch<AbuseReportView[]>(getListAbuseReportsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAbuseReportsQueryKey = () => {
+    return [
+    `/api/admin/reports`
+    ] as const;
+    }
+
+
+export const getListAbuseReportsQueryOptions = <TData = Awaited<ReturnType<typeof listAbuseReports>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAbuseReports>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAbuseReportsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAbuseReports>>> = ({ signal }) => listAbuseReports({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAbuseReports>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAbuseReportsQueryResult = NonNullable<Awaited<ReturnType<typeof listAbuseReports>>>
+export type ListAbuseReportsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary List abuse reports (admin only)
+ */
+
+export function useListAbuseReports<TData = Awaited<ReturnType<typeof listAbuseReports>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAbuseReports>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAbuseReportsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getResolveAbuseReportUrl = (reportId: string,) => {
+
+
+
+
+  return `/api/admin/reports/${reportId}/resolve`
+}
+
+/**
+ * @summary Resolve an abuse report (admin only)
+ */
+export const resolveAbuseReport = async (reportId: string,
+    reportResolutionInput: ReportResolutionInput, options?: Parameters<typeof customFetch>[1]): Promise<AbuseReportView> => {
+
+  return customFetch<AbuseReportView>(getResolveAbuseReportUrl(reportId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(reportResolutionInput)
+  }
+);}
+
+
+
+
+
+export const getResolveAbuseReportMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveAbuseReport>>, TError,{reportId: string;data: BodyType<ReportResolutionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resolveAbuseReport>>, TError,{reportId: string;data: BodyType<ReportResolutionInput>}, TContext> => {
+
+const mutationKey = ['resolveAbuseReport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resolveAbuseReport>>, {reportId: string;data: BodyType<ReportResolutionInput>}> = (props) => {
+          const {reportId,data} = props ?? {};
+
+          return  resolveAbuseReport(reportId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResolveAbuseReportMutationResult = NonNullable<Awaited<ReturnType<typeof resolveAbuseReport>>>
+    export type ResolveAbuseReportMutationBody = BodyType<ReportResolutionInput>
+    export type ResolveAbuseReportMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Resolve an abuse report (admin only)
+ */
+export const useResolveAbuseReport = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveAbuseReport>>, TError,{reportId: string;data: BodyType<ReportResolutionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resolveAbuseReport>>,
+        TError,
+        {reportId: string;data: BodyType<ReportResolutionInput>},
+        TContext
+      > => {
+      return useMutation(getResolveAbuseReportMutationOptions(options));
+    }
+
+export const getCloseRoomAsAdminUrl = (roomId: string,) => {
+
+
+
+
+  return `/api/admin/rooms/${roomId}/close`
+}
+
+/**
+ * @summary Force-close a room and end its live match (admin only)
+ */
+export const closeRoomAsAdmin = async (roomId: string, options?: Parameters<typeof customFetch>[1]): Promise<CloseRoomAsAdmin200> => {
+
+  return customFetch<CloseRoomAsAdmin200>(getCloseRoomAsAdminUrl(roomId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCloseRoomAsAdminMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeRoomAsAdmin>>, TError,{roomId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof closeRoomAsAdmin>>, TError,{roomId: string}, TContext> => {
+
+const mutationKey = ['closeRoomAsAdmin'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof closeRoomAsAdmin>>, {roomId: string}> = (props) => {
+          const {roomId} = props ?? {};
+
+          return  closeRoomAsAdmin(roomId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CloseRoomAsAdminMutationResult = NonNullable<Awaited<ReturnType<typeof closeRoomAsAdmin>>>
+
+    export type CloseRoomAsAdminMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Force-close a room and end its live match (admin only)
+ */
+export const useCloseRoomAsAdmin = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeRoomAsAdmin>>, TError,{roomId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof closeRoomAsAdmin>>,
+        TError,
+        {roomId: string},
+        TContext
+      > => {
+      return useMutation(getCloseRoomAsAdminMutationOptions(options));
+    }
+
+export const getBanPlayerUrl = (playerId: string,) => {
+
+
+
+
+  return `/api/admin/players/${playerId}/ban`
+}
+
+/**
+ * @summary Ban a player and revoke sessions (admin only)
+ */
+export const banPlayer = async (playerId: string,
+    playerIdempotentAction: PlayerIdempotentAction, options?: Parameters<typeof customFetch>[1]): Promise<BanPlayer200> => {
+
+  return customFetch<BanPlayer200>(getBanPlayerUrl(playerId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(playerIdempotentAction)
+  }
+);}
+
+
+
+
+
+export const getBanPlayerMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof banPlayer>>, TError,{playerId: string;data: BodyType<PlayerIdempotentAction>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof banPlayer>>, TError,{playerId: string;data: BodyType<PlayerIdempotentAction>}, TContext> => {
+
+const mutationKey = ['banPlayer'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof banPlayer>>, {playerId: string;data: BodyType<PlayerIdempotentAction>}> = (props) => {
+          const {playerId,data} = props ?? {};
+
+          return  banPlayer(playerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BanPlayerMutationResult = NonNullable<Awaited<ReturnType<typeof banPlayer>>>
+    export type BanPlayerMutationBody = BodyType<PlayerIdempotentAction>
+    export type BanPlayerMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Ban a player and revoke sessions (admin only)
+ */
+export const useBanPlayer = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof banPlayer>>, TError,{playerId: string;data: BodyType<PlayerIdempotentAction>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof banPlayer>>,
+        TError,
+        {playerId: string;data: BodyType<PlayerIdempotentAction>},
+        TContext
+      > => {
+      return useMutation(getBanPlayerMutationOptions(options));
+    }
+
+export const getUnbanPlayerUrl = (playerId: string,) => {
+
+
+
+
+  return `/api/admin/players/${playerId}/unban`
+}
+
+/**
+ * @summary Lift a player ban (admin only)
+ */
+export const unbanPlayer = async (playerId: string,
+    playerIdempotentAction: PlayerIdempotentAction, options?: Parameters<typeof customFetch>[1]): Promise<UnbanPlayer200> => {
+
+  return customFetch<UnbanPlayer200>(getUnbanPlayerUrl(playerId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(playerIdempotentAction)
+  }
+);}
+
+
+
+
+
+export const getUnbanPlayerMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unbanPlayer>>, TError,{playerId: string;data: BodyType<PlayerIdempotentAction>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unbanPlayer>>, TError,{playerId: string;data: BodyType<PlayerIdempotentAction>}, TContext> => {
+
+const mutationKey = ['unbanPlayer'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unbanPlayer>>, {playerId: string;data: BodyType<PlayerIdempotentAction>}> = (props) => {
+          const {playerId,data} = props ?? {};
+
+          return  unbanPlayer(playerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnbanPlayerMutationResult = NonNullable<Awaited<ReturnType<typeof unbanPlayer>>>
+    export type UnbanPlayerMutationBody = BodyType<PlayerIdempotentAction>
+    export type UnbanPlayerMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Lift a player ban (admin only)
+ */
+export const useUnbanPlayer = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unbanPlayer>>, TError,{playerId: string;data: BodyType<PlayerIdempotentAction>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof unbanPlayer>>,
+        TError,
+        {playerId: string;data: BodyType<PlayerIdempotentAction>},
+        TContext
+      > => {
+      return useMutation(getUnbanPlayerMutationOptions(options));
+    }
+
+export const getGrantCurrencyUrl = (playerId: string,) => {
+
+
+
+
+  return `/api/admin/players/${playerId}/grant`
+}
+
+/**
+ * @summary Grant coins and/or gems to a player (admin only)
+ */
+export const grantCurrency = async (playerId: string,
+    currencyGrantInput: CurrencyGrantInput, options?: Parameters<typeof customFetch>[1]): Promise<GrantCurrency200> => {
+
+  return customFetch<GrantCurrency200>(getGrantCurrencyUrl(playerId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(currencyGrantInput)
+  }
+);}
+
+
+
+
+
+export const getGrantCurrencyMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof grantCurrency>>, TError,{playerId: string;data: BodyType<CurrencyGrantInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof grantCurrency>>, TError,{playerId: string;data: BodyType<CurrencyGrantInput>}, TContext> => {
+
+const mutationKey = ['grantCurrency'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof grantCurrency>>, {playerId: string;data: BodyType<CurrencyGrantInput>}> = (props) => {
+          const {playerId,data} = props ?? {};
+
+          return  grantCurrency(playerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GrantCurrencyMutationResult = NonNullable<Awaited<ReturnType<typeof grantCurrency>>>
+    export type GrantCurrencyMutationBody = BodyType<CurrencyGrantInput>
+    export type GrantCurrencyMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Grant coins and/or gems to a player (admin only)
+ */
+export const useGrantCurrency = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof grantCurrency>>, TError,{playerId: string;data: BodyType<CurrencyGrantInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof grantCurrency>>,
+        TError,
+        {playerId: string;data: BodyType<CurrencyGrantInput>},
+        TContext
+      > => {
+      return useMutation(getGrantCurrencyMutationOptions(options));
+    }
+
+export const getListAuditLogsUrl = () => {
+
+
+
+
+  return `/api/admin/audit`
+}
+
+/**
+ * @summary List recent audit entries (admin only)
+ */
+export const listAuditLogs = async ( options?: Parameters<typeof customFetch>[1]): Promise<AuditEntry[]> => {
+
+  return customFetch<AuditEntry[]>(getListAuditLogsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAuditLogsQueryKey = () => {
+    return [
+    `/api/admin/audit`
+    ] as const;
+    }
+
+
+export const getListAuditLogsQueryOptions = <TData = Awaited<ReturnType<typeof listAuditLogs>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAuditLogs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAuditLogsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAuditLogs>>> = ({ signal }) => listAuditLogs({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAuditLogs>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAuditLogsQueryResult = NonNullable<Awaited<ReturnType<typeof listAuditLogs>>>
+export type ListAuditLogsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List recent audit entries (admin only)
+ */
+
+export function useListAuditLogs<TData = Awaited<ReturnType<typeof listAuditLogs>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAuditLogs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAuditLogsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetHealthStatsUrl = () => {
+
+
+
+
+  return `/api/health/stats`
+}
+
+/**
+ * @summary Process monitoring counters (uptime, requests, errors, rooms)
+ */
+export const getHealthStats = async ( options?: Parameters<typeof customFetch>[1]): Promise<HealthStats> => {
+
+  return customFetch<HealthStats>(getGetHealthStatsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetHealthStatsQueryKey = () => {
+    return [
+    `/api/health/stats`
+    ] as const;
+    }
+
+
+export const getGetHealthStatsQueryOptions = <TData = Awaited<ReturnType<typeof getHealthStats>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getHealthStats>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetHealthStatsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getHealthStats>>> = ({ signal }) => getHealthStats({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getHealthStats>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetHealthStatsQueryResult = NonNullable<Awaited<ReturnType<typeof getHealthStats>>>
+export type GetHealthStatsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Process monitoring counters (uptime, requests, errors, rooms)
+ */
+
+export function useGetHealthStats<TData = Awaited<ReturnType<typeof getHealthStats>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getHealthStats>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetHealthStatsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 

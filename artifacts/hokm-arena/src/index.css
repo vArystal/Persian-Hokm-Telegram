@@ -458,3 +458,35 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 @keyframes reveal { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes float-soft { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 @keyframes pulse-dot { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .55; transform: scale(.82); } }
+
+/* --- Phase 6: table animations, replay & celebration --- */
+.card-deal { animation: card-deal .5s cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes card-deal {
+  from { opacity: 0; transform: translateY(34px) rotate(6deg) scale(.85); }
+  to { opacity: 1; transform: translateY(0) rotate(0) scale(1); }
+}
+.trick-card-pop { animation: trick-pop .32s cubic-bezier(.2,.9,.3,1.3) both; }
+@keyframes trick-pop {
+  from { opacity: 0; transform: translateY(-18px) scale(1.25); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.trump-reveal { animation: trump-reveal .8s ease both; }
+@keyframes trump-reveal {
+  0% { opacity: 0; transform: rotateY(90deg); }
+  60% { transform: rotateY(-8deg); }
+  100% { opacity: 1; transform: rotateY(0); }
+}
+.celebrate-overlay { position: fixed; inset: 0; overflow: hidden; z-index: 30; }
+.celebrate-piece { position: absolute; top: -16px; width: 9px; height: 14px; border-radius: 2px; background: hsl(var(--primary)); opacity: .85; animation: celebrate-fall 2.6s ease-in forwards; }
+.celebrate-piece:nth-child(3n) { background: hsl(var(--accent)); }
+.celebrate-piece:nth-child(4n) { background: #d8a54b; }
+.celebrate-piece:nth-child(5n) { background: #7dbb84; }
+@keyframes celebrate-fall {
+  0% { transform: translateY(-20px) rotate(0deg); opacity: 0; }
+  12% { opacity: .95; }
+  100% { transform: translateY(105vh) rotate(720deg); opacity: 0; }
+}
+.replay-card { display: inline-flex; align-items: center; gap: 2px; padding: 2px 7px; border-radius: 7px; background: hsl(var(--primary)/.12); color: hsl(var(--primary)); font-weight: 800; animation: trick-pop .32s cubic-bezier(.2,.9,.3,1.3) both; }
+@media (prefers-reduced-motion: reduce) {
+  .card-deal, .trick-card-pop, .trump-reveal, .celebrate-piece { animation: none; }
+}

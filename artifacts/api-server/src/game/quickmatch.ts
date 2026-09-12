@@ -11,6 +11,7 @@ export type QuickMatchEntry = {
   playerId: string;
   playerName: string;
   joinedAt: string;
+  ranked: boolean;
 };
 
 export type QuickMatchStatus = {
@@ -20,6 +21,7 @@ export type QuickMatchStatus = {
   position: number | null;
   roomId: string | null;
   joinedAt: string | null;
+  ranked: boolean;
 };
 
 const PLAYERS_NEEDED = 4;
@@ -35,9 +37,9 @@ export function isInQueue(playerId: string): boolean {
   return queue.some((entry) => entry.playerId === playerId);
 }
 
-export function joinQueue(playerId: string, playerName: string): void {
+export function joinQueue(playerId: string, playerName: string, ranked = false): void {
   if (isInQueue(playerId)) return;
-  queue.push({ playerId, playerName, joinedAt: new Date().toISOString() });
+  queue.push({ playerId, playerName, joinedAt: new Date().toISOString(), ranked });
 }
 
 export function leaveQueue(playerId: string): void {
@@ -49,8 +51,19 @@ export function hasFullBatch(): boolean {
   return queue.length >= PLAYERS_NEEDED;
 }
 
-/** Remove and return the next four waiting players (caller checks hasFullBatch first). */
+/**
+ * Remove and return the next four waiting players (caller checks hasFullBatch
+ * first). Ranked entrants get priority as a batch of four; otherwise plain
+ * FIFO. A ranked batch is marked so the routes layer can stamp the match.
+ */
 export function takeBatch(): QuickMatchEntry[] {
+  const rankedCount = queue.filter((entry) => entry.ranked).length;
+  if (rankedCount >= PLAYERS_NEEDED) {
+    const ranked = queue.filter((entry) => entry.ranked).slice(0, PLAYERS_NEEDED);
+    const rankedIds = new Set(ranked.map((entry) => entry.playerId));
+    queue = queue.filter((entry) => !rankedIds.has(entry.playerId));
+    return ranked;
+  }
   return queue.splice(0, PLAYERS_NEEDED);
 }
 
@@ -68,5 +81,6 @@ export function statusFor(playerId: string): QuickMatchStatus {
     position: index === -1 ? null : index + 1,
     roomId: matchedRoom,
     joinedAt: index === -1 ? null : queue[index].joinedAt,
+    ranked: index !== -1 && queue[index].ranked,
   };
 }

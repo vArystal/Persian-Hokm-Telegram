@@ -16,6 +16,7 @@ export type ProfileSnapshot = {
   wins: number;
   koots: number;
   streak: number;
+  banned: boolean;
 };
 
 export type SessionSnapshot = {
@@ -57,18 +58,103 @@ export type RoomSnapshot = {
 
 let database: DbModule | null = null;
 
+/** Every table the runtime expects to exist once migrations have run. */
+export const EXPECTED_TABLES = [
+  "player_profiles",
+  "player_sessions",
+  "game_rooms",
+  "room_members",
+  "game_matches",
+  "match_records",
+  "shop_inventory",
+  "player_transactions",
+  "player_rewards",
+  "player_missions",
+  "player_missions_weekly",
+  "player_achievements",
+  "player_notifications",
+  "player_friends",
+  "clans",
+  "clan_members",
+  "tournament_entries",
+  "abuse_reports",
+  "audit_logs",
+] as const;
+
+const isProduction = () => process.env.NODE_ENV === "production";
+
+/** Fail loudly in production; in dev we may keep booting for iteration. */
+const failStartup = (message: string, err?: unknown) => {
+  if (isProduction()) {
+    logger.error({ err }, message);
+    process.exit(1);
+  }
+  if (err) logger.warn({ err }, message);
+  else logger.warn(message);
+};
+
+/**
+ * Startup database health check: connectivity plus a full table census.
+ * In production a missing table or unreachable database is fatal — the API
+ * must never silently serve from memory.
+ */
+export async function verifyDatabaseReady(): Promise<boolean> {
+  if (!database) return false;
+  const client = await database.pool.connect();
+  try {
+    await client.query("SELECT 1");
+
+    const census = await client.query<{ table_name: string }>(
+      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'",
+    );
+    const present = new Set(census.rows.map((row) => row.table_name));
+    const missing = EXPECTED_TABLES.filter((table) => !present.has(table));
+    if (missing.length > 0) {
+      failStartup(
+        `Database health check FAILED: ${missing.length} expected table(s) missing: ${missing.join(", ")}. ` +
+          "Run `pnpm --filter @workspace/api-server run migrate` to apply the schema.",
+      );
+      return false;
+    }
+    logger.info(
+      `Database health check passed: ${EXPECTED_TABLES.length}/${EXPECTED_TABLES.length} tables present`,
+    );
+    return true;
+  } finally {
+    client.release();
+  }
+}
+
 export async function initPersistence() {
   if (!process.env.DATABASE_URL) {
+    if (isProduction()) {
+      logger.error(
+        "FATAL: DATABASE_URL is not set. Production requires Postgres persistence " +
+          "(e.g. Neon free tier). The API will not start in in-memory mode. " +
+          "| در پروداکشن باید DATABASE_URL تنظیم شود.",
+      );
+      process.exit(1);
+    }
     logger.info("Database persistence disabled; using in-memory state");
     return false;
   }
   try {
     database = await import("@workspace/db");
+    const healthy = await verifyDatabaseReady();
+    if (!healthy) {
+      if (isProduction()) process.exit(1);
+      logger.warn("Continuing in in-memory mode (development only)");
+    }
     logger.info("Database persistence enabled");
     return true;
   } catch (error) {
-    logger.warn({ err: error }, "Database unavailable; using in-memory state");
     database = null;
+    failStartup(
+      "FATAL: database is unreachable — persistence is required in production. " +
+        "Check DATABASE_URL. In development the API continues in in-memory mode.",
+      error,
+    );
+    if (isProduction()) process.exit(1);
     return false;
   }
 }
@@ -84,7 +170,9 @@ export async function hydrateProfile<T extends ProfileSnapshot>(
       .where(eq(database.playerProfiles.id, fallback.id))
       .limit(1);
     if (!rows[0]) {
-      await database.db.insert(database.playerProfiles).values(fallback);
+      await database.db
+        .insert(database.playerProfiles)
+        .values({ ...fallback, banned: fallback.banned ? 1 : 0 });
       return fallback;
     }
     return { ...fallback, ...rows[0] } as T;
@@ -119,6 +207,7 @@ export async function findProfile(playerId: string): Promise<ProfileSnapshot | n
       wins: row.wins,
       koots: row.koots,
       streak: row.streak,
+      banned: Boolean(row.banned),
     };
   } catch (error) {
     logger.warn({ err: error }, "Profile lookup failed");
@@ -129,7 +218,8 @@ export async function findProfile(playerId: string): Promise<ProfileSnapshot | n
 export async function listPersistedProfiles(): Promise<ProfileSnapshot[]> {
   if (!database) return [];
   try {
-    return await database.db.select().from(database.playerProfiles);
+    const rows = await database.db.select().from(database.playerProfiles);
+    return rows.map((row) => ({ ...row, banned: Boolean(row.banned) }));
   } catch (error) {
     logger.warn({ err: error }, "Profile listing failed");
     return [];
@@ -139,9 +229,17 @@ export async function listPersistedProfiles(): Promise<ProfileSnapshot[]> {
 export async function saveProfile(profile: ProfileSnapshot) {
   if (!database) return;
   try {
+    // The in-memory Player type carries createdAt as an ISO string, but the
+    // drizzle timestamp columns expect Date objects (or DB defaults). Strip
+    // the string timestamps so the insert uses the column defaults instead of
+    // throwing `value.toISOString is not a function`.
+    const { createdAt: _c, updatedAt: _u, ...fields } = profile as ProfileSnapshot & {
+      createdAt?: unknown;
+      updatedAt?: unknown;
+    };
     await database.db
       .insert(database.playerProfiles)
-      .values(profile)
+      .values({ ...fields, banned: fields.banned ? 1 : 0 })
       .onConflictDoUpdate({
         target: database.playerProfiles.id,
         set: {
@@ -157,6 +255,7 @@ export async function saveProfile(profile: ProfileSnapshot) {
           wins: profile.wins,
           koots: profile.koots,
           streak: profile.streak,
+          banned: profile.banned ? 1 : 0,
           updatedAt: new Date(),
         },
       });
@@ -468,5 +567,643 @@ export async function saveRewardState(state: RewardStateSnapshot) {
       });
   } catch (error) {
     logger.warn({ err: error }, "Reward state save failed");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Match records (Phase 5)
+// ---------------------------------------------------------------------------
+
+export type ReplayPlaySnapshot = {
+  handNumber: number;
+  trickNumber: number;
+  seat: number;
+  playerName: string;
+  cardId: string;
+  suit: string;
+  rank: string;
+};
+
+export type MatchRecordSnapshot = {
+  id: string;
+  tableId: string;
+  roomName: string;
+  mode: string;
+  code: string;
+  bluePlayerIds: string[];
+  redPlayerIds: string[];
+  playerNames: Array<{ playerId: string; displayName: string }>;
+  handsBlue: number;
+  handsRed: number;
+  winner: string;
+  playedAt: string;
+  seasonId?: string;
+  ranked?: number;
+  stakeCoins?: number;
+  playLog?: ReplayPlaySnapshot[];
+};
+
+export async function saveMatchRecord(record: MatchRecordSnapshot) {
+  if (!database) return;
+  try {
+    await database.db
+      .insert(database.matchRecords)
+      .values({ ...record, playedAt: new Date(record.playedAt) })
+      .onConflictDoUpdate({
+        target: database.matchRecords.id,
+        set: { ...record, playedAt: new Date(record.playedAt) },
+      });
+  } catch (error) {
+    logger.warn({ err: error }, "Match record save failed");
+  }
+}
+
+export async function listMatchRecords(limit = 50): Promise<MatchRecordSnapshot[]> {
+  if (!database) return [];
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.matchRecords)
+      .orderBy(desc(database.matchRecords.playedAt))
+      .limit(limit);
+    return rows.map((row) => ({
+      id: row.id,
+      tableId: row.tableId,
+      roomName: row.roomName,
+      mode: row.mode,
+      code: row.code,
+      bluePlayerIds: (row.bluePlayerIds as string[]) ?? [],
+      redPlayerIds: (row.redPlayerIds as string[]) ?? [],
+      playerNames: (row.playerNames as Array<{ playerId: string; displayName: string }>) ?? [],
+      handsBlue: row.handsBlue,
+      handsRed: row.handsRed,
+      winner: row.winner,
+      playedAt: row.playedAt.toISOString(),
+      seasonId: row.seasonId,
+      ranked: row.ranked,
+      stakeCoins: row.stakeCoins,
+      playLog: (row.playLog as ReplayPlaySnapshot[]) ?? [],
+    }));
+  } catch (error) {
+    logger.warn({ err: error }, "Match record listing failed");
+    return [];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Achievements (Phase 5)
+// ---------------------------------------------------------------------------
+
+export async function listAchievements(playerId: string): Promise<Array<{ achievementId: string; unlockedAt: string }>> {
+  if (!database) return [];
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.playerAchievements)
+      .where(eq(database.playerAchievements.playerId, playerId));
+    return rows.map((row) => ({
+      achievementId: row.achievementId,
+      unlockedAt: row.unlockedAt.toISOString(),
+    }));
+  } catch (error) {
+    logger.warn({ err: error }, "Achievement listing failed");
+    return [];
+  }
+}
+
+export async function saveAchievement(playerId: string, achievementId: string) {
+  if (!database) return;
+  try {
+    await database.db
+      .insert(database.playerAchievements)
+      .values({ playerId, achievementId })
+      .onConflictDoNothing();
+  } catch (error) {
+    logger.warn({ err: error }, "Achievement save failed");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Daily missions (Phase 5)
+// ---------------------------------------------------------------------------
+
+export type MissionProgressSnapshot = {
+  playerId: string;
+  date: string;
+  progress: Record<string, number>;
+};
+
+export async function findMissionProgress(playerId: string): Promise<MissionProgressSnapshot | null> {
+  if (!database) return null;
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.playerMissions)
+      .where(eq(database.playerMissions.playerId, playerId))
+      .limit(1);
+    if (!rows[0]) return null;
+    return {
+      playerId: rows[0].playerId,
+      date: rows[0].date,
+      progress: (rows[0].progress as Record<string, number>) ?? {},
+    };
+  } catch (error) {
+    logger.warn({ err: error }, "Mission progress lookup failed");
+    return null;
+  }
+}
+
+export async function saveMissionProgress(state: MissionProgressSnapshot) {
+  if (!database) return;
+  try {
+    await database.db
+      .insert(database.playerMissions)
+      .values({ playerId: state.playerId, date: state.date, progress: state.progress })
+      .onConflictDoUpdate({
+        target: database.playerMissions.playerId,
+        set: { date: state.date, progress: state.progress, updatedAt: new Date() },
+      });
+  } catch (error) {
+    logger.warn({ err: error }, "Mission progress save failed");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Notifications (Phase 5)
+// ---------------------------------------------------------------------------
+
+export type NotificationSnapshot = {
+  id: string;
+  playerId: string;
+  type: string;
+  title: string;
+  body: string;
+  createdAt: string;
+  readAt: string | null;
+};
+
+export async function saveNotification(entry: NotificationSnapshot) {
+  if (!database) return;
+  try {
+    await database.db
+      .insert(database.playerNotifications)
+      .values({
+        id: entry.id,
+        playerId: entry.playerId,
+        type: entry.type,
+        title: entry.title,
+        body: entry.body,
+        createdAt: new Date(entry.createdAt),
+        readAt: entry.readAt ? new Date(entry.readAt) : null,
+      });
+  } catch (error) {
+    logger.warn({ err: error }, "Notification save failed");
+  }
+}
+
+export async function listNotifications(playerId: string, limit = 30): Promise<NotificationSnapshot[]> {
+  if (!database) return [];
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.playerNotifications)
+      .where(eq(database.playerNotifications.playerId, playerId))
+      .orderBy(desc(database.playerNotifications.createdAt))
+      .limit(limit);
+    return rows.map((row) => ({
+      id: row.id,
+      playerId: row.playerId,
+      type: row.type,
+      title: row.title,
+      body: row.body,
+      createdAt: row.createdAt.toISOString(),
+      readAt: row.readAt ? row.readAt.toISOString() : null,
+    }));
+  } catch (error) {
+    logger.warn({ err: error }, "Notification listing failed");
+    return [];
+  }
+}
+
+export async function markNotificationsRead(playerId: string) {
+  if (!database) return;
+  try {
+    await database.db
+      .update(database.playerNotifications)
+      .set({ readAt: new Date() })
+      .where(eq(database.playerNotifications.playerId, playerId));
+  } catch (error) {
+    logger.warn({ err: error }, "Notification read update failed");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Friends (Phase 5)
+// ---------------------------------------------------------------------------
+
+export async function listFriendIds(playerId: string): Promise<string[]> {
+  if (!database) return [];
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.playerFriends)
+      .where(eq(database.playerFriends.playerId, playerId));
+    return rows.map((row) => row.friendId);
+  } catch (error) {
+    logger.warn({ err: error }, "Friend listing failed");
+    return [];
+  }
+}
+
+export async function saveFriend(playerId: string, friendId: string) {
+  if (!database) return;
+  try {
+    await database.db
+      .insert(database.playerFriends)
+      .values({ playerId, friendId })
+      .onConflictDoNothing();
+  } catch (error) {
+    logger.warn({ err: error }, "Friend save failed");
+  }
+}
+
+export async function deleteFriend(playerId: string, friendId: string) {
+  if (!database) return;
+  try {
+    await database.db
+      .delete(database.playerFriends)
+      .where(and(eq(database.playerFriends.playerId, playerId), eq(database.playerFriends.friendId, friendId)));
+  } catch (error) {
+    logger.warn({ err: error }, "Friend delete failed");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Transactions ledger, weekly missions, clans, tournaments (Phase 6)
+// ---------------------------------------------------------------------------
+
+export type TransactionSnapshot = {
+  id: string;
+  playerId: string;
+  kind: "coins" | "gems";
+  delta: number;
+  reason: string;
+  balanceAfter: number;
+  createdAt: string;
+};
+
+export async function saveTransaction(entry: TransactionSnapshot): Promise<void> {
+  if (!database) return;
+  try {
+    await database.db
+      .insert(database.playerTransactions)
+      .values({ ...entry, createdAt: new Date(entry.createdAt) })
+      .onConflictDoUpdate({
+        target: database.playerTransactions.id,
+        set: { delta: entry.delta, balanceAfter: entry.balanceAfter, reason: entry.reason },
+      });
+  } catch (error) {
+    logger.warn({ err: error }, "Transaction save failed");
+  }
+}
+
+export async function listTransactions(playerId: string, limit = 50): Promise<TransactionSnapshot[]> {
+  if (!database) return [];
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.playerTransactions)
+      .where(eq(database.playerTransactions.playerId, playerId))
+      .orderBy(desc(database.playerTransactions.createdAt))
+      .limit(limit);
+    return rows.map((row) => ({
+      id: row.id,
+      playerId: row.playerId,
+      kind: row.kind as "coins" | "gems",
+      delta: row.delta,
+      reason: row.reason,
+      balanceAfter: row.balanceAfter,
+      createdAt: row.createdAt.toISOString(),
+    }));
+  } catch (error) {
+    logger.warn({ err: error }, "Transaction listing failed");
+    return [];
+  }
+}
+
+export type WeeklyMissionSnapshot = {
+  playerId: string;
+  week: string;
+  progress: Record<string, number>;
+};
+
+export async function findWeeklyMissionProgress(playerId: string): Promise<WeeklyMissionSnapshot | null> {
+  if (!database) return null;
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.playerMissionsWeekly)
+      .where(eq(database.playerMissionsWeekly.playerId, playerId))
+      .limit(1);
+    if (!rows[0]) return null;
+    return { playerId, week: rows[0].week, progress: (rows[0].progress as Record<string, number>) ?? {} };
+  } catch (error) {
+    logger.warn({ err: error }, "Weekly mission lookup failed");
+    return null;
+  }
+}
+
+export async function saveWeeklyMissionProgress(state: WeeklyMissionSnapshot): Promise<void> {
+  if (!database) return;
+  try {
+    await database.db
+      .insert(database.playerMissionsWeekly)
+      .values({ playerId: state.playerId, week: state.week, progress: state.progress })
+      .onConflictDoUpdate({
+        target: database.playerMissionsWeekly.playerId,
+        set: { week: state.week, progress: state.progress, updatedAt: new Date() },
+      });
+  } catch (error) {
+    logger.warn({ err: error }, "Weekly mission save failed");
+  }
+}
+
+export type ClanSnapshot = {
+  id: string;
+  name: string;
+  badge: string;
+  description: string;
+  leaderPlayerId: string;
+  createdAt: string;
+};
+
+export async function listPersistedClans(): Promise<ClanSnapshot[]> {
+  if (!database) return [];
+  try {
+    const rows = await database.db.select().from(database.clans);
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      badge: row.badge,
+      description: row.description,
+      leaderPlayerId: row.leaderPlayerId,
+      createdAt: row.createdAt.toISOString(),
+    }));
+  } catch (error) {
+    logger.warn({ err: error }, "Clan listing failed");
+    return [];
+  }
+}
+
+export async function saveClan(clan: ClanSnapshot): Promise<void> {
+  if (!database) return;
+  try {
+    await database.db
+      .insert(database.clans)
+      .values({ ...clan, createdAt: new Date(clan.createdAt) })
+      .onConflictDoUpdate({
+        target: database.clans.id,
+        set: { name: clan.name, badge: clan.badge, description: clan.description, leaderPlayerId: clan.leaderPlayerId },
+      });
+  } catch (error) {
+    logger.warn({ err: error }, "Clan save failed");
+  }
+}
+
+export async function deleteClan(clanId: string): Promise<void> {
+  if (!database) return;
+  try {
+    await database.db.delete(database.clans).where(eq(database.clans.id, clanId));
+    await database.db.delete(database.clanMembers).where(eq(database.clanMembers.clanId, clanId));
+  } catch (error) {
+    logger.warn({ err: error }, "Clan delete failed");
+  }
+}
+
+export async function listClanMembers(clanId?: string): Promise<Array<{ clanId: string; playerId: string; displayName: string }>> {
+  if (!database) return [];
+  try {
+    const rows = clanId
+      ? await database.db.select().from(database.clanMembers).where(eq(database.clanMembers.clanId, clanId))
+      : await database.db.select().from(database.clanMembers);
+    return rows.map((row) => ({ clanId: row.clanId, playerId: row.playerId, displayName: row.displayName }));
+  } catch (error) {
+    logger.warn({ err: error }, "Clan member listing failed");
+    return [];
+  }
+}
+
+export async function saveClanMember(clanId: string, playerId: string, displayName: string): Promise<void> {
+  if (!database) return;
+  try {
+    await database.db
+      .insert(database.clanMembers)
+      .values({ clanId, playerId, displayName })
+      .onConflictDoNothing();
+  } catch (error) {
+    logger.warn({ err: error }, "Clan member save failed");
+  }
+}
+
+export async function deleteClanMember(playerId: string): Promise<void> {
+  if (!database) return;
+  try {
+    await database.db.delete(database.clanMembers).where(eq(database.clanMembers.playerId, playerId));
+  } catch (error) {
+    logger.warn({ err: error }, "Clan member delete failed");
+  }
+}
+
+export type TournamentEntrySnapshot = {
+  playerId: string;
+  seasonId: string;
+  points: number;
+  joinedAt: string;
+};
+
+export async function listTournamentEntries(seasonId?: string): Promise<TournamentEntrySnapshot[]> {
+  if (!database) return [];
+  try {
+    const rows = seasonId
+      ? await database.db.select().from(database.tournamentEntries).where(eq(database.tournamentEntries.seasonId, seasonId))
+      : await database.db.select().from(database.tournamentEntries);
+    return rows.map((row) => ({
+      playerId: row.playerId,
+      seasonId: row.seasonId,
+      points: row.points,
+      joinedAt: row.joinedAt.toISOString(),
+    }));
+  } catch (error) {
+    logger.warn({ err: error }, "Tournament entry listing failed");
+    return [];
+  }
+}
+
+export async function saveTournamentEntry(entry: TournamentEntrySnapshot): Promise<void> {
+  if (!database) return;
+  try {
+    await database.db
+      .insert(database.tournamentEntries)
+      .values({ ...entry, joinedAt: new Date(entry.joinedAt) })
+      .onConflictDoUpdate({
+        target: database.tournamentEntries.playerId,
+        set: { seasonId: entry.seasonId, points: entry.points },
+      });
+  } catch (error) {
+    logger.warn({ err: error }, "Tournament entry save failed");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Abuse reports & audit logs (Phase 7)
+// ---------------------------------------------------------------------------
+
+export type ReportSnapshot = {
+  id: string;
+  reporterId: string;
+  targetType: string;
+  targetId: string;
+  reason: string;
+  note: string;
+  status: string;
+  resolution: string;
+  resolvedBy: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+};
+
+export type AuditSnapshot = {
+  id: string;
+  actorId: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  meta: Record<string, unknown>;
+  createdAt: string;
+};
+
+export async function saveReport(entry: ReportSnapshot) {
+  if (!database) return;
+  try {
+    await database.db
+      .insert(database.abuseReports)
+      .values({
+        id: entry.id,
+        reporterId: entry.reporterId,
+        targetType: entry.targetType,
+        targetId: entry.targetId,
+        reason: entry.reason,
+        note: entry.note,
+        status: entry.status,
+        resolution: entry.resolution,
+        resolvedBy: entry.resolvedBy,
+        createdAt: new Date(entry.createdAt),
+        resolvedAt: entry.resolvedAt ? new Date(entry.resolvedAt) : null,
+      });
+  } catch (error) {
+    logger.warn({ err: error }, "Report save failed");
+  }
+}
+
+export async function updateReport(entry: ReportSnapshot) {
+  if (!database) return;
+  try {
+    await database.db
+      .update(database.abuseReports)
+      .set({
+        status: entry.status,
+        resolution: entry.resolution,
+        resolvedBy: entry.resolvedBy,
+        resolvedAt: entry.resolvedAt ? new Date(entry.resolvedAt) : null,
+      })
+      .where(eq(database.abuseReports.id, entry.id));
+  } catch (error) {
+    logger.warn({ err: error }, "Report update failed");
+  }
+}
+
+export async function listReports(limit = 100): Promise<ReportSnapshot[]> {
+  if (!database) return [];
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.abuseReports)
+      .orderBy(desc(database.abuseReports.createdAt))
+      .limit(limit);
+    return rows.map(reportFromRow);
+  } catch (error) {
+    logger.warn({ err: error }, "Report listing failed");
+    return [];
+  }
+}
+
+export async function findReport(id: string): Promise<ReportSnapshot | null> {
+  if (!database) return null;
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.abuseReports)
+      .where(eq(database.abuseReports.id, id))
+      .limit(1);
+    return rows[0] ? reportFromRow(rows[0]) : null;
+  } catch (error) {
+    logger.warn({ err: error }, "Report lookup failed");
+    return null;
+  }
+}
+
+function reportFromRow(row: import("@workspace/db").AbuseReport): ReportSnapshot {
+  return {
+    id: row.id,
+    reporterId: row.reporterId,
+    targetType: row.targetType,
+    targetId: row.targetId,
+    reason: row.reason,
+    note: row.note,
+    status: row.status,
+    resolution: row.resolution,
+    resolvedBy: row.resolvedBy,
+    createdAt: row.createdAt.toISOString(),
+    resolvedAt: row.resolvedAt ? row.resolvedAt.toISOString() : null,
+  };
+}
+
+export async function recordAudit(entry: AuditSnapshot) {
+  if (!database) return;
+  try {
+    await database.db.insert(database.auditLogs).values({
+      id: entry.id,
+      actorId: entry.actorId,
+      action: entry.action,
+      targetType: entry.targetType,
+      targetId: entry.targetId,
+      meta: entry.meta,
+      createdAt: new Date(entry.createdAt),
+    });
+  } catch (error) {
+    logger.warn({ err: error }, "Audit save failed");
+  }
+}
+
+export async function listAudit(limit = 100): Promise<AuditSnapshot[]> {
+  if (!database) return [];
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.auditLogs)
+      .orderBy(desc(database.auditLogs.createdAt))
+      .limit(limit);
+    return rows.map((row) => ({
+      id: row.id,
+      actorId: row.actorId,
+      action: row.action,
+      targetType: row.targetType,
+      targetId: row.targetId,
+      meta: (row.meta ?? {}) as Record<string, unknown>,
+      createdAt: row.createdAt.toISOString(),
+    }));
+  } catch (error) {
+    logger.warn({ err: error }, "Audit listing failed");
+    return [];
   }
 }

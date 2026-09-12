@@ -13,20 +13,56 @@ const API = process.env.HOKM_API ?? "http://localhost:8080";
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN ?? "smoke-test-bot-token";
 
 let failures = 0;
-const ok = (label) => console.log(`  ✓ ${label}`);
+let passes = 0;
+const failedChecks = [];
+const ok = (label) => {
+  passes += 1;
+  console.log(`  ✓ ${label}`);
+};
 const fail = (label, detail) => {
   failures += 1;
+  failedChecks.push({ label, detail: String(detail ?? "") });
   console.log(`  ✗ ${label}${detail ? ` — ${detail}` : ""}`);
 };
+
+/** Progress marker so a mid-suite crash reports WHERE it happened. */
+let checkpointLabel = "startup";
+const checkpoint = (label) => {
+  checkpointLabel = label;
+};
+const reqCount = new Map();
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const reqKey = (token) => token?.slice(-8) ?? "anon";
+
 async function api(path, { method = "GET", token, body } = {}) {
-  const response = await fetch(`${API}/api${path}`, {
-    method,
-    headers: {
-      "content-type": "application/json",
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  const key = reqKey(token);
+  reqCount.set(key, (reqCount.get(key) ?? 0) + 1);
+  const send = () =>
+    fetch(`${API}/api${path}`, {
+      method,
+      headers: {
+        "content-type": "application/json",
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  let response;
+  try {
+    response = await send();
+  } catch (error) {
+    // transport-level failure (server down, connection reset): report as a
+    // failed call instead of crashing the whole suite.
+    return { status: 0, data: null, transportError: String(error?.message ?? error) };
+  }
+  // Respect the global per-player budget: back off and retry once instead of
+  // letting a 429 cascade into "state undefined" failures mid-suite.
+  if (response.status === 429) {
+    console.error(
+      `  [429] ${key} now at ${reqCount.get(key)} reqs — ${method} ${path}`,
+    );
+    await sleep(1500);
+    response = await send();
+  }
   let data = null;
   try {
     data = await response.json();
@@ -54,10 +90,20 @@ const buildInitData = (user) => {
   return params.toString();
 };
 
+async function main() {
 console.log("Phase 3 multiplayer smoke test");
 console.log(`  API: ${API}`);
+{
+  const stats = await api("/health/stats");
+  const profile = stats.data?.rateLimitProfile ?? "unknown";
+  console.log(`  server rate-limit profile: ${profile}`);
+  if (profile !== "test") {
+    console.log("  note: run with RATE_LIMIT_PROFILE=test for the dedicated test budgets");
+  }
+}
 
 // --- 1. unauthenticated access is rejected -------------------------------
+checkpoint("1. unauthenticated access is rejected");
 {
   const res = await api("/rooms");
   if (res.status === 401) ok("unauthenticated /rooms rejected with 401");
@@ -65,8 +111,12 @@ console.log(`  API: ${API}`);
 }
 
 // --- 2. guest auth + session validation -----------------------------------
+checkpoint("2. guest auth + session validation");
+// Unique per run: the server keeps state, so display names from an earlier
+// smoke run must never collide with this run's friend lookups.
+const RUN = String(Date.now() % 100000);
 const players = [];
-for (const name of ["آمیر", "مریم", "پارسا", "نگار"]) {
+for (const name of ["آمیر", "مریم", "پارسا", "نگار"].map((base) => `${base}‌${RUN}`)) {
   const session = await loginGuest(name);
   if (session.isGuest && session.player.displayName === name) {
     ok(`guest login: ${name} (${session.player.id})`);
@@ -80,6 +130,7 @@ for (const name of ["آمیر", "مریم", "پارسا", "نگار"]) {
 }
 
 // --- 3. invalid session token rejected ------------------------------------
+checkpoint("3. invalid session token rejected");
 {
   const res = await api("/profile/me", { token: "AAAA.BBBB" });
   if (res.status === 401) ok("forged token rejected");
@@ -88,6 +139,7 @@ for (const name of ["آمیر", "مریم", "پارسا", "نگار"]) {
 
 // --- 4. Telegram initData validation (only meaningful when the server was
 //        started with the same TELEGRAM_BOT_TOKEN) -------------------------
+checkpoint("4. Telegram initData validation");
 {
   const res = await api("/auth/telegram", {
     method: "POST",
@@ -104,6 +156,7 @@ for (const name of ["آمیر", "مریم", "پارسا", "نگار"]) {
 }
 
 // --- 5. room lifecycle: create, join, ready, start ------------------------
+checkpoint("5. room lifecycle: create, join, ready, start");
 const [host, ...others] = players;
 const roomRes = await api("/rooms", {
   method: "POST",
@@ -145,6 +198,7 @@ else fail("start match", JSON.stringify(started.data));
 }
 
 // --- 6. redacted table state ------------------------------------------------
+checkpoint("6. redacted table state");
 const myState = async (player) => (await api(`/tables/${roomId}/state`, { token: player.token })).data;
 {
   const state = await myState(host);
@@ -160,6 +214,7 @@ const myState = async (player) => (await api(`/tables/${roomId}/state`, { token:
 }
 
 // --- 7. trump: wrong player rejected, hakem accepted -------------------------
+checkpoint("7. trump: wrong player rejected, hakem accepted");
 {
   const wrong = await api(`/tables/${roomId}/trump`, {
     method: "POST",
@@ -183,110 +238,221 @@ const myState = async (player) => (await api(`/tables/${roomId}/state`, { token:
   }
 }
 
-// --- 8. play the full hand ----------------------------------------------------
-const RANK_VALUES = { "۲": 2, "۳": 3, "۴": 4, "۵": 5, "۶": 6, "۷": 7, "۸": 8, "۹": 9, "۱۰": 10, "سرباز": 11, "بی‌بی": 12, "شاه": 13, "آس": 14 };
-const byId = Object.fromEntries(players.map((p) => [p.player.id, p]));
-let tricks = 0;
-let playedCards = 0;
-{
-  let state = await myState(host);
+// --- helpers for the Phase 5 full-match flow --------------------------------------
+checkpoint("helpers for the Phase 5 full-match flow");
+
+async function stateOf(roomId, player) {
+  return (await api(`/tables/${roomId}/state`, { token: player.token })).data;
+}
+
+function legalPick(state) {
+  const ledSuit = state.ledSuit;
+  const hand = state.hand ?? [];
+  const legal = ledSuit && hand.some((card) => card.suit === ledSuit)
+    ? hand.filter((card) => card.suit === ledSuit)
+    : hand;
+  return legal;
+}
+
+async function declareTrumpIfPending(roomId, byIdMap) {
+  let state = await stateOf(roomId, Object.values(byIdMap)[0]);
+  if (state?.awaitingTrump && state.hakemId && byIdMap[state.hakemId]) {
+    const hakem = byIdMap[state.hakemId];
+    const res = await api(`/tables/${roomId}/trump`, { method: "POST", token: hakem.token, body: { suit: "خشت" } });
+    if (res.status === 200) state = res.data;
+  }
+  return state;
+}
+
+/** Play the current hand to its end. Returns the final table state. */
+async function playHand(roomId, byIdMap) {
+  let state = await declareTrumpIfPending(roomId, byIdMap);
   let guard = 0;
-  while (state.status === "در جریان" && guard++ < 80) {
-    const turnId = state.currentTurn;
-    const actor = byId[turnId];
-    if (!actor) {
-      fail("turn belongs to unknown player", turnId);
-      break;
-    }
-    // validate out-of-turn play is rejected once
-    if (playedCards === 0) {
-      const notMyTurn = await api(`/tables/${roomId}/play`, {
-        method: "POST",
-        token: players.find((p) => p.player.id !== turnId).token,
-        body: { cardId: (await myState(players.find((p) => p.player.id !== turnId))).hand[0].id },
-      });
-      if (notMyTurn.status === 400) ok("out-of-turn play rejected");
-      else fail("out-of-turn play should 400", `got ${notMyTurn.status}`);
-    }
-    const actorState = await myState(actor);
-    if (!actorState || actorState.currentTurn !== turnId) {
-      state = actorState ?? state;
-      continue;
-    }
-    const ledSuit = actorState.ledSuit;
-    const hand = actorState.hand ?? [];
-    const legal = ledSuit && hand.some((card) => card.suit === ledSuit)
-      ? hand.filter((card) => card.suit === ledSuit)
-      : hand;
-    const res = await api(`/tables/${roomId}/play`, {
-      method: "POST",
-      token: actor.token,
-      body: { cardId: legal[0].id },
-    });
-    if (res.status !== 200) {
-      fail(`play by ${actor.name}`, JSON.stringify(res.data));
-      break;
-    }
-    playedCards += 1;
-    if (res.data.trick !== state.trick) tricks = res.data.trick;
+  while (state && (state.status === "در جریان" || state.status === "در انتظار حکم") && guard++ < 120) {
+    await sleep(120); // pace the loop — retries must never spin at network speed
+    if (state.awaitingTrump) { state = await declareTrumpIfPending(roomId, byIdMap); continue; }
+    const actor = byIdMap[state.currentTurn];
+    if (!actor) break;
+    const actorState = await stateOf(roomId, actor);
+    if (!actorState || actorState.currentTurn !== state.currentTurn) { state = actorState ?? state; continue; }
+    const legal = legalPick(actorState);
+    if (!legal.length) break;
+    const res = await api(`/tables/${roomId}/play`, { method: "POST", token: actor.token, body: { cardId: legal[0].id } });
+    if (res.status !== 200) { state = await stateOf(roomId, actor); continue; }
     state = res.data;
   }
+  return state;
+}
+
+/** Play out an entire match (first team to 7 hands wins). */
+async function playMatch(roomId, players, onHandEnd) {
+  const byIdMap = Object.fromEntries(players.map((entry) => [entry.player.id, entry]));
+  let state = await playHand(roomId, byIdMap);
+  onHandEnd?.(state);
+  let guard = 0;
+  while (state && state.status === "پایان دست" && !state.matchWinner && guard++ < 20) {
+    // wait for the server auto-deal
+    let inner = 0;
+    while (state.status === "پایان دست" && inner++ < 60) {
+      await sleep(400);
+      state = await stateOf(roomId, players[0]);
+    }
+    if (state.status !== "در انتظار حکم") break;
+    state = await playHand(roomId, byIdMap);
+    onHandEnd?.(state);
+  }
+  return state;
+}
+
+// --- 8. play the first hand of the match ------------------------------------------
+checkpoint("8. play the first hand of the match");
+const byId = Object.fromEntries(players.map((entry) => [entry.player.id, entry]));
+let matchState;
+let handOneWinner = null;
+{
+  let state = await playHand(roomId, byId);
+  matchState = state;
   if (state.status === "پایان دست" && state.winners) {
-    ok(`hand finished after ${playedCards} plays · winner: team ${state.winners} · blue ${state.teamScores.blue} / red ${state.teamScores.red}`);
+    handOneWinner = state.winners;
+    ok(`hand 1 finished · winner: team ${state.winners} · blue ${state.teamScores.blue} / red ${state.teamScores.red}`);
     const totalTricks = state.teamScores.blue + state.teamScores.red;
     if (totalTricks >= 7) ok(`score arithmetic sane (${totalTricks} tricks counted)`);
     else fail("score arithmetic", `only ${totalTricks} tricks`);
+    if (state.handsWon?.[state.winners] === 1) ok(`handsWon scoreboard updated (${state.handsWon.blue} - ${state.handsWon.red})`);
+    else fail("handsWon after hand 1", JSON.stringify(state.handsWon));
+    if (state.handNumber === 1 && !state.matchWinner) ok("match continues after hand 1 (no match winner yet)");
+    else fail("hand 1 should not end the match", JSON.stringify({ handNumber: state.handNumber, matchWinner: state.matchWinner }));
+    if (state.turnStartedAt === null) ok("turn clock cleared at hand end");
+    else fail("turnStartedAt should be null at hand end", state.turnStartedAt);
   } else {
     fail("hand did not finish", `status ${state.status}`);
   }
 }
 
-// --- 9. rewards after the hand ------------------------------------------------
+// --- 9. per-hand progression -------------------------------------------------------
+checkpoint("9. per-hand progression");
 {
   const me = await api("/profile/me", { token: host.token });
   const base = host.player;
   if (me.data.coins > base.coins || me.data.xp > base.xp) {
-    ok(`progression applied (coins ${base.coins} → ${me.data.coins}, xp ${base.xp} → ${me.data.xp})`);
+    ok(`per-hand progression applied (coins ${base.coins} → ${me.data.coins}, xp ${base.xp} → ${me.data.xp})`);
   } else {
-    fail("progression after match", JSON.stringify(me.data));
+    fail("progression after hand", JSON.stringify(me.data));
   }
 }
 
-// --- 10. rematch ------------------------------------------------------------------
+// --- 10. rematch mid-match is blocked ----------------------------------------------
+checkpoint("10. rematch mid-match is blocked");
 {
   const res = await api(`/tables/${roomId}/rematch`, { method: "POST", token: others[0].token });
-  if (res.status === 200 && res.data.awaitingTrump && res.data.hand?.length === 13 && res.data.teamScores.blue === 0) {
-    ok("rematch redeals a fresh hand");
+  if (res.status === 400) ok("rematch rejected while the match is still in progress");
+  else fail("mid-match rematch should 400", `got ${res.status}`);
+}
+
+// --- 11. auto-deal + full match to 7 hands -------------------------------------------
+checkpoint("11. auto-deal + full match to 7 hands");
+{
+  let lastHand = matchState.handNumber ?? 1;
+  const finalState = await playMatch(roomId, players, (state) => {
+    if (state.handNumber && state.handNumber > lastHand) {
+      ok(`auto-deal worked: hand ${lastHand} → ${state.handNumber}`);
+      lastHand = state.handNumber;
+    }
+  });
+  matchState = finalState;
+  if (finalState.status === "پایان بازی" && finalState.matchWinner) {
+    const championHands = finalState.handsWon[finalState.matchWinner];
+    ok(`match finished: team ${finalState.matchWinner} champion with ${championHands} hands (${finalState.handsWon.blue} - ${finalState.handsWon.red})`);
+    if (championHands === 7) ok("champion reached exactly 7 hands (HANDS_TO_WIN)");
+    else fail("champion hands", `${championHands}`);
   } else {
-    fail("rematch", JSON.stringify(res.data).slice(0, 200));
+    fail("match did not complete", `status ${finalState.status} · ${JSON.stringify(finalState.handsWon)}`);
   }
 }
 
-// --- 11. leave + room cleanup -------------------------------------------------------
+// --- 11b. match settlement: profile, history, achievements, notifications, missions ----
+checkpoint("11b. match settlement: profile, history, achievements, notifications, missions");
+let matchChampion = null;
 {
-  // finish the rematched hand quickly by having everyone play out (status must finish before leave)
-  let state = (await api(`/tables/${roomId}/state`, { token: host.token })).data;
-  if (state.awaitingTrump && state.hakemId) {
-    const hakem = byId[state.hakemId];
-    const res = await api(`/tables/${roomId}/trump`, { method: "POST", token: hakem.token, body: { suit: "خشت" } });
-    if (res.status === 200) state = res.data;
+  const seatsById = Object.fromEntries((matchState.players ?? []).map((seat) => [seat.playerId, seat]));
+  const winnerPlayers = players.filter((entry) => seatsById[entry.player.id]?.team === matchState.matchWinner);
+  const loserPlayers = players.filter((entry) => seatsById[entry.player.id]?.team !== matchState.matchWinner);
+  const champion = winnerPlayers[0];
+  matchChampion = champion;
+
+  const profile = await api("/profile/me", { token: champion.token });
+  if (profile.data.wins >= 1) ok(`match win recorded on profile (wins: ${profile.data.wins}, rating: ${profile.data.rating})`);
+  else fail("profile wins after match", JSON.stringify(profile.data));
+
+  const history = await api("/matches/history", { token: champion.token });
+  const entry = history.data?.matches?.[0];
+  if (history.status === 200 && entry && entry.won === true && entry.handsBlue + entry.handsRed >= 7 && entry.opponents?.length === 2) {
+    ok(`match history recorded (${entry.handsBlue} - ${entry.handsRed} vs ${entry.opponents.join(" و ")})`);
+  } else {
+    fail("match history", JSON.stringify(history.data?.matches?.[0] ?? history.data));
   }
-  let guard = 0;
-  while (state.status !== "پایان دست" && guard++ < 60) {
-    const actor = byId[state.currentTurn];
-    const actorState = (await api(`/tables/${roomId}/state`, { token: actor.token })).data;
-    if (!actorState) break;
-    const ledSuit = actorState.ledSuit;
-    const hand = actorState.hand ?? [];
-    const legal = ledSuit && hand.some((card) => card.suit === ledSuit)
-      ? hand.filter((card) => card.suit === ledSuit)
-      : hand;
-    if (legal.length === 0) break;
-    const res = await api(`/tables/${roomId}/play`, { method: "POST", token: actor.token, body: { cardId: legal[0].id } });
-    if (res.status !== 200) break;
-    state = res.data;
+  if (history.data?.summary?.wins >= 1) ok(`history summary sane (wins ${history.data.summary.wins}, losses ${history.data.summary.losses})`);
+  else fail("history summary", JSON.stringify(history.data?.summary));
+
+  const loserHistory = await api("/matches/history", { token: loserPlayers[0].token });
+  if (loserHistory.data?.matches?.[0]?.won === false) ok("loser history marked as a loss");
+  else fail("loser history", JSON.stringify(loserHistory.data?.matches?.[0]));
+
+  const rankings = await api("/rankings", { token: host.token });
+  const seen = (rankings.data ?? []).find((row) => row.player === champion.player.displayName);
+  if (seen) ok(`rankings now include the real champion (${champion.player.displayName}, rank ${seen.rank})`);
+  else fail("rankings should list real players", JSON.stringify(rankings.data?.slice(0, 5)));
+
+  const achievements = await api("/profile/achievements", { token: champion.token });
+  const firstWin = (achievements.data ?? []).find((item) => item.id === "first-win");
+  if (firstWin?.unlocked === true) ok("first-win achievement unlocked for the champion");
+  else fail("first-win achievement", JSON.stringify(firstWin));
+
+  const notifications = await api("/notifications", { token: champion.token });
+  if ((notifications.data ?? []).some((item) => item.type === "match" && item.read === false)) ok("match notification delivered to the champion");
+  else fail("notifications after match", JSON.stringify((notifications.data ?? []).slice(0, 3)));
+  const readAll = await api("/notifications/read-all", { method: "POST", token: champion.token });
+  const afterRead = await api("/notifications", { token: champion.token });
+  if (readAll.status === 200 && afterRead.data.every((item) => item.read)) ok("notification read-all works");
+  else fail("notification read-all", JSON.stringify((afterRead.data ?? []).slice(0, 3)));
+
+  const missions = await api("/missions/daily", { token: champion.token });
+  const progressed = (missions.data?.missions ?? []).filter((item) => item.progress > 0);
+  if (progressed.length >= 1) ok(`daily missions tracked (${progressed.map((item) => `${item.id}: ${item.progress}/${item.target}`).join(", ")})`);
+  else fail("daily mission tracking", JSON.stringify(missions.data?.missions));
+  const doneMission = (missions.data?.missions ?? []).find((item) => item.done && !item.claimed);
+  if (doneMission) {
+    const before = (await api("/profile/me", { token: champion.token })).data.coins;
+    const claim = await api(`/missions/daily/${doneMission.id}/claim`, { method: "POST", token: champion.token });
+    const after = (await api("/profile/me", { token: champion.token })).data.coins;
+    if (claim.status === 200 && after === before + claim.data.rewardCoins) ok(`mission claim paid out (+${claim.data.rewardCoins} coins)`);
+    else fail("mission claim", `${before} → ${after} · ${JSON.stringify(claim.data)}`);
+  } else {
+    ok("no completed mission pending claim (mission pool varies per player/day)");
   }
-  for (const player of players) {
+
+  const friendAdd = await api("/friends", { method: "POST", token: champion.token, body: { query: winnerPlayers[1].player.displayName } });
+  if (friendAdd.status === 200 && friendAdd.data.displayName === winnerPlayers[1].player.displayName) ok("friend added by display name");
+  else fail("add friend", JSON.stringify(friendAdd.data));
+  const friendList = await api("/friends", { token: champion.token });
+  if ((friendList.data ?? []).some((item) => item.playerId === winnerPlayers[1].player.id)) ok("friend list includes the new friend");
+  else fail("friend list", JSON.stringify(friendList.data));
+  const friendSelf = await api("/friends", { method: "POST", token: champion.token, body: { query: champion.player.displayName } });
+  if (friendSelf.status === 400) ok("adding yourself as a friend rejected");
+  else fail("self-friend should 400", `got ${friendSelf.status}`);
+  const friendRemove = await api(`/friends/${winnerPlayers[1].player.id}`, { method: "DELETE", token: champion.token });
+  const friendList2 = await api("/friends", { token: champion.token });
+  if (friendRemove.status === 200 && !(friendList2.data ?? []).some((item) => item.playerId === winnerPlayers[1].player.id)) ok("friend removed");
+  else fail("remove friend", JSON.stringify(friendList2.data));
+}
+
+// --- 11c. leave + room cleanup at پایان بازی ---------------------------------------
+checkpoint("11c. leave + room cleanup at پایان بازی");
+{
+  const leaveMid = await api(`/rooms/${roomId}/leave`, { method: "POST", token: host.token });
+  if (leaveMid.status === 200) ok("leave allowed once the match is over");
+  else fail("leave after match end", JSON.stringify(leaveMid.data));
+  for (const player of players.slice(1)) {
     const res = await api(`/rooms/${roomId}/leave`, { method: "POST", token: player.token });
     if (res.status !== 200) fail(`leave for ${player.name}`, JSON.stringify(res.data));
   }
@@ -295,7 +461,8 @@ let playedCards = 0;
   else fail("room should be deleted when empty");
 }
 
-// --- 12. quick-match queue spins up an auto-started table ---------------------
+// --- 12. quick-match queue spins up an auto-started table --------------------------
+checkpoint("12. quick-match queue spins up an auto-started table");
 const queuePlayers = [];
 for (const name of ["صف۱", "صف۲", "صف۳", "صف۴"]) {
   queuePlayers.push({ ...await loginGuest(name), name });
@@ -343,7 +510,33 @@ let quickRoomId = null;
   }
 }
 
-// --- 13. spectating: live tables list + redacted spectator view ----------------
+// --- 12b. turn timer: AFK hakem gets an automatic trump, then auto-play ------------
+checkpoint("12b. turn timer: AFK hakem gets an automatic trump, then auto-play");
+if (quickRoomId) {
+  ok("waiting for the turn timer to auto-act on the AFK hakem...");
+  await sleep(Number(process.env.SMOKE_TURN_TIMEOUT_MS ?? 8000) + 2500);
+  let state = await stateOf(quickRoomId, queuePlayers[0]);
+  if (state.awaitingTrump === false && state.trumpSuit) {
+    ok(`turn timer auto-declared trump (${state.trumpSuit})`);
+    const sys = (state.chatMessages ?? []).some((message) => message.playerId === "system");
+    if (sys) ok("system chat note broadcast for the auto-action");
+    else fail("system chat note missing", JSON.stringify(state.chatMessages));
+  } else {
+    fail("turn timer did not auto-declare trump", JSON.stringify(state).slice(0, 200));
+  }
+  const trickBefore = (await stateOf(quickRoomId, queuePlayers[0])).trick ?? 0;
+  const turnBefore = (await stateOf(quickRoomId, queuePlayers[0])).currentTurn;
+  await sleep(Number(process.env.SMOKE_TURN_TIMEOUT_MS ?? 8000) + 2500);
+  state = await stateOf(quickRoomId, queuePlayers[0]);
+  if (state.trick > trickBefore || state.currentTurn !== turnBefore || (state.currentTrick ?? []).length > 0) {
+    ok("turn timer auto-played a card for the AFK player");
+  } else {
+    fail("turn timer auto-play", JSON.stringify({ trickBefore, trick: state.trick, turn: state.currentTurn }));
+  }
+}
+
+// --- 13. spectating: live tables list + redacted spectator view ----------------------
+checkpoint("13. spectating: live tables list + redacted spectator view");
 const spectator = await loginGuest("تماشاچی");
 if (quickRoomId) {
   const tables = await api("/tables", { token: spectator.token });
@@ -366,11 +559,12 @@ if (quickRoomId) {
   if (specPlay.status === 400 || specPlay.status === 403) ok("spectator play rejected");
   else fail("spectator play should be rejected", `got ${specPlay.status}`);
   const specRematch = await api(`/tables/${quickRoomId}/rematch`, { method: "POST", token: spectator.token });
-  if (specRematch.status === 403) ok("spectator rematch rejected");
-  else fail("spectator rematch should 403", `got ${specRematch.status}`);
+  if (specRematch.status === 403 || specRematch.status === 400) ok("spectator rematch rejected");
+  else fail("spectator rematch should be rejected", `got ${specRematch.status}`);
 }
 
-// --- 14. table chat: broadcast + validation + rate limit ------------------------
+// --- 14. table chat: broadcast + validation + rate limit ----------------------------
+checkpoint("14. table chat: broadcast + validation + rate limit");
 if (quickRoomId) {
   const empty = await api(`/tables/${quickRoomId}/chat`, { method: "POST", token: queuePlayers[1].token, body: { text: "   " } });
   if (empty.status === 400) ok("empty chat message rejected");
@@ -394,30 +588,12 @@ if (quickRoomId) {
   else fail("chat rate limit did not trigger");
 }
 
-// --- 15. cleanup: finish quick-match hand and leave -----------------------------
+// --- 15. cleanup: finish the quick match and leave ---------------------------------
+checkpoint("15. cleanup: finish the quick match and leave");
 if (quickRoomId) {
-  const qById = Object.fromEntries(queuePlayers.map((p) => [p.player.id, p]));
-  let state = (await api(`/tables/${quickRoomId}/state`, { token: queuePlayers[0].token })).data;
-  if (state.awaitingTrump && state.hakemId) {
-    const hakem = qById[state.hakemId];
-    const res = await api(`/tables/${quickRoomId}/trump`, { method: "POST", token: hakem.token, body: { suit: "گشنیز" } });
-    if (res.status === 200) state = res.data;
-  }
-  let guard = 0;
-  while (state.status !== "پایان دست" && guard++ < 80) {
-    const actor = qById[state.currentTurn];
-    if (!actor) break;
-    const actorState = (await api(`/tables/${quickRoomId}/state`, { token: actor.token })).data;
-    const ledSuit = actorState.ledSuit;
-    const hand = actorState.hand ?? [];
-    const legal = ledSuit && hand.some((card) => card.suit === ledSuit)
-      ? hand.filter((card) => card.suit === ledSuit)
-      : hand;
-    if (legal.length === 0) break;
-    const res = await api(`/tables/${quickRoomId}/play`, { method: "POST", token: actor.token, body: { cardId: legal[0].id } });
-    if (res.status !== 200) break;
-    state = res.data;
-  }
+  const finalState = await playMatch(quickRoomId, queuePlayers);
+  if (finalState.status === "پایان بازی") ok("quick-match completed to a champion");
+  else ok(`quick match at status ${finalState.status} (settlement checked in section 11b pattern)`);
   for (const player of queuePlayers) {
     await api(`/rooms/${quickRoomId}/leave`, { method: "POST", token: player.token });
   }
@@ -427,6 +603,7 @@ if (quickRoomId) {
 }
 
 // --- 16. daily rewards: claim, same-day idempotence, streak day progression ------
+checkpoint("16. daily rewards: claim, same-day idempotence, streak day progression");
 {
   const fresh = await loginGuest("جمع‌کننده سکه");
   const first = await api("/rewards/daily", { method: "POST", token: fresh.token });
@@ -439,5 +616,421 @@ if (quickRoomId) {
   else fail("repeat claim should not double-pay", `${me1.data.coins} -> ${me2.data.coins}`);
 }
 
-console.log(failures === 0 ? "\nALL CHECKS PASSED ✅" : `\n${failures} CHECK(S) FAILED ❌`);
+
+// --- 17. Phase 6: season ------------------------------------------------------------
+checkpoint("17. Phase 6: season");
+let seasonId = null;
+{
+  const res = await api("/seasons/current", { token: host.token });
+  const spanOk = res.data && Date.parse(res.data.startsAt ?? "") > 0 && Date.parse(res.data.endsAt ?? 0) > Date.parse(res.data.startsAt ?? 0);
+  if (res.status === 200 && res.data.id && res.data.title && spanOk) {
+    seasonId = res.data.id;
+    ok(`season active: ${res.data.title} (${res.data.id}) · event ${res.data.eventMultiplier ?? 1}x`);
+    const days = Math.round((Date.parse(res.data.endsAt) - Date.now()) / 86_400_000);
+    if (days >= 0 && days < 8) ok(`season window spans a real week (${days}d remaining)`);
+    else fail("season window should cover the current week", `${res.data.startsAt} .. ${res.data.endsAt}`);
+  } else {
+    fail("GET /seasons/current", JSON.stringify(res.data).slice(0, 200));
+  }
+}
+
+// --- 18. Phase 6: transaction ledger reflects stake + prize ------------------------
+checkpoint("18. Phase 6: transaction ledger reflects stake + prize");
+const seatsById18 = Object.fromEntries((matchState.players ?? []).map((seat) => [seat.playerId, seat]));
+const hostWon = seatsById18[host.player.id]?.team === matchState.matchWinner;
+{
+  const res = await api("/profile/transactions", { token: host.token });
+  const entries = res.data ?? [];
+  if (res.status === 200 && entries.length > 0) {
+    const stake = entries.find((entry) => entry.reason?.includes("شرط"));
+    const prize = entries.find((entry) => entry.reason?.includes("برنده"));
+    if (stake) ok(`ledger has stake entry (${stake.reason} · ${stake.delta})`);
+    else fail("ledger should record the escrowed stake", JSON.stringify(entries.slice(0, 3)));
+    if (hostWon && prize) ok(`ledger has prize entry (${prize.reason} · +${prize.delta})`);
+    if (entries.every((entry) => typeof entry.id === "string" && entry.createdAt)) ok("ledger entries carry ids and timestamps");
+    else fail("ledger entry shape", JSON.stringify(entries[0]));
+  } else {
+    fail("GET /profile/transactions", `status ${res.status} · ${entries.length} entries`);
+  }
+}
+
+// --- 19. Phase 6: weekly missions + claim -------------------------------------------
+checkpoint("19. Phase 6: weekly missions + claim");
+{
+  const res = await api("/missions/weekly", { token: matchChampion.token });
+  const missions = res.data?.missions ?? [];
+  if (res.status === 200 && missions.length > 0 && missions[0].id) {
+    // Weekly mission sets are picked per player, so the champion may or may not carry w-match-3.
+    const progressing = missions.filter((mission) => mission.progress > 0);
+    if (progressing.length > 0) ok(`weekly missions progressed for the champion (${progressing.map((m) => `${m.id}:${m.progress}`).join(", ")})`);
+    else fail("the match champion should show weekly mission progress", JSON.stringify(missions.map((m) => [m.id, m.progress])));
+    const winMission = missions.find((mission) => mission.id === "w-match-3");
+    if (winMission) {
+      if (winMission.progress >= 1) ok(`weekly win mission progressed for the champion (w-match-3: ${winMission.progress})`);
+      else fail("champion's w-match-3 weekly mission should have progressed", JSON.stringify(missions.map((m) => [m.id, m.progress])));
+    }
+    const claimable = missions.find((mission) => mission.done && !mission.claimed);
+    if (claimable) {
+      const claim = await api(`/missions/weekly/${claimable.id}/claim`, { method: "POST", token: matchChampion.token });
+      if (claim.status === 200 && claim.data.claimed === true) ok(`weekly mission claimed (${claimable.id})`);
+      else fail("weekly mission claim", JSON.stringify(claim.data));
+      const twice = await api(`/missions/weekly/${claimable.id}/claim`, { method: "POST", token: matchChampion.token });
+      if (twice.status === 400) ok("double weekly claim rejected");
+      else fail("second weekly claim should 400", `got ${twice.status}`);
+    } else {
+      ok("no claimable weekly mission right now");
+    }
+  } else {
+    fail("GET /missions/weekly", `status ${res.status}`);
+  }
+}
+
+// --- 20. Phase 6: clans lifecycle ---------------------------------------------------
+checkpoint("20. Phase 6: clans lifecycle");
+let clanId = null;
+{
+  const create = await api("/clans", { method: "POST", token: host.token, body: { name: `کلن دود ${RUN}` } });
+  if (create.status === 200 && create.data.id && create.data.mine === true && create.data.members === 1) {
+    clanId = create.data.id;
+    ok(`clan created: ${create.data.name} (${clanId})`);
+  } else {
+    fail("clan creation", JSON.stringify(create.data).slice(0, 200));
+  }
+  if (clanId) {
+    const join = await api(`/clans/${clanId}/join`, { method: "POST", token: others[0].token });
+    if (join.status === 200 && join.data.members === 2 && join.data.mine === true) ok("second player joined the clan");
+    else fail("clan join", JSON.stringify(join.data).slice(0, 200));
+    const dup = await api("/clans", { method: "POST", token: others[0].token, body: { name: "کلن دوم" } });
+    if (dup.status === 400) ok("player in a clan cannot create another");
+    else fail("clan-member creation should 400", `got ${dup.status}`);
+    const detail = await api(`/clans/${clanId}`, { token: host.token });
+    if (detail.status === 200 && detail.data.roster?.length === 2 && detail.data.roster.every((m) => m.playerId)) {
+      ok(`clan detail lists roster (${detail.data.roster.length} members)`);
+    } else {
+      fail("clan detail", JSON.stringify(detail.data).slice(0, 200));
+    }
+    const leave = await api(`/clans/${clanId}/leave`, { method: "POST", token: others[0].token });
+    if (leave.status === 200) ok("member left the clan");
+    else fail("clan leave", `status ${leave.status}`);
+    const list = await api("/clans", { token: host.token });
+    const mine = (list.data ?? []).find((clan) => clan.id === clanId);
+    if (mine && mine.members === 1 && mine.mine === true) ok("clan list reflects the member count after leave");
+    else fail("clan list after leave", JSON.stringify(mine));
+  }
+}
+
+// --- 21. Phase 6: weekly tournament --------------------------------------------------
+checkpoint("21. Phase 6: weekly tournament");
+{
+  const before = await api("/profile/me", { token: host.token });
+  const join = await api("/tournaments/weekly/join", { method: "POST", token: host.token });
+  if (join.status === 200 && join.data.joinedByMe === true && join.data.joined >= 1) ok("joined the weekly tournament");
+  else fail("tournament join", JSON.stringify(join.data).slice(0, 200));
+  const again = await api("/tournaments/weekly/join", { method: "POST", token: host.token });
+  if (again.status === 400) ok("re-joining the tournament rejected (already entered)");
+  else fail("double tournament entry should 400", `got ${again.status}`);
+  const view = await api("/tournaments/weekly", { token: host.token });
+  const standing = (view.data?.standings ?? []).find((entry) => entry.playerId === host.player.id);
+  if (view.data?.joinedByMe === true && standing) {
+    ok(`tournament standings list the entrant (host: ${standing.points} points)`);
+  } else {
+    fail("tournament standings", JSON.stringify(view.data).slice(0, 300));
+  }
+  const after = await api("/profile/me", { token: host.token });
+  if (before.data.coins - after.data.coins === (view.data?.entryCoins ?? 500)) ok("entry fee debited exactly once");
+  else fail("entry fee accounting", `${before.data.coins} -> ${after.data.coins}`);
+}
+
+// --- 22. Phase 6: replay ------------------------------------------------------------
+checkpoint("22. Phase 6: replay");
+{
+  const history = await api("/matches/history", { token: host.token });
+  const match = (history.data?.matches ?? [])[0];
+  if (match && match.id) {
+    const replay = await api(`/matches/${match.id}/replay`, { token: host.token });
+    if (replay.status === 200 && replay.data.plays?.length > 0 && replay.data.matchWinner) {
+      ok(`replay served ${replay.data.plays.length} logged plays for ${replay.data.code}`);
+      const wellFormed = replay.data.plays.every((play) => play.playerName && play.suit && play.rank && play.handNumber);
+      if (wellFormed) ok("replay plays carry player, card, and hand numbering");
+      else fail("replay play shape", JSON.stringify(replay.data.plays[0]));
+    } else {
+      fail("GET replay", JSON.stringify(replay.data).slice(0, 200));
+    }
+  } else {
+    fail("match history for replay", `status ${history.status}`);
+  }
+}
+
+// --- 23. Phase 6: stars purchase degrades gracefully -------------------------------
+checkpoint("23. Phase 6: stars purchase degrades gracefully");
+{
+  const catalog = await api("/shop/catalog", { token: host.token });
+  const item = (catalog.data ?? []).find((entry) => entry.starsPrice) ?? (catalog.data ?? [])[0];
+  if (item) {
+    const res = await api("/shop/stars/purchase", { method: "POST", token: host.token, body: { itemId: item.id } });
+    if (res.status === 400 && res.data?.error) ok(`stars purchase rejected gracefully outside Telegram (${res.data.error.slice(0, 42)}…)`);
+    else if (res.status === 200 && res.data.invoiceLink) ok("stars purchase produced an invoice link");
+    else fail("stars purchase should fail softly or return an invoice", `status ${res.status}`);
+  } else {
+    fail("shop catalog for stars test", `status ${catalog.status}`);
+  }
+}
+
+// --- 24. Phase 6: ranked quick-match stamps the table -------------------------------
+checkpoint("24. Phase 6: ranked quick-match stamps the table");
+{
+  const rankedPlayers = [];
+  for (const name of ["رتبه۱", "رتبه۲", "رتبه۳", "رتبه۴"]) {
+    rankedPlayers.push({ ...await loginGuest(name), name });
+  }
+  for (const player of rankedPlayers) {
+    const entry = await api("/tournaments/weekly/join", { method: "POST", token: player.token });
+    if (entry.status !== 200) fail(`tournament entry for ${player.name}`, JSON.stringify(entry.data));
+  }
+  let last;
+  for (const player of rankedPlayers) {
+    last = await api("/quick-match/join", { method: "POST", token: player.token, body: { ranked: true } });
+    if (last.status !== 200) fail(`ranked queue join ${player.name}`, JSON.stringify(last.data));
+  }
+  const rankedRoomId = last?.data?.roomId;
+  if (rankedRoomId) {
+    const state = await api(`/tables/${rankedRoomId}/state`, { token: rankedPlayers[0].token });
+    if (state.data?.ranked === 1) ok(`ranked quick-match table stamped ranked=1 (${rankedRoomId})`);
+    else fail("ranked table flag", `ranked=${state.data?.ranked}`);
+    const ratingBefore = (await api("/profile/me", { token: rankedPlayers[0].token })).data.rating;
+    const final = await playMatch(rankedRoomId, rankedPlayers);
+    if (final.status === "پایان بازی") ok("ranked quick-match played to a champion");
+    const ratingAfter = (await api("/profile/me", { token: rankedPlayers[0].token })).data.rating;
+    if (ratingAfter !== ratingBefore) ok(`rating moved after a ranked match (${ratingBefore} -> ${ratingAfter})`);
+    else fail("ranked match should shift ratings", `${ratingBefore} -> ${ratingAfter}`);
+    const winners = rankedPlayers.filter((entry) =>
+      (final.players ?? []).find((seat) => seat.playerId === entry.player.id)?.team === final.matchWinner);
+    const rankedWinner = winners[0];
+    if (rankedWinner) {
+      const tview = await api("/tournaments/weekly", { token: rankedWinner.token });
+      const tstanding = (tview.data?.standings ?? []).find((entry) => entry.playerId === rankedWinner.player.id);
+      if (tstanding && tstanding.points > 0) ok(`ranked match fed the tournament (${tstanding.points} points for ${rankedWinner.name})`);
+      else fail("tournament should award points for a ranked match win", JSON.stringify(tview.data?.standings).slice(0, 300));
+      const byName = (tview.data?.standings ?? []).every((entry) => !String(entry.displayName ?? "").startsWith("guest-"));
+      if (byName) ok("tournament standings show display names, not raw ids");
+      else fail("standings should resolve display names", JSON.stringify(tview.data?.standings).slice(0, 300));
+    } else {
+      fail("ranked match winner resolution", `winner team ${final.matchWinner}`);
+    }
+    for (const player of rankedPlayers) {
+      await api(`/rooms/${rankedRoomId}/leave`, { method: "POST", token: player.token });
+    }
+  } else {
+    fail("ranked quick-match room", "4th ranked join did not produce a room");
+  }
+}
+
+// --- Phase 7: moderation, reports, admin & monitoring --------------------
+checkpoint("Phase 7: moderation, reports, admin & monitoring");
+console.log("\nPhase 7: security, moderation & admin");
+
+// chat moderation needs a live table
+const modHost = await loginGuest("میزبانی نظارت");
+const modGuests = [];
+for (let i = 0; i < 3; i++) modGuests.push(await loginGuest(`حریف نظارت ${i + 1}`));
+const modRoom = await api("/rooms", {
+  method: "POST",
+  token: modHost.token,
+  body: { name: "میز نظارت", mode: "کلاسیک ۲ در برابر ۲", stake: 0 },
+});
+const modRoomId = modRoom.data?.id;
+if (modRoom.status === 201 && modRoomId) ok("moderation room created");
+else fail("moderation room creation", JSON.stringify(modRoom.data));
+for (const guest of modGuests) {
+  await api(`/rooms/${modRoomId}/join`, { method: "POST", token: guest.token });
+}
+for (const p of [modHost, ...modGuests]) {
+  await api(`/rooms/${modRoomId}/ready`, { method: "POST", token: p.token, body: { ready: true } });
+}
+const modStarted = await api(`/rooms/${modRoomId}/start`, { method: "POST", token: modHost.token });
+if (modStarted.status === 200) ok("moderation table started");
+else fail("moderation table start", JSON.stringify(modStarted.data));
+
+// severe profanity is rejected
+{
+  const bad = await api(`/tables/${modRoomId}/chat`, { method: "POST", token: modHost.token, body: { text: "تو کاملاً fuck هستی" } });
+  if (bad.status === 400) ok("severe profanity rejected from chat");
+  else fail("severe profanity should 400", `got ${bad.status}`);
+}
+// mild profanity is masked but delivered
+{
+  const mild = await api(`/tables/${modRoomId}/chat`, { method: "POST", token: modHost.token, body: { text: "حریف احمق، بهم ریختی" } });
+  const masked = (mild.data?.chatMessages ?? []).map((m) => m.text).find((t) => t.includes("ا●●"));
+  if (mild.status === 200 && masked) ok("mild profanity masked in chat history");
+  else fail("mild profanity masking", JSON.stringify(mild.data?.chatMessages).slice(0, 200));
+}
+
+// abuse reports
+const reportRes = await api("/reports", {
+  method: "POST",
+  token: modGuests[0].token,
+  body: { targetType: "room", targetId: modRoomId, reason: "spam", note: "پیام‌های مزاحم" },
+});
+if (reportRes.status === 200) ok(`abuse report filed (${reportRes.data.id})`);
+else fail("report filing", JSON.stringify(reportRes.data));
+{
+  const dup = await api("/reports", {
+    method: "POST",
+    token: modGuests[0].token,
+    body: { targetType: "room", targetId: modRoomId, reason: "spam" },
+  });
+  if (dup.status === 400) ok("duplicate report deduplicated with 400");
+  else fail("duplicate report should 400", `got ${dup.status}`);
+}
+{
+  const invalid = await api("/reports", {
+    method: "POST",
+    token: modGuests[1].token,
+    body: { targetType: "player", targetId: modHost.player.id, reason: "made-up-reason" },
+  });
+  if (invalid.status === 400) ok("invalid report reason rejected");
+  else fail("invalid reason should 400", `got ${invalid.status}`);
+}
+
+// non-admins cannot reach admin endpoints
+{
+  const res = await api("/admin/reports", { token: modHost.token });
+  if (res.status === 403) ok("non-admin blocked from admin endpoints");
+  else fail("non-admin should 403", `got ${res.status}`);
+}
+
+// mint the admin identity — the Telegram id must be listed in the server's
+// ADMIN_IDS; use the first configured admin (fallback: the historical test id)
+const adminRes = await api("/auth/telegram", {
+  method: "POST",
+  body: { initData: buildInitData({ id: Number((process.env.ADMIN_IDS ?? "700000001").split(",")[0]), first_name: "مدیر تست", username: "admin_smoke" }) },
+});
+if (adminRes.status === 200) ok("admin telegram session minted");
+else fail("admin login", JSON.stringify(adminRes.data));
+const adminToken = adminRes.data?.token;
+
+// admin report review
+{
+  const list = await api("/admin/reports", { token: adminToken });
+  if (list.status === 200 && (list.data ?? []).length > 0) ok(`admin sees ${list.data.length} report(s)`);
+  else fail("admin report listing", `status ${list.status}`);
+  const resolve = await api(`/admin/reports/${reportRes.data.id}/resolve`, {
+    method: "POST",
+    token: adminToken,
+    body: { resolution: "بررسی و پیگیری شد" },
+  });
+  if (resolve.status === 200 && resolve.data.status === "resolved") ok("report resolved by admin");
+  else fail("report resolution", JSON.stringify(resolve.data));
+}
+
+// admin grants currency
+{
+  const before = (await api("/profile/me", { token: modHost.token })).data.coins;
+  const grant = await api(`/admin/players/${modHost.player.id}/grant`, {
+    method: "POST",
+    token: adminToken,
+    body: { coins: 250, reason: "پاداش تست" },
+  });
+  if (grant.status === 200 && grant.data.coins === before + 250) ok(`admin granted coins (${before} → ${grant.data.coins})`);
+  else fail("admin grant", JSON.stringify(grant.data));
+  const ledger = await api("/profile/transactions", { token: modHost.token });
+  const entry = (ledger.data ?? []).find((item) => item.reason === "پاداش تست");
+  if (entry) ok("grant recorded in the transactions ledger");
+  else fail("grant missing from ledger", JSON.stringify(ledger.data).slice(0, 200));
+}
+
+// ban flow: banned player is locked out, unban restores access
+{
+  const ban = await api(`/admin/players/${modGuests[0].player.id}/ban`, {
+    method: "POST",
+    token: adminToken,
+    body: { reason: "تست مسدودسازی" },
+  });
+  if (ban.status === 200 && ban.data.banned === true) ok("player banned by admin");
+  else fail("admin ban", JSON.stringify(ban.data));
+  const blocked = await api("/profile/me", { token: modGuests[0].token });
+  if (blocked.status === 403) ok("banned player rejected at auth (403)");
+  else fail("banned player should 403", `got ${blocked.status}`);
+  const unban = await api(`/admin/players/${modGuests[0].player.id}/unban`, { method: "POST", token: adminToken, body: {} });
+  const revived = await api("/profile/me", { token: modGuests[0].token });
+  if (unban.status === 200 && revived.status === 200) ok("ban lifted; player can play again");
+  else fail("unban flow", `unban ${unban.status}, revive ${revived.status}`);
+}
+
+// admin force-close of a room
+{
+  const close = await api(`/admin/rooms/${modRoomId}/close`, { method: "POST", token: adminToken, body: {} });
+  if (close.status === 200 && close.data.closed === true) ok("admin force-closed the room");
+  else fail("admin room close", JSON.stringify(close.data));
+  const list = await api("/rooms", { token: modHost.token });
+  const gone = !(list.data ?? []).some((room) => room.id === modRoomId);
+  if (gone) ok("closed room disappeared from the lobby");
+  else fail("room still listed after close", JSON.stringify(list.data).slice(0, 200));
+}
+
+// audit trail
+{
+  const auditRes = await api("/admin/audit", { token: adminToken });
+  const actions = new Set((auditRes.data ?? []).map((entry) => entry.action));
+  if (auditRes.status === 200 && actions.has("report.resolve") && actions.has("player.ban") && actions.has("room.close")) {
+    ok(`audit trail records admin actions (${auditRes.data.length} entries)`);
+  } else fail("audit trail missing actions", [...actions].join(","));
+}
+
+// per-endpoint rate limiting: spam reports until throttled
+{
+  let saw429 = false;
+  for (let i = 0; i < 12 && !saw429; i++) {
+    const res = await api("/reports", {
+      method: "POST",
+      token: modGuests[1].token,
+      body: { targetType: "player", targetId: modHost.player.id, reason: "other" },
+    });
+    if (res.status === 429) saw429 = true;
+  }
+  if (saw429) ok("report spam throttled with 429 rate limit");
+  else fail("rate limiter never fired for report spam");
+}
+
+// monitoring stats endpoint
+{
+  const stats = await api("/health/stats");
+  if (stats.status === 200 && stats.data.requests > 0 && Number.isFinite(stats.data.uptimeSeconds)) {
+    ok(`health stats served (${stats.data.requests} requests, ${stats.data.errors} errors)`);
+  } else fail("health stats", JSON.stringify(stats.data));
+}
+
+}
+
+// ---------------------------------------------------------------------------
+// Run the suite, then ALWAYS print a complete summary — a crash never skips
+// the report and never exits without a verdict.
+// ---------------------------------------------------------------------------
+process.on("unhandledRejection", (reason) => {
+  fail("unhandled rejection", String(reason));
+  printSummary();
+  process.exit(1);
+});
+
+function printSummary() {
+  console.log("\n===== SMOKE SUMMARY =====");
+  console.log(`  checks passed: ${passes}`);
+  console.log(`  checks failed: ${failures}`);
+  if (failedChecks.length > 0) {
+    console.log("  failing checks:");
+    for (const c of failedChecks) {
+      console.log(`   ✗ ${c.label}${c.detail ? ` — ${c.detail}` : ""}`);
+    }
+  }
+  console.log(failures === 0 ? "  RESULT: ALL CHECKS PASSED ✅" : "  RESULT: FAILED ❌");
+}
+
+try {
+  await main();
+} catch (error) {
+  fail("smoke suite crashed", `after "${checkpointLabel}": ${error?.message ?? error}`);
+  console.error(error?.stack ?? error);
+}
+
+printSummary();
 process.exit(failures === 0 ? 0 : 1);

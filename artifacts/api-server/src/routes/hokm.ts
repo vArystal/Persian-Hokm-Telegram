@@ -5,6 +5,7 @@ import {
   hydrateAllMatches,
   hydrateRooms,
   initPersistence,
+  findProfile,
   listInventory,
   listPersistedProfiles,
   removeRoomMember,
@@ -14,11 +15,34 @@ import {
   saveRoom,
   saveSession,
   touchSession,
+  listReports,
+  listAudit,
+  findReport,
+  saveReport,
+  updateReport,
+  recordAudit,
+  type ReportSnapshot,
+  type AuditSnapshot,
 } from "../lib/persistence";
 import {
   AuthenticateGuestBody,
   AuthenticateTelegramBody,
   ClaimDailyRewardResponse,
+  ReportAbuseBody,
+  ReportAbuseResponse,
+  ListAbuseReportsResponse,
+  ResolveAbuseReportBody,
+  ResolveAbuseReportResponse,
+  CloseRoomAsAdminParams,
+  BanPlayerParams,
+  BanPlayerBody,
+  UnbanPlayerBody,
+  UnbanPlayerParams,
+  GrantCurrencyParams,
+  GrantCurrencyBody,
+  GrantCurrencyResponse,
+  ListAuditLogsResponse,
+  GetHealthStatsResponse,
   CreateRoomBody,
   CreateRoomResponse,
   GetDailyRewardResponse,
@@ -52,8 +76,68 @@ import {
   LeaveRoomParams,
   ChooseTrumpBody,
   ChooseTrumpParams,
+  AddFriendBody,
+  AddFriendResponse,
+  ClaimDailyMissionParams,
+  ClaimDailyMissionResponse,
+  ListDailyMissionsResponse,
+  ListMyAchievementsResponse,
+  ListMyFriendsResponse,
+  ListMyMatchHistoryResponse,
+  ListMyNotificationsResponse,
+  RemoveFriendParams,
+  CreateClanBody,
+  CreateClanResponse,
+  GetClanParams,
+  GetClanResponse,
+  GetMatchReplayParams,
+  GetMatchReplayResponse,
+  GetWeeklyTournamentResponse,
+  GetCurrentSeasonResponse,
+  InviteFriendToRoomBody,
+  InviteFriendToRoomParams,
+  JoinClanParams,
+  JoinClanResponse,
+  JoinQuickMatchBody,
+  JoinWeeklyTournamentResponse,
+  LeaveClanParams,
+  LeaveClanResponse,
+  ListClansResponse,
+  ListMyTransactionsResponse,
+  ListWeeklyMissionsResponse,
+  ClaimWeeklyMissionParams,
+  ClaimWeeklyMissionResponse,
+  PurchaseWithStarsBody,
+  PurchaseWithStarsResponse,
 } from "@workspace/api-zod";
-import { requireAuth, type AuthedRequest } from "../middlewares/auth";
+import {
+  awardTournamentPoints,
+  currentSeason,
+  joinTournament,
+  TOURNAMENT_ENTRY_COINS,
+  recordTransaction,
+  settleSeasonPrizes,
+  transactionsFor,
+  weeklyTournament,
+  type Season,
+} from "../lib/economy";
+import {
+  clanIdFor,
+  createClan,
+  getClan,
+  joinClan,
+  leaveClan,
+  addClanPoints,
+  listClans,
+} from "../lib/clans";
+import {
+  claimWeeklyMission,
+  weeklyMissions,
+} from "../lib/progression";
+import { requireAuth, requireAdmin, type AuthedRequest } from "../middlewares/auth";
+import { rateLimit, activeRateLimitProfile } from "../middlewares/rate-limit";
+import { moderateText } from "../lib/moderation";
+import { snapshot as statsSnapshot } from "../lib/stats";
 import { playerStore, type Player } from "../auth/players";
 import { createSessionToken } from "../auth/tokens";
 import { validateTelegramInitData } from "../auth/telegram";
@@ -73,6 +157,33 @@ import {
   viewFor,
   type MatchState,
 } from "../game/matches";
+import {
+  activeTimerCounts,
+  armTurnTimer,
+  cancelAllTimers,
+  cancelTurnTimer,
+  HAND_BREAK_MS,
+  initTimers,
+  scheduleNextHand,
+  TURN_TIMEOUT_MS,
+} from "../game/timers";
+import {
+  achievementsFor,
+  addFriendFor,
+  findMatchRecord,
+  claimMission,
+  dailyMissions,
+  evaluateAchievements,
+  friendIdsFor,
+  matchHistoryFor,
+  matchSummaryFor,
+  markNotificationsRead,
+  notificationsFor,
+  notify,
+  recordMatch,
+  removeFriendFor,
+  trackMission,
+} from "../lib/progression";
 import {
   hasFullBatch,
   isInQueue,
@@ -130,10 +241,10 @@ type DailyRewardState = {
 const DAILY_REWARD_COINS = [150, 200, 250, 300, 400, 500, 800];
 
 const shopItems = [
-  { id: "back-sheikh-lotfollah", name: "گنبد شیخ لطف‌الله", category: "پشت کارت", rarity: "افسانه‌ای", price: 70, currency: "gems", featured: true, description: "نقش کاشی‌کاری برای دستی که مثل موزه می‌درخشد." },
+  { id: "back-sheikh-lotfollah", name: "گنبد شیخ لطف‌الله", category: "پشت کارت", rarity: "افسانه‌ای", price: 70, currency: "gems", featured: true, description: "نقش کاشی‌کاری برای دستی که مثل موزه می‌درخشد.", starsPrice: 25 },
   { id: "table-kashan", name: "فرش کاشان", category: "میز", rarity: "کمیاب", price: 2200, currency: "coins", featured: true, description: "رنگ‌های گرم و حاشیه‌های اسلیمی برای میز شبانه." },
   { id: "frame-eslimi", name: "قاب اسلیمی طلایی", category: "قاب آواتار", rarity: "کمیاب", price: 45, currency: "gems", featured: false, description: "حاشیه‌ی طلایی دور نامت در میدان." },
-  { id: "effect-simorgh", name: "پرواز سیمرغ", category: "جشن کوت", rarity: "افسانه‌ای", price: 120, currency: "gems", featured: true, description: "پس از کوت، بال‌های سیمرغ روی میز باز می‌شود." },
+  { id: "effect-simorgh", name: "پرواز سیمرغ", category: "جشن کوت", rarity: "افسانه‌ای", price: 120, currency: "gems", featured: true, description: "پس از کوت، بال‌های سیمرغ روی میز باز می‌شود.", starsPrice: 50 },
   { id: "avatar-gordafarid", name: "گردآفرید", category: "آواتار", rarity: "حماسی", price: 3800, currency: "coins", featured: false, description: "یک قهرمان برای هر دست سخت." },
   { id: "chat-tea", name: "چایخانه‌ی رفیقانه", category: "حباب گفتگو", rarity: "معمولی", price: 500, currency: "coins", featured: false, description: "حبابی با حال‌وهوای استکان چای تازه‌دم." },
 ];
@@ -220,11 +331,43 @@ async function ownedItems(playerId: string): Promise<Set<string>> {
 export async function hydratePersistentState() {
   await initPersistence();
   rooms = await hydrateRooms([]);
+  await seedModerationState();
 
+  initTimers({
+    onMatchChange: (match) => broadcastMatch(match),
+    // A hand finished by a turn-timeout auto-play settles exactly like a
+    // manual play: hand rewards, then the next hand (only while the room
+    // is still full — otherwise the match pauses until players return).
+    onHandComplete: (match) => {
+      void (async () => {
+        await settleHand(match);
+        const room = rooms.find((item) => item.id === match.id);
+        if (room && room.members.length === room.maxPlayers) scheduleNextHand(match.id);
+        else cancelAllTimers(match.id);
+      })();
+    },
+    // A match finished entirely by timeouts: settle hand + match, tear
+    // timers down, and sync the room status so the lobby reflects the end.
+    onGameComplete: (match) => {
+      void (async () => {
+        await settleHand(match);
+        await settleMatch(match);
+        cancelAllTimers(match.id);
+        const room = rooms.find((item) => item.id === match.id);
+        if (room) {
+          room.status = "پایان بازی";
+          await persistRoom(room);
+          broadcastRoom(room.id, () => roomSnapshot(room));
+        }
+      })();
+    },
+  });
   const savedMatches = await hydrateAllMatches<MatchState>();
   for (const match of savedMatches) {
     restoreMatch(match);
     logger.info({ tableId: match.id, status: match.status }, "Restored persisted match");
+    if (match.status === "پایان دست" && !match.matchWinner) scheduleNextHand(match.id);
+    else if (match.status === "در انتظار حکم" || match.status === "در جریان") armTurnTimer(match);
   }
 
   const persistedPlayers = await listPersistedProfiles();
@@ -393,7 +536,7 @@ router.get("/rooms", requireAuth, (_req, res) => {
   res.json(ListRoomsResponse.parse(rooms.map(roomSnapshot)));
 });
 
-router.post("/rooms", requireAuth, async (req, res) => {
+router.post("/rooms", requireAuth, rateLimit({ name: "rooms.create", message: "میزی زیاد ساختی؛ کمی صبر کن." }), async (req, res) => {
   const request = req as AuthedRequest;
   const input = CreateRoomBody.parse(req.body);
   const player = request.player!;
@@ -444,6 +587,10 @@ router.post("/rooms/:roomId/join", requireAuth, async (req, res) => {
   }
   if (room.status === "در حال بازی" || room.players >= room.maxPlayers) {
     res.status(400).json({ error: "Room is full or already started" });
+    return;
+  }
+  if (room.stake > 0 && player.coins < room.stake) {
+    res.status(400).json({ error: "سکه کافی برای شرط این میز نداری." });
     return;
   }
   const takenSeats = new Set(room.members.map((member) => member.seat));
@@ -504,15 +651,33 @@ router.post("/rooms/:roomId/start", requireAuth, async (req, res) => {
     res.status(400).json({ error: "All four players must be ready before starting" });
     return;
   }
+  if (room.stake > 0) {
+    for (const member of room.members) {
+      const seated = await playerStore.get(member.playerId);
+      if (!seated || seated.coins < room.stake) {
+        res.status(400).json({ error: "سکه کافی برای شرط این میز نداری." });
+        return;
+      }
+    }
+    for (const member of room.members) {
+      const seated = await playerStore.get(member.playerId);
+      if (!seated) continue;
+      seated.coins -= room.stake;
+      await recordTransaction(seated, "coins", -room.stake, "شرط ورود به بازی");
+      await playerStore.persist(seated);
+    }
+  }
   const match = createMatch({
     tableId: room.id,
     roomName: room.name,
     code: room.code,
     mode: room.mode,
     stake: room.stake,
+    ranked: 0,
     members: room.members,
   });
   putMatch(match);
+  armTurnTimer(match);
   room.status = "در حال بازی";
   await persistRoom(room);
   pushActivity(`میز «${room.name}» شروع شد`);
@@ -534,7 +699,7 @@ router.post("/rooms/:roomId/leave", requireAuth, async (req, res) => {
     return;
   }
   const match = getMatch(room.id);
-  if (match && match.status !== "پایان دست") {
+  if (match && match.status !== "پایان دست" && match.status !== "پایان بازی") {
     res.status(400).json({ error: "بازی در جریان است؛ تا پایان دست نمی‌توانی خارج شوی." });
     return;
   }
@@ -552,6 +717,7 @@ router.post("/rooms/:roomId/leave", requireAuth, async (req, res) => {
   }
   if (room.members.length === 0) {
     rooms = rooms.filter((item) => item.id !== room.id);
+    cancelAllTimers(room.id);
     removeMatch(room.id);
     await deleteRoom(room.id);
     res.json({ ok: true });
@@ -601,6 +767,8 @@ router.get("/rankings", requireAuth, async (req, res) => {
     return true;
   });
 
+  // Real players first — by wins, then rating. Fixture names pad the board
+  // only while the arena has fewer real competitors.
   const fixtures = [
     { player: "سارا", title: "شاهنشاه", rating: 1840, wins: 306, trend: "up" },
     { player: "پارسا", title: "استاد بزرگ", rating: 1778, wins: 288, trend: "up" },
@@ -609,8 +777,8 @@ router.get("/rankings", requireAuth, async (req, res) => {
   ];
 
   const real = all
-    .filter((player) => player.rating > 0)
-    .sort((a, b) => b.rating - a.rating)
+    .filter((player) => player.wins > 0 || player.rating !== 1000)
+    .sort((a, b) => b.wins - a.wins || b.rating - a.rating)
     .map((player) => ({
       player: player.displayName,
       title: player.levelTitle,
@@ -620,7 +788,8 @@ router.get("/rankings", requireAuth, async (req, res) => {
     }));
 
   const merged = [...real, ...fixtures]
-    .sort((a, b) => b.rating - a.rating)
+    .filter((entry, index, list) => list.findIndex((item) => item.player === entry.player) === index)
+    .sort((a, b) => b.wins - a.wins || b.rating - a.rating)
     .slice(0, 12)
     .map((entry, index) => ({ rank: index + 1, ...entry }));
 
@@ -655,6 +824,7 @@ router.post("/rewards/daily", requireAuth, async (req, res) => {
     reward.claimed = true;
     reward.claimedDate = todayKey();
     player.coins += reward.rewardCoins;
+    await recordTransaction(player, "coins", reward.rewardCoins, "پاداش روزانه");
     dailyRewards.set(player.id, reward);
     await saveRewardState({ playerId: player.id, day: reward.day, claimedDate: reward.claimedDate });
     await saveProfile(player);
@@ -708,7 +878,7 @@ router.post("/tables/:tableId/play", requireAuth, async (req, res) => {
     return;
   }
   const player = request.player!;
-  const wasFinished = match.status === "پایان دست";
+  const wasHandOver = match.status === "پایان دست" || match.status === "پایان بازی";
   try {
     playCard(match, player.id, body.cardId);
   } catch (error) {
@@ -718,13 +888,24 @@ router.post("/tables/:tableId/play", requireAuth, async (req, res) => {
     }
     throw error;
   }
-  if (!wasFinished && match.status === "پایان دست" && match.winners) {
+  await trackMission(player.id, "trickPlayed");
+  if (!wasHandOver && (match.status === "پایان دست" || match.status === "پایان بازی") && match.winners) {
     await settleHand(match);
+  }
+  if (match.status === "پایان بازی" && match.matchWinner) {
+    await settleMatch(match);
+    cancelAllTimers(match.id);
+  } else if (match.status === "پایان دست") {
+    cancelTurnTimer(match.id);
+    const room = rooms.find((item) => item.id === params.tableId);
+    if (room && room.members.length === room.maxPlayers) scheduleNextHand(match.id);
+  } else {
+    armTurnTimer(match);
   }
   broadcastMatch(match);
   const room = rooms.find((item) => item.id === params.tableId);
   if (room) {
-    room.status = match.status;
+    room.status = match.status === "پایان بازی" ? "پایان بازی" : "در حال بازی";
     await persistRoom(room);
     broadcastRoom(room.id, () => roomSnapshot(room));
   }
@@ -749,6 +930,7 @@ router.post("/tables/:tableId/trump", requireAuth, (req, res) => {
     }
     throw error;
   }
+  armTurnTimer(match);
   broadcastMatch(match);
   res.json(GetTableStateResponse.parse(viewFor(match, request.player!.id, isOnline)));
 });
@@ -775,6 +957,7 @@ router.post("/tables/:tableId/rematch", requireAuth, (req, res) => {
     }
     throw error;
   }
+  armTurnTimer(match);
   const room = rooms.find((item) => item.id === params.tableId);
   if (room) {
     room.status = "در حال بازی";
@@ -788,20 +971,88 @@ router.post("/tables/:tableId/rematch", requireAuth, (req, res) => {
 async function settleHand(match: MatchState) {
   const winnerTeam = match.winners;
   if (!winnerTeam) return;
-  const isKoot =
-    (winnerTeam === "blue" && match.teamScores.blue === 13) ||
-    (winnerTeam === "red" && match.teamScores.red === 13);
   for (const seat of match.players) {
     const player = await playerStore.get(seat.playerId);
     if (!player) continue;
     const won = seat.team === winnerTeam;
-    const coins = won ? Math.max(match.stake, 100) + (isKoot ? 500 : 0) : 40;
-    player.coins += coins;
-    await playerStore.awardXp(player, won ? 120 : 30);
+    const handCoins = won ? 40 : 10;
+    player.coins += handCoins;
+    await recordTransaction(player, "coins", handCoins, "پاداش پایان دست");
+    await playerStore.awardXp(player, won ? 50 : 15);
+    if (won) await trackMission(player.id, "handWon");
+  }
+  pushActivity(
+    `دست ${match.handNumber} از بازی «${match.roomName}» به تیم ${winnerTeam === "blue" ? "آبی" : "قرمز"} رسید`,
+  );
+}
+
+/** End-of-match payouts, stakes, history records, achievements, and notifications. */
+async function settleMatch(match: MatchState) {
+  const winnerTeam = match.matchWinner ?? match.winners;
+  if (!winnerTeam) return;
+  const season = currentSeason();
+  const eventMultiplier = season.eventMultiplier;
+  const loserHands = match.handsWon[winnerTeam === "blue" ? "red" : "blue"];
+  const isKoot = loserHands === 0;
+  const pot = match.stake > 0 ? match.stake * match.players.length : 0;
+  const winnerIds = match.players.filter((seat) => seat.team === winnerTeam).map((seat) => seat.playerId);
+  for (const seat of match.players) {
+    const player = await playerStore.get(seat.playerId);
+    if (!player) continue;
+    const won = seat.team === winnerTeam;
+    const matchCoins = (won ? 750 + (isKoot ? 500 : 0) : 60) * eventMultiplier;
+    player.coins += matchCoins;
+    await recordTransaction(player, "coins", matchCoins, won ? "پاداش برد بازی" : "پاداش مشارکت");
+    if (match.stake > 0 && won) {
+      const share = Math.floor(pot / 2);
+      player.coins += share;
+      await recordTransaction(player, "coins", share, "برنده‌ی شرط بازی");
+    }
+    await playerStore.awardXp(player, (won ? 400 : 150) * eventMultiplier);
     if (won) await playerStore.awardWin(player, isKoot);
     else await playerStore.awardLoss(player);
+    if (match.ranked === 1) {
+      const opponents = match.players.filter((candidate) => candidate.team !== seat.team);
+      const resolved = await Promise.all(opponents.map((opponent) => playerStore.get(opponent.playerId)));
+      const ratings = resolved.filter(Boolean).map((opponent) => opponent!.rating);
+      const avgOpponent = ratings.length ? ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length : player.rating;
+      const expected = 1 / (1 + 10 ** ((avgOpponent - player.rating) / 400));
+      const delta = Math.round(32 * ((won ? 1 : 0) - expected));
+      player.rating = Math.max(0, player.rating + delta);
+      await playerStore.persist(player);
+    }
+    if (won) await trackMission(player.id, "matchWon");
+    await evaluateAchievements(player, { matchWon: won });
+    await notify(
+      player.id,
+      "match",
+      won ? (isKoot ? "کوت! چه برتری‌ای!" : "بازی را بردی!") : "این بازی را باختی",
+      `میز «${match.roomName}» — ${match.handsWon.blue} به ${match.handsWon.red} در دست‌ها`,
+    );
   }
-  pushActivity(`دست «${match.roomName}» تمام شد؛ تیم ${winnerTeam === "blue" ? "آبی" : "قرمز"} برنده شد`);
+  await addClanPoints(winnerIds);
+  await awardTournamentPoints(season, winnerIds, match.handsWon[winnerTeam] * 2);
+  await recordMatch({
+    id: `record-${match.id}-${Date.now()}`,
+    tableId: match.id,
+    roomName: match.roomName,
+    mode: match.mode,
+    code: match.code,
+    bluePlayerIds: match.players.filter((seat) => seat.team === "blue").map((seat) => seat.playerId),
+    redPlayerIds: match.players.filter((seat) => seat.team === "red").map((seat) => seat.playerId),
+    playerNames: match.players.map((seat) => ({ playerId: seat.playerId, displayName: seat.name })),
+    handsBlue: match.handsWon.blue,
+    handsRed: match.handsWon.red,
+    winner: winnerTeam,
+    playedAt: new Date().toISOString(),
+    seasonId: season.id,
+    ranked: match.ranked,
+    stakeCoins: match.stake,
+    playLog: match.playLog,
+  });
+  pushActivity(
+    `بازی «${match.roomName}» تمام شد؛ تیم ${winnerTeam === "blue" ? "آبی" : "قرمز"} قهرمان شد (${match.handsWon.blue} - ${match.handsWon.red})`,
+  );
 }
 
 // --- Shop ------------------------------------------------------------------
@@ -816,7 +1067,7 @@ router.get("/shop/catalog", requireAuth, async (req, res) => {
   );
 });
 
-router.post("/shop/items/:itemId/purchase", requireAuth, async (req, res) => {
+router.post("/shop/items/:itemId/purchase", requireAuth, rateLimit({ name: "shop.purchase", message: "خریدهایت زیاد سریع است؛ کمی صبر کن." }), async (req, res) => {
   const request = req as AuthedRequest;
   const params = PurchaseShopItemParams.parse(req.params);
   const body = PurchaseShopItemBody.parse(req.body);
@@ -845,6 +1096,7 @@ router.post("/shop/items/:itemId/purchase", requireAuth, async (req, res) => {
   }
   if (body.currency === "coins") player.coins -= item.price;
   if (body.currency === "gems") player.gems -= item.price;
+  await recordTransaction(player, item.currency === "coins" ? "coins" : "gems", -item.price, `خرید ${item.name}`);
   owned.add(item.id);
   await saveInventoryItem(player.id, item.id);
   await saveProfile(player);
@@ -893,7 +1145,7 @@ function withinChatRate(playerId: string): boolean {
   return stamps.length <= CHAT_MAX_PER_WINDOW;
 }
 
-router.post("/tables/:tableId/chat", requireAuth, (req, res) => {
+router.post("/tables/:tableId/chat", requireAuth, async (req, res) => {
   const request = req as AuthedRequest;
   const params = GetTableStateParams.parse(req.params);
   const body = SendTableChatBody.parse(req.body);
@@ -916,8 +1168,14 @@ router.post("/tables/:tableId/chat", requireAuth, (req, res) => {
     res.status(429).json({ error: "آهسته‌تر! چند لحظه صبر کن و دوباره بنویس." });
     return;
   }
-  pushChat(match, player.id, player.displayName, text);
+  const moderated = moderateText(text);
+  if (moderated.blocked) {
+    res.status(400).json({ error: "پیام شما شامل الفاظ نامناسب است و ارسال نشد." });
+    return;
+  }
+  pushChat(match, player.id, player.displayName, moderated.text);
   putMatch(match);
+  await trackMission(player.id, "chatSent");
   broadcastMatch(match);
   res.json(SendTableChatResponse.parse(viewFor(match, player.id, isOnline)));
 });
@@ -961,9 +1219,11 @@ async function tryQuickMatch() {
       code: room.code,
       mode: room.mode,
       stake: room.stake,
+      ranked: batch.every((entry) => entry.ranked) ? 1 : 0,
       members: room.members,
     });
     putMatch(match);
+    armTurnTimer(match);
     await persistRoom(room);
     markMatched(batch.map((entry) => entry.playerId), room.id);
     pushActivity(`یک بازی سریع با کد ${room.code} شروع شد`);
@@ -973,15 +1233,19 @@ async function tryQuickMatch() {
   broadcastQueue();
 }
 
-router.post("/quick-match/join", requireAuth, async (req, res) => {
+router.post("/quick-match/join", requireAuth, rateLimit({ name: "quickMatch.join", message: "برای بازی سریع چند لحظه صبر کن." }), async (req, res) => {
   const request = req as AuthedRequest;
   const player = request.player!;
   if (rooms.some((room) => room.members.some((member) => member.playerId === player.id))) {
     res.status(400).json({ error: "اول از اتاق فعلی‌ات خارج شو." });
     return;
   }
-  joinQueue(player.id, player.displayName);
+  const body = JoinQuickMatchBody.safeParse(req.body ?? {});
+  const ranked = body.success ? !!body.data.ranked : false;
+  joinQueue(player.id, player.displayName, ranked);
   await tryQuickMatch();
+  await trackMission(player.id, "quickJoined");
+  await evaluateAchievements(player, { quickJoined: true });
   res.json(JoinQuickMatchResponse.parse(statusFor(player.id)));
 });
 
@@ -1007,6 +1271,397 @@ router.get("/quick-match/events", requireAuth, (req, res) => {
   });
 });
 
+// --- Progression: history, achievements, missions ---------------------------
+
+router.get("/matches/history", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const matches = await matchHistoryFor(request.player!.id);
+  const summary = await matchSummaryFor(request.player!.id);
+  res.json(ListMyMatchHistoryResponse.parse({ matches, summary }));
+});
+
+router.get("/profile/achievements", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  res.json(ListMyAchievementsResponse.parse(await achievementsFor(request.player!)));
+});
+
+router.get("/missions/daily", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const state = await dailyMissions(request.player!.id);
+  res.json(
+    ListDailyMissionsResponse.parse({
+      date: state.date,
+      missions: state.defs.map((def) => ({
+        id: def.id,
+        title: def.title,
+        description: def.description,
+        target: def.target,
+        progress: state.progress[def.id] ?? 0,
+        rewardCoins: def.rewardCoins,
+        claimed: state.claimed.includes(def.id),
+        done: (state.progress[def.id] ?? 0) >= def.target,
+      })),
+    }),
+  );
+});
+
+router.post("/missions/daily/:missionId/claim", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const params = ClaimDailyMissionParams.parse(req.params);
+  try {
+    const entry = await claimMission(request.player!, params.missionId);
+    res.json(ClaimDailyMissionResponse.parse(entry));
+  } catch (error) {
+    res.status(400).json({ error: (error as Error).message });
+  }
+});
+
+// --- Notifications --------------------------------------------------------------
+
+router.get("/notifications", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  res.json(ListMyNotificationsResponse.parse(await notificationsFor(request.player!.id)));
+});
+
+router.post("/notifications/read-all", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  await markNotificationsRead(request.player!.id);
+  res.json({ ok: true });
+});
+
+// --- Friends -------------------------------------------------------------------
+
+router.get("/friends", requireAuth, async (req, res) => {
+  const me = (req as AuthedRequest).player!;
+  const ids = await friendIdsFor(me.id);
+  const entries = [];
+  for (const id of ids) {
+    let player = await playerStore.get(id);
+    if (!player) {
+      const persisted = await findProfile(id);
+      if (persisted) player = { ...persisted, isGuest: id.startsWith("guest-"), createdAt: "" };
+    }
+    if (!player) continue;
+    entries.push({
+      playerId: id,
+      displayName: player.displayName,
+      level: player.level,
+      levelTitle: player.levelTitle,
+      rating: player.rating,
+      wins: player.wins,
+      online: isOnline(id),
+    });
+  }
+  res.json(ListMyFriendsResponse.parse(entries));
+});
+
+router.post("/friends", requireAuth, async (req, res) => {
+  const me = (req as AuthedRequest).player!;
+  const body = AddFriendBody.parse(req.body);
+  const query = (body.query ?? "").trim();
+  if (!query) {
+    res.status(400).json({ error: "نام یا شناسه بازیکن را بنویس." });
+    return;
+  }
+  if (query === me.displayName || query === me.id) {
+    res.status(400).json({ error: "خودت را نمی‌توانی به فهرست دوستان اضافه کنی." });
+    return;
+  }
+  // Exact id match wins; otherwise the first live player with that display name.
+  let target: Player | null =
+    playerStore.list().find((candidate) => candidate.id === query) ??
+    playerStore.list().find((candidate) => candidate.displayName === query) ??
+    null;
+  if (!target) {
+    const persisted = (await listPersistedProfiles()).find(
+      (candidate) => candidate.id === query || candidate.displayName === query,
+    );
+    if (persisted) target = { ...persisted, isGuest: persisted.id.startsWith("guest-"), createdAt: "" };
+  }
+  if (!target) {
+    res.status(400).json({ error: "بازیکنی با این نام پیدا نشد." });
+    return;
+  }
+  const existing = await friendIdsFor(me.id);
+  if (existing.includes(target.id)) {
+    res.status(400).json({ error: "این بازیکن از قبل دوستت است." });
+    return;
+  }
+  await addFriendFor(me.id, target.id);
+  await notify(target.id, "social", `${me.displayName} شما را به فهرست دوستانش اضافه کرد.`);
+  res.json(
+    AddFriendResponse.parse({
+      playerId: target.id,
+      displayName: target.displayName,
+      level: target.level,
+      levelTitle: target.levelTitle,
+      rating: target.rating,
+      wins: target.wins,
+      online: isOnline(target.id),
+    }),
+  );
+});
+
+router.delete("/friends/:playerId", requireAuth, async (req, res) => {
+  const me = (req as AuthedRequest).player!;
+  const params = RemoveFriendParams.parse(req.params);
+  await removeFriendFor(me.id, params.playerId);
+  res.json({ ok: true });
+});
+
+// --- Transactions ledger (Phase 6) -----------------------------------------
+router.get("/profile/transactions", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const entries = await transactionsFor(request.player!.id);
+  res.json(ListMyTransactionsResponse.parse(entries));
+});
+
+// --- Seasons (Phase 6) ------------------------------------------------------
+let activeSeasonId: string | null = null;
+
+router.get("/seasons/current", requireAuth, async (req, res) => {
+  const season = currentSeason();
+  if (activeSeasonId !== season.id) {
+    if (activeSeasonId) {
+      const previous: Season = { ...season, id: activeSeasonId, title: `فصل ${activeSeasonId.replace("season-", "")}` };
+      await settleSeasonPrizes(previous, (playerId) => playerStore.get(playerId));
+    }
+    activeSeasonId = season.id;
+  }
+  res.json(GetCurrentSeasonResponse.parse({
+    id: season.id,
+    title: season.title,
+    startsAt: season.startsAt,
+    endsAt: season.endsAt,
+    accent: season.accent,
+    eventTitle: season.eventTitle ?? undefined,
+    eventMultiplier: season.eventMultiplier,
+  }));
+});
+
+// --- Weekly missions (Phase 6) -----------------------------------------------
+router.get("/missions/weekly", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const state = await weeklyMissions(request.player!.id);
+  res.json(ListWeeklyMissionsResponse.parse({
+    weekStart: state.week,
+    missions: state.defs.map((def) => ({
+      id: def.id,
+      title: def.title,
+      description: def.description,
+      target: def.target,
+      progress: state.progress[def.id] ?? 0,
+      rewardCoins: def.rewardCoins,
+      claimed: state.claimed.includes(def.id),
+      done: (state.progress[def.id] ?? 0) >= def.target,
+    })),
+  }));
+});
+
+router.post("/missions/weekly/:missionId/claim", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const params = ClaimWeeklyMissionParams.parse(req.params);
+  try {
+    const mission = await claimWeeklyMission(request.player!, params.missionId);
+    res.json(ClaimWeeklyMissionResponse.parse({
+      id: mission.id,
+      title: mission.title,
+      description: mission.description,
+      target: mission.target,
+      progress: mission.progress,
+      rewardCoins: mission.rewardCoins,
+      claimed: mission.claimed,
+      done: mission.done,
+    }));
+  } catch (error) {
+    res.status(400).json({ error: (error as Error).message });
+  }
+});
+
+// --- Clans (Phase 6) ---------------------------------------------------------
+router.get("/clans", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const clans = await listClans(request.player!.id);
+  res.json(ListClansResponse.parse(clans));
+});
+
+router.post("/clans", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const input = CreateClanBody.parse(req.body);
+  try {
+    const clan = await createClan(request.player!, input);
+    res.json(CreateClanResponse.parse({
+      id: clan.id,
+      name: clan.name,
+      badge: clan.badge,
+      description: clan.description,
+      members: clan.members,
+      points: clan.points,
+      mine: clan.mine,
+      roster: clan.roster,
+    }));
+  } catch (error) {
+    res.status(400).json({ error: (error as Error).message });
+  }
+});
+
+router.get("/clans/:clanId", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const params = GetClanParams.parse(req.params);
+  const clan = await getClan(params.clanId, (playerId) => playerStore.get(playerId), request.player!.id);
+  if (!clan) {
+    res.status(404).json({ error: "کلان پیدا نشد." });
+    return;
+  }
+  res.json(GetClanResponse.parse({
+    id: clan.id,
+    name: clan.name,
+    badge: clan.badge,
+    description: clan.description,
+    members: clan.members,
+    points: clan.points,
+    mine: clan.mine,
+    roster: clan.roster,
+  }));
+});
+
+router.post("/clans/:clanId/join", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const params = JoinClanParams.parse(req.params);
+  try {
+    const clan = await joinClan(request.player!, params.clanId, (playerId) => playerStore.get(playerId));
+    res.json(JoinClanResponse.parse({
+      id: clan.id,
+      name: clan.name,
+      badge: clan.badge,
+      description: clan.description,
+      members: clan.members,
+      points: clan.points,
+      mine: clan.mine,
+      roster: clan.roster,
+    }));
+  } catch (error) {
+    res.status(400).json({ error: (error as Error).message });
+  }
+});
+
+router.post("/clans/:clanId/leave", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const params = LeaveClanParams.parse(req.params);
+  try {
+    await leaveClan(request.player!, params.clanId);
+    res.json(LeaveClanResponse.parse({ ok: true }));
+  } catch (error) {
+    res.status(400).json({ error: (error as Error).message });
+  }
+});
+
+// --- Room invitations (Phase 6) ---------------------------------------------
+router.post("/rooms/:roomId/invite", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const params = InviteFriendToRoomParams.parse(req.params);
+  const body = InviteFriendToRoomBody.parse(req.body);
+  const player = request.player!;
+  const room = rooms.find((item) => item.id === params.roomId);
+  if (!room) {
+    res.status(404).json({ error: "Room not found" });
+    return;
+  }
+  if (!room.members.some((member) => member.playerId === player.id)) {
+    res.status(400).json({ error: "عضو این میز نیستی." });
+    return;
+  }
+  if (room.players >= room.maxPlayers) {
+    res.status(400).json({ error: "این میز پُر است." });
+    return;
+  }
+  const friendIds = await friendIdsFor(player.id);
+  if (!friendIds.includes(body.friendId)) {
+    res.status(400).json({ error: "این بازیکن در فهرست دوستانت نیست." });
+    return;
+  }
+  await notify(body.friendId, "invite", `${player.displayName} به میز «${room.name}» دعوتت کرد`, `کد میز ${room.code} — از لابی وارد شو.`);
+  res.json({ ok: true });
+});
+
+// --- Match replay (Phase 6) ---------------------------------------------------
+router.get("/matches/:matchId/replay", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const params = GetMatchReplayParams.parse(req.params);
+  const record = await findMatchRecord(params.matchId);
+  if (!record) {
+    res.status(404).json({ error: "Match not found" });
+    return;
+  }
+  res.json(GetMatchReplayResponse.parse({
+    matchId: record.tableId,
+    code: record.code,
+    matchWinner: record.winner as "blue" | "red",
+    handsBlue: record.handsBlue,
+    handsRed: record.handsRed,
+    plays: record.playLog ?? [],
+  }));
+});
+
+// --- Weekly tournament (Phase 6) ---------------------------------------------
+const nameResolver = async (playerId: string): Promise<string | undefined> => (await playerStore.get(playerId))?.displayName;
+
+router.get("/tournaments/weekly", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const view = await weeklyTournament(request.player!.id, request.player!.displayName, currentSeason(), nameResolver);
+  res.json(GetWeeklyTournamentResponse.parse(view));
+});
+
+router.post("/tournaments/weekly/join", requireAuth, rateLimit({ name: "tournament.join", message: "درخواست تورنمنت زیاد است؛ کمی صبر کن." }), async (req, res) => {
+  const request = req as AuthedRequest;
+  const player = request.player!;
+  try {
+    const view = await joinTournament(player, currentSeason(), nameResolver);
+    await saveProfile(player);
+    await recordTransaction(player, "coins", -TOURNAMENT_ENTRY_COINS, "ورود به تورنمنت هفتگی");
+    res.json(JoinWeeklyTournamentResponse.parse(view));
+  } catch (error) {
+    res.status(400).json({ error: (error as Error).message });
+  }
+});
+
+// --- Telegram Stars purchases (Phase 6) --------------------------------------
+router.post("/shop/stars/purchase", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const body = PurchaseWithStarsBody.parse(req.body);
+  const item = shopItems.find((candidate) => candidate.id === body.itemId && candidate.starsPrice);
+  if (!item || !item.starsPrice) {
+    res.status(400).json({ error: "این آیتم با ستاره قابل خرید نیست." });
+    return;
+  }
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  if (!botToken) {
+    res.status(400).json({ error: "خرید با ستاره فقط درون اپلیکیشن تلگرام فعال است." });
+    return;
+  }
+  try {
+    const response = await fetch(`https://api.telegram.org/bot${botToken}/createInvoiceLink`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        title: item.name,
+        description: item.description,
+        payload: `shop:${item.id}:${request.player!.id}`,
+        currency: "XTR",
+        prices: [{ label: item.name, amount: item.starsPrice }],
+      }),
+    });
+    const data = (await response.json()) as { ok: boolean; result?: string; description?: string };
+    if (!data.ok || !data.result) {
+      res.status(400).json({ error: data.description ?? "ساخت فاکتور ستاره ناموفق بود." });
+      return;
+    }
+    res.json(PurchaseWithStarsResponse.parse({ invoiceLink: data.result, itemId: item.id }));
+  } catch {
+    res.status(400).json({ error: "ارتباط با تلگرام برقرار نشد." });
+  }
+});
+
 // --- Helper used by the Telegram bot ---------------------------------------
 
 export function describeOpenRooms(): string {
@@ -1017,6 +1672,181 @@ export function describeOpenRooms(): string {
     .map((room) => `• ${room.name} — ${room.players} از ${room.maxPlayers} بازیکن · کد ${room.code}`)
     .join("\n");
 }
+
+// --- Phase 7: abuse reports, admin controls, audit & monitoring ------------
+
+const abuseReportsStore: ReportSnapshot[] = [];
+const auditTrail: AuditSnapshot[] = [];
+
+/** Hydrate moderation state from the database (no-op in memory mode). */
+async function seedModerationState() {
+  const persistedReports = await listReports(200);
+  for (const entry of persistedReports.reverse()) abuseReportsStore.push(entry);
+  const persistedAudit = await listAudit(500);
+  for (const entry of persistedAudit.reverse()) auditTrail.push(entry);
+}
+
+async function audit(actorId: string, action: string, targetType: string, targetId: string, meta: Record<string, unknown> = {}) {
+  const entry: AuditSnapshot = {
+    id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    actorId,
+    action,
+    targetType,
+    targetId,
+    meta,
+    createdAt: new Date().toISOString(),
+  };
+  auditTrail.unshift(entry);
+  if (auditTrail.length > 500) auditTrail.length = 500;
+  await recordAudit(entry);
+}
+
+router.post("/reports", requireAuth, rateLimit({ name: "reports.create", message: "گزارش‌های زیاد پشت هم مجاز نیست؛ کمی صبر کن." }), async (req, res) => {
+  const request = req as AuthedRequest;
+  const body = ReportAbuseBody.parse(req.body);
+  const player = request.player!;
+  const duplicate = abuseReportsStore.find(
+    (entry) =>
+      entry.reporterId === player.id &&
+      entry.targetType === body.targetType &&
+      entry.targetId === body.targetId &&
+      entry.status === "open",
+  );
+  if (duplicate) {
+    res.status(400).json({ error: "گزارش شما قبلاً ثبت شده و در حال بررسی است." });
+    return;
+  }
+  const entry: ReportSnapshot = {
+    id: `rep-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    reporterId: player.id,
+    targetType: body.targetType,
+    targetId: body.targetId,
+    reason: body.reason,
+    note: body.note ?? "",
+    status: "open",
+    resolution: "",
+    resolvedBy: null,
+    createdAt: new Date().toISOString(),
+    resolvedAt: null,
+  };
+  abuseReportsStore.unshift(entry);
+  if (abuseReportsStore.length > 500) abuseReportsStore.length = 500;
+  await saveReport(entry);
+  res.json(ReportAbuseResponse.parse(entry));
+});
+
+router.get("/admin/reports", requireAuth, requireAdmin, async (_req, res) => {
+  res.json(ListAbuseReportsResponse.parse(abuseReportsStore.slice(0, 100)));
+});
+
+router.post("/admin/reports/:reportId/resolve", requireAuth, requireAdmin, async (req, res) => {
+  const request = req as AuthedRequest;
+  const reportId = String(req.params["reportId"] ?? "");
+  const body = ResolveAbuseReportBody.parse(req.body);
+  const entry = abuseReportsStore.find((item) => item.id === reportId);
+  if (!entry) {
+    res.status(404).json({ error: "گزارش پیدا نشد." });
+    return;
+  }
+  entry.status = "resolved";
+  entry.resolution = body.resolution;
+  entry.resolvedBy = request.player!.id;
+  entry.resolvedAt = new Date().toISOString();
+  await updateReport(entry);
+  await audit(request.player!.id, "report.resolve", "report", entry.id, { resolution: body.resolution });
+  res.json(ResolveAbuseReportResponse.parse(entry));
+});
+
+router.post("/admin/rooms/:roomId/close", requireAuth, requireAdmin, async (req, res) => {
+  const request = req as AuthedRequest;
+  const parsed = CloseRoomAsAdminParams.parse(req.params);
+  const room = rooms.find((item) => item.id === parsed.roomId);
+  if (!room) {
+    res.status(404).json({ error: "میز پیدا نشد." });
+    return;
+  }
+  const memberIds = room.members.map((member) => member.playerId);
+  removeMatch(room.id);
+  cancelAllTimers(room.id);
+  rooms = rooms.filter((item) => item.id !== room.id);
+  await deleteRoom(room.id);
+  for (const memberId of memberIds) {
+    await notify(memberId, "room.closed", `میز «${room.name}» توسط مدیریت بسته شد`, "در صورت مشکل، با پشتیبانی تماس بگیرید.");
+  }
+  await audit(request.player!.id, "room.close", "room", room.id, { code: room.code, name: room.name });
+  res.json({ closed: true });
+});
+
+router.post("/admin/players/:playerId/ban", requireAuth, requireAdmin, async (req, res) => {
+  const request = req as AuthedRequest;
+  const parsed = BanPlayerParams.parse(req.params);
+  const body = BanPlayerBody.parse(req.body ?? {});
+  const player = await playerStore.setBanned(parsed.playerId, true);
+  if (!player) {
+    res.status(404).json({ error: "بازیکن پیدا نشد." });
+    return;
+  }
+  await notify(player.id, "account.banned", "حساب شما مسدود شد", body.reason ?? "");
+  await audit(request.player!.id, "player.ban", "player", player.id, { reason: body.reason ?? "" });
+  res.json({ banned: true });
+});
+
+router.post("/admin/players/:playerId/unban", requireAuth, requireAdmin, async (req, res) => {
+  const request = req as AuthedRequest;
+  const parsed = UnbanPlayerParams.parse(req.params);
+  const player = await playerStore.setBanned(parsed.playerId, false);
+  if (!player) {
+    res.status(404).json({ error: "بازیکن پیدا نشد." });
+    return;
+  }
+  await notify(player.id, "account.unbanned", "حساب شما بازگردانده شد", "خوش آمدی!");
+  await audit(request.player!.id, "player.unban", "player", player.id);
+  res.json({ banned: false });
+});
+
+router.post("/admin/players/:playerId/grant", requireAuth, requireAdmin, async (req, res) => {
+  const request = req as AuthedRequest;
+  const parsed = GrantCurrencyParams.parse(req.params);
+  const body = GrantCurrencyBody.parse(req.body ?? {});
+  let player: Player;
+  try {
+    player = await playerStore.touch(parsed.playerId);
+  } catch {
+    res.status(404).json({ error: "بازیکن پیدا نشد." });
+    return;
+  }
+  const coins = body.coins ?? 0;
+  const gems = body.gems ?? 0;
+  if (coins > 0) {
+    player.coins += coins;
+    await recordTransaction(player, "coins", coins, body.reason ?? "هدیه مدیریت");
+  }
+  if (gems > 0) {
+    player.gems += gems;
+    await recordTransaction(player, "gems", gems, body.reason ?? "هدیه مدیریت");
+  }
+  await playerStore.persist(player);
+  await notify(player.id, "admin.grant", "هدیه‌ای از طرف مدیریت دریافت کردی", `${coins} سکه و ${gems} الماس.`);
+  await audit(request.player!.id, "player.grant", "player", player.id, { coins, gems, reason: body.reason ?? "" });
+  res.json(GrantCurrencyResponse.parse({ coins: player.coins, gems: player.gems }));
+});
+
+router.get("/admin/audit", requireAuth, requireAdmin, async (_req, res) => {
+  res.json(ListAuditLogsResponse.parse(auditTrail.slice(0, 100)));
+});
+
+router.get("/health/stats", (_req, res) => {
+  res.json(
+    GetHealthStatsResponse.parse({
+      ...statsSnapshot({ openRooms: rooms.length, onlinePlayers: onlineCount() }),
+      activeTurnTimers: activeTimerCounts().turnTimers,
+      activeHandTimers: activeTimerCounts().handTimers,
+      rateLimitProfile: activeRateLimitProfile(),
+      turnTimeoutMs: TURN_TIMEOUT_MS,
+      handBreakMs: HAND_BREAK_MS,
+    }),
+  );
+});
 
 export { PlayCardResponse };
 

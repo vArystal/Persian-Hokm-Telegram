@@ -1,0 +1,99 @@
+import type { AuthedRequest } from "./auth";
+import type { Response, NextFunction } from "express";
+
+/**
+ * Sliding-window rate limiter. Returns an express middleware. When the
+ * bucket overflows, the request is rejected with 429 + Retry-After.
+ *
+ * Each rateLimit() invocation is a DIFFERENT budget (global, room-create,
+ * tournament join, …) — its bucket entries are namespaced so one limiter's
+ * window never counts toward another's.
+ */
+
+export type LimitName =
+  | "global"
+  | "rooms.create"
+  | "shop.purchase"
+  | "quickMatch.join"
+  | "tournament.join"
+  | "reports.create";
+
+export type RateLimitProfile = "production" | "test";
+
+/** Production budgets: realistic limits a real player should never hit. */
+const PRODUCTION_BUDGETS: Record<LimitName, { windowMs: number; max: number }> = {
+  global: { windowMs: 60_000, max: 600 },
+  "rooms.create": { windowMs: 60_000, max: 10 },
+  "shop.purchase": { windowMs: 60_000, max: 20 },
+  "quickMatch.join": { windowMs: 60_000, max: 15 },
+  "tournament.join": { windowMs: 60_000, max: 5 },
+  "reports.create": { windowMs: 60_000, max: 10 },
+};
+
+/**
+ * Test budgets (RATE_LIMIT_PROFILE=test): the harness's happy-path traffic
+ * (full hands, shop, tournaments, quick-match) is far denser than a real
+ * player's, so those budgets are relaxed. `reports.create` intentionally
+ * stays at the production value — the moderation suite deliberately trips
+ * it to prove the limiter fires.
+ */
+const TEST_BUDGETS: Record<LimitName, { windowMs: number; max: number }> = {
+  global: { windowMs: 60_000, max: 6000 },
+  "rooms.create": { windowMs: 60_000, max: 200 },
+  "shop.purchase": { windowMs: 60_000, max: 400 },
+  "quickMatch.join": { windowMs: 60_000, max: 300 },
+  "tournament.join": { windowMs: 60_000, max: 100 },
+  "reports.create": { windowMs: 60_000, max: 10 },
+};
+
+/** The active profile (production unless RATE_LIMIT_PROFILE=test). */
+export function activeRateLimitProfile(): RateLimitProfile {
+  return process.env["RATE_LIMIT_PROFILE"] === "test" ? "test" : "production";
+}
+
+/** Profile-aware budget for a named limiter. */
+export function budgetFor(name: LimitName): { windowMs: number; max: number } {
+  const table = activeRateLimitProfile() === "test" ? TEST_BUDGETS : PRODUCTION_BUDGETS;
+  const budget = { ...table[name] };
+  if (name === "global") {
+    budget.max = Number(process.env["RATE_LIMIT_GLOBAL_MAX"] ?? budget.max);
+  }
+  return budget;
+}
+
+type RateLimitOptions = {
+  /** which named budget this limiter enforces */
+  name: LimitName;
+  /** extract the bucket key from the request (defaults to player id) */
+  key?: (req: AuthedRequest) => string;
+  /** Persian rejection message */
+  message?: string;
+};
+
+const buckets = new Map<string, number[]>();
+let limiterSeq = 0;
+
+export function rateLimit(options: RateLimitOptions) {
+  const { name, key, message = "درخواست‌های شما زیاد سریع است؛ کمی صبر کنید." } = options;
+  const { windowMs, max } = budgetFor(name);
+  const namespace = `L${++limiterSeq}`;
+  const keyOf = key ?? ((req: AuthedRequest) => req.player?.id ?? "anon");
+
+  return (req: AuthedRequest, res: Response, next: NextFunction) => {
+    const key = `${namespace}:${name}:${keyOf(req)}`;
+    const now = Date.now();
+    const stamps = (buckets.get(key) ?? []).filter((stamp) => now - stamp < windowMs);
+    if (stamps.length >= max) {
+      res.status(429).set("Retry-After", String(Math.ceil(windowMs / 1000))).json({ error: message });
+      return;
+    }
+    stamps.push(now);
+    buckets.set(key, stamps);
+    next();
+  };
+}
+
+/** Test hook: clear all buckets. */
+export function resetRateLimits() {
+  buckets.clear();
+}

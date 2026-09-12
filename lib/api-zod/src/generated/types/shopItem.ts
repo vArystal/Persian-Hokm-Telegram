@@ -16,4 +16,5 @@ export interface ShopItem {
   owned: boolean;
   featured: boolean;
   description?: string;
+  starsPrice?: number;
 }

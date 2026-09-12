@@ -39,6 +39,7 @@ function freshProfile(id: string, displayName: string, handle: string): Player {
     wins: 0,
     koots: 0,
     streak: 0,
+    banned: false,
     isGuest: false,
     createdAt: new Date().toISOString(),
   };
@@ -107,6 +108,16 @@ export class PlayerStore {
     await saveProfile(player);
   }
 
+  /** Phase 7 moderation: ban/unban a player and persist the flag. */
+  async setBanned(playerId: string, banned: boolean): Promise<Player | null> {
+    const player = await this.get(playerId);
+    if (!player) return null;
+    player.banned = banned;
+    this.players.set(playerId, player);
+    await saveProfile(player);
+    return player;
+  }
+
   /** Apply XP/level progression to a player and persist. */
   async awardXp(player: Player, amount: number) {
     player.xp += amount;
@@ -150,3 +161,15 @@ export class PlayerStore {
 }
 
 export const playerStore = new PlayerStore();
+
+/** Phase 7 admin check: ADMIN_IDS env holds player ids or Telegram ids. */
+export function isAdminPlayer(player: { id: string }): boolean {
+  const raw = process.env["ADMIN_IDS"] ?? "";
+  const adminIds = raw
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  if (adminIds.length === 0) return false;
+  const telegramId = player.id.startsWith("tg-") ? player.id.slice(3) : null;
+  return adminIds.includes(player.id) || (telegramId !== null && adminIds.includes(telegramId));
+}

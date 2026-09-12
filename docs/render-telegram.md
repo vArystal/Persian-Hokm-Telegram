@@ -101,7 +101,7 @@ TELEGRAM_BOT_MODE=polling
 TELEGRAM_WEB_APP_URL=https://your-public-frontend.example
 ```
 
-The API must receive a `PORT` value. Vite also requires `BASE_PATH` and `PORT`. For persistence, also provide a PostgreSQL `DATABASE_URL`; the API automatically falls back to memory when it is absent.
+The API must receive a `PORT` value. Vite also requires `BASE_PATH` and `PORT`. For persistence, also provide a PostgreSQL `DATABASE_URL`; the API automatically falls back to memory when it is absent. Optional match tuning (defaults in parentheses): `TURN_TIMEOUT_MS` (30000 ms) per turn before the server auto-plays for an AFK player, `HAND_BREAK_MS` (5000 ms) pause between hands of the same match, and `HANDS_TO_WIN` (7) hands needed to win a match.
 
 ## 6. Deployment smoke checks
 
