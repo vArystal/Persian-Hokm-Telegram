@@ -24,7 +24,8 @@ ENV NODE_ENV=production \
     TELEGRAM_BOT_MODE=polling
 
 # The container listens on the platform-provided PORT.
-EXPOSE 8080
+ENV PORT=3000
+EXPOSE 3000
 
 # Migrate the database, then start the single-service API + frontend server.
 CMD ["sh", "-c", "node --enable-source-maps artifacts/api-server/dist/migrate.mjs && exec node --enable-source-maps artifacts/api-server/dist/index.mjs"]
