@@ -18,7 +18,7 @@ COPY . .
 # (lib/ packages are consumed from source; only these two have build steps).
 RUN pnpm install --frozen-lockfile --prefer-offline \
  && pnpm --filter @workspace/api-server run build \
- && pnpm --filter @workspace/hokm-arena run build
+ && PORT=3000 BASE_PATH=/ pnpm --filter @workspace/hokm-arena run build
 
 ENV NODE_ENV=production \
     TELEGRAM_BOT_MODE=polling
