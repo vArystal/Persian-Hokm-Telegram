@@ -1,0 +1,15 @@
+# Keep the build context small; speeds up builds and avoids cache-busting churn.
+# NOTE: do NOT exclude workspace packages (lib/, scripts/, artifacts/) —
+# pnpm install --frozen-lockfile requires every workspace package.json present.
+node_modules
+**/node_modules
+**/dist
+**/.cache
+**/tsconfig.tsbuildinfo
+.git
+.github
+coverage
+*.log
+.env
+.env.*
+*.zip

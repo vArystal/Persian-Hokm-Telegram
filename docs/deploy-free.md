@@ -2,7 +2,16 @@
 
 The whole game deploys on free tiers with **no credit card**. Two options:
 
-## Option A — Render Blueprint (recommended)
+## Option A — SnapDeploy single container (recommended — fully cardless)
+
+One free container runs the entire app (API + frontend in a single Node
+process, Dockerfile at the repo root). Step-by-step:
+**see [`snapdeploy.md`](snapdeploy.md)** — it is the current recommended path.
+
+> Render's API now requires billing info on the account before creating
+> services, so Option B below only works if that changes (or you add a card).
+
+## Option B — Render Blueprint (legacy)
 
 `render.yaml` already describes everything (API service + static frontend).
 
