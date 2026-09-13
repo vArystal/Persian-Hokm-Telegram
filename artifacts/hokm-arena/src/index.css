@@ -79,67 +79,67 @@
   --elevate-1: rgba(0, 0, 0, 0.03);
   --elevate-2: rgba(0, 0, 0, 0.08);
 
-  --background: 42 38% 94%;
+  --background: 44 42% 95%;
 
-  --foreground: 225 30% 18%;
+  --foreground: 205 48% 16%;
 
-  --border: 39 22% 84%;
+  --border: 41 28% 84%;
 
-  --card: 42 42% 97%;
+  --card: 45 50% 98%;
 
-  --card-foreground: 225 30% 18%;
+  --card-foreground: 205 48% 16%;
 
-  --card-border: 39 24% 86%;
+  --card-border: 41 28% 87%;
 
-  --sidebar: 225 34% 18%;
+  --sidebar: 205 62% 17%;
 
   --sidebar-foreground: 42 38% 94%;
 
-  --sidebar-border: 225 25% 27%;
+  --sidebar-border: 205 40% 24%;
 
-  --sidebar-primary: 38 66% 54%;
+  --sidebar-primary: 176 72% 42%;
 
-  --sidebar-primary-foreground: 225 34% 18%;
+  --sidebar-primary-foreground: 44 45% 96%;
 
-  --sidebar-accent: 225 26% 25%;
+  --sidebar-accent: 205 45% 24%;
 
   --sidebar-accent-foreground: 42 38% 94%;
 
-  --sidebar-ring: 38 66% 54%;
+  --sidebar-ring: 41 75% 53%;
 
-  --popover: 42 42% 97%;
+  --popover: 45 50% 98%;
 
-  --popover-foreground: 225 30% 18%;
+  --popover-foreground: 205 48% 16%;
 
-  --popover-border: 39 22% 84%;
+  --popover-border: 41 28% 84%;
 
-  --primary: 38 66% 54%;
+  --primary: 176 72% 36%;
 
-  --primary-foreground: 225 34% 18%;
+  --primary-foreground: 44 45% 96%;
 
-  --secondary: 225 24% 29%;
+  --secondary: 205 50% 27%;
 
   --secondary-foreground: 42 38% 94%;
 
-  --muted: 39 24% 89%;
+  --muted: 41 32% 89%;
 
-  --muted-foreground: 225 14% 48%;
+  --muted-foreground: 205 22% 44%;
 
-  --accent: 347 52% 64%;
+  --accent: 41 75% 53%;
 
-  --accent-foreground: 225 34% 18%;
+  --accent-foreground: 205 72% 15%;
 
   --destructive: 4 62% 54%;
 
   --destructive-foreground: 42 38% 94%;
 
-  --input: 39 22% 78%;
-  --ring: 38 66% 54%;
-  --chart-1: 38 66% 54%;
-  --chart-2: 347 52% 64%;
-  --chart-3: 160 28% 45%;
-  --chart-4: 225 34% 35%;
-  --chart-5: 27 67% 61%;
+  --input: 41 28% 76%;
+  --ring: 176 72% 36%;
+  --chart-1: 176 72% 36%;
+  --chart-2: 41 75% 53%;
+  --chart-3: 178 62% 45%;
+  --chart-4: 205 62% 30%;
+  --chart-5: 12 65% 55%;
 
   --app-font-sans: 'Vazirmatn', sans-serif;
   --app-font-serif: 'Yeseva One', Georgia, serif;
@@ -228,68 +228,68 @@
   --elevate-1: rgba(255, 255, 255, 0.04);
   --elevate-2: rgba(255, 255, 255, 0.09);
 
-  --background: 225 34% 13%;
+  --background: 205 52% 10%;
 
   --foreground: 42 38% 94%;
 
-  --border: 225 25% 27%;
+  --border: 205 38% 24%;
 
-  --card: 225 29% 18%;
+  --card: 205 46% 15%;
 
   --card-foreground: 42 38% 94%;
 
-  --card-border: 225 25% 27%;
+  --card-border: 205 38% 23%;
 
-  --sidebar: 225 37% 10%;
+  --sidebar: 206 58% 8%;
 
   --sidebar-foreground: 42 38% 94%;
 
-  --sidebar-border: 225 25% 20%;
+  --sidebar-border: 205 38% 18%;
 
-  --sidebar-primary: 38 66% 54%;
+  --sidebar-primary: 176 72% 42%;
 
-  --sidebar-primary-foreground: 225 34% 18%;
+  --sidebar-primary-foreground: 44 45% 96%;
 
-  --sidebar-accent: 225 28% 20%;
+  --sidebar-accent: 205 42% 18%;
 
   --sidebar-accent-foreground: 42 38% 94%;
 
-  --sidebar-ring: 38 66% 54%;
+  --sidebar-ring: 41 75% 53%;
 
-  --popover: 225 29% 18%;
+  --popover: 205 46% 15%;
 
   --popover-foreground: 42 38% 94%;
 
-  --popover-border: 225 25% 27%;
+  --popover-border: 205 38% 24%;
 
-  --primary: 38 66% 54%;
+  --primary: 176 72% 36%;
 
-  --primary-foreground: 225 34% 18%;
+  --primary-foreground: 44 45% 96%;
 
-  --secondary: 225 24% 29%;
+  --secondary: 205 50% 27%;
 
   --secondary-foreground: 42 38% 94%;
 
-  --muted: 225 24% 23%;
+  --muted: 205 36% 22%;
 
-  --muted-foreground: 225 12% 68%;
+  --muted-foreground: 205 18% 68%;
 
-  --accent: 347 52% 64%;
+  --accent: 41 75% 53%;
 
-  --accent-foreground: 225 34% 18%;
+  --accent-foreground: 205 72% 15%;
 
   --destructive: 4 62% 54%;
 
   --destructive-foreground: 42 38% 94%;
 
   /* Used as the border around inputs. Dark mode: Should be a border that is light enough to have high contrast when rendered on a --card background. More contrast than standard --border */
-  --input: 225 25% 32%;
-  --ring: 38 66% 54%;
-  --chart-1: 38 66% 54%;
-  --chart-2: 347 52% 64%;
-  --chart-3: 160 28% 45%;
-  --chart-4: 225 34% 50%;
-  --chart-5: 27 67% 61%;
+  --input: 205 34% 30%;
+  --ring: 176 72% 36%;
+  --chart-1: 176 72% 36%;
+  --chart-2: 41 75% 53%;
+  --chart-3: 178 62% 45%;
+  --chart-4: 205 55% 45%;
+  --chart-5: 12 65% 55%;
 
   --shadow-2xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0);
   --shadow-xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0);
@@ -451,7 +451,22 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 .playing-card { box-shadow: 0 14px 24px rgba(31, 39, 66, .16); transition: transform .2s ease, box-shadow .2s ease; }
 .playing-card:hover { transform: translateY(-9px) rotate(-1deg); box-shadow: 0 20px 28px rgba(31,39,66,.22); }
 .playing-card.selected { transform: translateY(-18px); outline: 3px solid hsl(var(--primary)); outline-offset: 2px; }
-.table-felt { background: radial-gradient(circle at 50% 45%, #456b60 0%, #274d48 62%, #1d3c3b 100%); box-shadow: inset 0 0 0 12px rgba(216,165,75,.12), inset 0 0 70px rgba(17,30,35,.52); }
+.table-felt {
+  background-image:
+    radial-gradient(circle at 50% 42%, #1f8f86 0%, #12615d 55%, #0f3d5c 100%),
+    radial-gradient(circle at center, rgba(224, 167, 46, .16) 1.3px, transparent 1.9px),
+    linear-gradient(45deg, rgba(240, 245, 240, .05) 25%, transparent 25%, transparent 75%, rgba(240, 245, 240, .05) 75%),
+    linear-gradient(-45deg, rgba(240, 245, 240, .05) 25%, transparent 25%, transparent 75%, rgba(240, 245, 240, .05) 75%);
+  background-size: auto, 26px 26px, 26px 26px, 26px 26px;
+  box-shadow: inset 0 0 0 12px rgba(224, 167, 46, .18), inset 0 0 70px rgba(8, 20, 30, .55);
+}
+.pattern-girih {
+  background-image:
+    radial-gradient(circle at center, rgba(224, 167, 46, .24) 1.4px, transparent 2px),
+    linear-gradient(45deg, rgba(26, 158, 150, .16) 25%, transparent 25%, transparent 75%, rgba(26, 158, 150, .16) 75%),
+    linear-gradient(-45deg, rgba(26, 158, 150, .16) 25%, transparent 25%, transparent 75%, rgba(26, 158, 150, .16) 75%);
+  background-size: 28px 28px, 28px 28px, 28px 28px;
+}
 .pattern-khatam { background-image: linear-gradient(135deg, rgba(255,255,255,.055) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.055) 50%, rgba(255,255,255,.055) 75%, transparent 75%); background-size: 16px 16px; }
 .scrollbar-thin::-webkit-scrollbar { width: 5px; height: 5px; }
 .scrollbar-thin::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 99px; }
@@ -504,10 +519,14 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 }
 /* Table felt skins */
 .table-felt[data-table-skin="table-kashan"] {
-  background:
-    radial-gradient(ellipse at 50% 50%, rgba(216,165,75,.16) 0%, transparent 62%),
-    radial-gradient(circle at 50% 45%, #8c3b2f 0%, #6d2a24 60%, #4e1c1a 100%);
-  box-shadow: inset 0 0 0 12px rgba(216,165,75,.22), inset 0 0 70px rgba(28,10,8,.55);
+  background-image:
+    radial-gradient(ellipse at 50% 50%, rgba(216, 165, 75, .18) 0%, transparent 62%),
+    radial-gradient(circle at 50% 45%, #8c3b2f 0%, #6d2a24 60%, #4e1c1a 100%),
+    radial-gradient(circle at center, rgba(224, 167, 46, .18) 1.3px, transparent 1.9px),
+    linear-gradient(45deg, rgba(240, 245, 240, .05) 25%, transparent 25%, transparent 75%, rgba(240, 245, 240, .05) 75%),
+    linear-gradient(-45deg, rgba(240, 245, 240, .05) 25%, transparent 25%, transparent 75%, rgba(240, 245, 240, .05) 75%);
+  background-size: auto, auto, 26px 26px, 26px 26px, 26px 26px;
+  box-shadow: inset 0 0 0 12px rgba(216, 165, 75, .24), inset 0 0 70px rgba(28, 10, 8, .55);
 }
 /* Avatar frame skins */
 [data-frame-skin="frame-eslimi"] > :first-child > :first-child {
@@ -519,3 +538,34 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
   color: #5b3a1e !important;
   border: 1px solid #d9b47a;
 }
+
+
+/* --- Phase 14: per-item shop previews (data-item-id on the card article) --- */
+[data-item-id="chat-tea"] .shop-item-preview {
+  background: linear-gradient(160deg, #f6e7c6 0%, #ecd6a4 100%) !important;
+  border-color: #d9b47a !important;
+}
+[data-item-id="back-sheikh-lotfollah"] .shop-item-preview {
+  background:
+    radial-gradient(circle at 50% 78%, #f3d27a 0%, #e8b84b 30%, transparent 31%),
+    radial-gradient(circle at 50% 40%, #1f6f79 0%, #14555e 55%, #0d3d45 100%) !important;
+  border-color: #f3d27a !important;
+}
+[data-item-id="table-kashan"] .shop-item-preview {
+  background: radial-gradient(circle at 50% 45%, #8c3b2f 0%, #6d2a24 60%, #4e1c1a 100%) !important;
+  border-color: #d8a54b !important;
+}
+[data-item-id="frame-eslimi"] .shop-item-preview {
+  border-color: #d4af37 !important;
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, .35);
+}
+[data-item-id="avatar-gordafarid"] .shop-item-preview {
+  background: linear-gradient(150deg, #f8e8ee 0%, #f2cdda 100%) !important;
+  border-color: #d98ba3 !important;
+}
+[data-item-id="celebration-firoozeh"] .shop-item-preview {
+  background: radial-gradient(circle at 50% 55%, #67e8d9 0%, #1a9e96 45%, #0f3d5c 100%) !important;
+  border-color: #e0a72e !important;
+}
+/* Girih lattice overlay for the shop screen hero */
+.pattern-girih.is-hero-overlay { opacity: .14; }
