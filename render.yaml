@@ -1,48 +1,26 @@
+# Single-service blueprint — ONE container serves API + frontend + bot.
+# (Supersedes the old api/web two-service split: the Dockerfile now builds
+# the SPA and the API serves it with SPA fallback, so a second service is
+# never needed. Two services would also fight over one Telegram bot token.)
 services:
   - type: web
-    name: hokm-arena-api
-    runtime: node
+    name: hokm-arena
+    runtime: docker
     plan: free
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @workspace/api-server run build
-    startCommand: pnpm --filter @workspace/api-server run migrate && pnpm --filter @workspace/api-server run start
+    dockerfilePath: ./Dockerfile
     healthCheckPath: /api/healthz
     envVars:
-      - key: NODE_VERSION
-        value: "24"
       - key: NODE_ENV
         value: production
       - key: TELEGRAM_BOT_MODE
         value: polling
-      - key: TELEGRAM_BOT_TOKEN
-        sync: false
-      - key: TELEGRAM_WEB_APP_URL
-        sync: false
       - key: DATABASE_URL
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
         sync: false
       - key: SESSION_SECRET
         generateValue: true
       - key: ADMIN_IDS
         sync: false
-
-  - type: web
-    name: hokm-arena-web
-    runtime: static
-    plan: free
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @workspace/hokm-arena run build
-    staticPublishPath: artifacts/hokm-arena/dist/public
-    envVars:
-      - key: NODE_VERSION
-        value: "24"
-      - key: BASE_PATH
-        value: /
-      - key: PORT
-        value: "10000"
-      - key: VITE_API_URL
-        fromService:
-          type: web
-          name: hokm-arena-api
-          property: host
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html
+      - key: TELEGRAM_WEB_APP_URL
+        sync: false
