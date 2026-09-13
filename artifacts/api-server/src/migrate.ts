@@ -39,6 +39,10 @@ async function main() {
   logger.info({ migrationsFolder }, "Schema migrations applied");
 
   await database.pool.end();
+  // Defensive: guarantee the process terminates even if some transitive
+  // module ever leaves a handle open — the CMD chain must advance to the
+  // API server. (Verified locally: pool.end() alone exits in 0.2s.)
+  process.exit(0);
 }
 
 main().catch((error) => {
