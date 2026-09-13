@@ -1421,6 +1421,9 @@ components:
         equippedChatBubble:
           type: [string, "null"]
           description: Equipped chat bubble cosmetic id (null = default skin)
+        equippedKootEffect:
+          type: [string, "null"]
+          description: Equipped koot celebration effect id (null = default celebration)
     LobbySummary:
       type: object
       required:
@@ -2036,7 +2039,7 @@ components:
             $ref: "#/components/schemas/ShopItem"
         equipped:
           type: object
-          required: [cardBack, table, frame, chatBubble]
+          required: [cardBack, table, frame, chatBubble, kootEffect]
           properties:
             cardBack:
               type: [string, "null"]
@@ -2045,5 +2048,7 @@ components:
             frame:
               type: [string, "null"]
             chatBubble:
+              type: [string, "null"]
+            kootEffect:
               type: [string, "null"]
 

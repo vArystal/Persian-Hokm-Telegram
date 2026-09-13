@@ -24,6 +24,7 @@ export type SessionPlayer = {
   equippedTable?: string | null;
   equippedFrame?: string | null;
   equippedChatBubble?: string | null;
+  equippedKootEffect?: string | null;
 };
 
 type AuthContextValue = {

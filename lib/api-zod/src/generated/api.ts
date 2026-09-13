@@ -37,7 +37,8 @@ export const AuthenticateTelegramResponse = zod.object({
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
-  "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)')
+  "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)'),
+  "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)')
 }),
   "isGuest": zod.boolean()
 })
@@ -73,7 +74,8 @@ export const AuthenticateGuestResponse = zod.object({
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
-  "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)')
+  "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)'),
+  "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)')
 }),
   "isGuest": zod.boolean()
 })
@@ -99,7 +101,8 @@ export const GetMySessionResponse = zod.object({
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
-  "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)')
+  "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)'),
+  "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)')
 })
 
 
@@ -313,7 +316,8 @@ export const EquipItemResponse = zod.object({
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
-  "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)')
+  "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)'),
+  "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)')
 })
 
 
@@ -337,7 +341,8 @@ export const GetMyInventoryResponse = zod.object({
   "cardBack": zod.string().nullable(),
   "table": zod.string().nullable(),
   "frame": zod.string().nullable(),
-  "chatBubble": zod.string().nullable()
+  "chatBubble": zod.string().nullable(),
+  "kootEffect": zod.string().nullable()
 })
 })
 
@@ -868,7 +873,8 @@ export const GetMyProfileResponse = zod.object({
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
-  "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)')
+  "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)'),
+  "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)')
 })
 
 

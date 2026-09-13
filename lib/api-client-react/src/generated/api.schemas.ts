@@ -162,6 +162,11 @@ export interface PlayerProfile {
      * @nullable
      */
   equippedChatBubble?: string | null;
+  /**
+     * Equipped koot celebration effect id (null = default celebration)
+     * @nullable
+     */
+  equippedKootEffect?: string | null;
 }
 
 export interface AuthSession {
@@ -622,6 +627,8 @@ export type InventoryResponseEquipped = {
   frame: string | null;
   /** @nullable */
   chatBubble: string | null;
+  /** @nullable */
+  kootEffect: string | null;
 };
 
 export interface InventoryResponse {

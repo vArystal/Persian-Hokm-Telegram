@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Link, Route, Switch, useLocation, useParams, Router as WouterRouter } from 'wouter';
 import {
@@ -640,12 +641,13 @@ function Rankings() {
     </Shell>;
 }
 
-const EQUIPPABLE_CATEGORIES = ['پشت کارت', 'میز', 'قاب آواتار', 'حباب گفتگو'];
-const EQUIP_SLOT_BY_CATEGORY: Record<string, 'cardBack' | 'table' | 'frame' | 'chatBubble'> = {
+const EQUIPPABLE_CATEGORIES = ['پشت کارت', 'میز', 'قاب آواتار', 'حباب گفتگو', 'جشن کوت'];
+const EQUIP_SLOT_BY_CATEGORY: Record<string, 'cardBack' | 'table' | 'frame' | 'chatBubble' | 'kootEffect'> = {
   'پشت کارت': 'cardBack',
   'میز': 'table',
   'قاب آواتار': 'frame',
   'حباب گفتگو': 'chatBubble',
+  'جشن کوت': 'kootEffect',
 };
 
 function Shop() {
@@ -741,6 +743,11 @@ function Table() {
   const rematchMutation = useRematchTable();
   const sendChat = useSendTableChat();
   const [selected, setSelected] = useState<string | null>(null);
+  // Phase 15 motion state: flying played card, trick sweep, koot celebration.
+  const prefersReducedMotion = useReducedMotion();
+  const [flyingCard, setFlyingCard] = useState<any>(null);
+  const [sweep, setSweep] = useState<{ cards: any[]; team: 'blue' | 'red' } | null>(null);
+  const trickWatch = useRef<{ trick: number; blue: number; red: number; cards: any[] } | null>(null);
   const [message, setMessage] = useState('');
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
   const table = tableQuery.data;
@@ -788,6 +795,30 @@ function Table() {
   const turnSecondsLeft = table?.turnStartedAt
     ? Math.max(0, 30 - Math.floor((clockNow - new Date(table.turnStartedAt).getTime()) / 1000))
     : null;
+  // Detect a completed trick (counter advanced with a full 4-card trick on
+  // screen) and sweep the played cards toward the team that took it.
+  useEffect(() => {
+    if (!table) {
+      trickWatch.current = null;
+      return;
+    }
+    const prev = trickWatch.current;
+    const current = {
+      trick: table.trick ?? 0,
+      blue: table.teamScores?.blue ?? 0,
+      red: table.teamScores?.red ?? 0,
+      cards: [...(table.currentTrick ?? [])],
+    };
+    if (prev && current.trick > prev.trick && prev.cards.length >= 4 && !prefersReducedMotion) {
+      const team: 'blue' | 'red' = current.blue > prev.blue ? 'blue' : 'red';
+      setSweep({ cards: prev.cards, team });
+    }
+    trickWatch.current = current;
+  }, [table, prefersReducedMotion]);
+  // A koot is a match that ended 7 hands to 0 (client-side, from state).
+  const kootTeam = table?.matchWinner
+    ? ((table.matchWinner === 'blue' ? (table.handsWon?.red ?? 0) : (table.handsWon?.blue ?? 0)) === 0 ? table.matchWinner : null)
+    : null;
   const hand = table?.hand ?? [];
   const isMyTurn = !!table && table.currentTurn === myId && table.status === 'در جریان';
   const matchOver = table?.status === 'پایان بازی';
@@ -802,6 +833,8 @@ function Table() {
     }
     const card = hand.find((item) => item.id === selected);
     if (!card) return;
+    // Lift-and-fly overlay only; the real state transition is untouched.
+    if (!prefersReducedMotion) setFlyingCard(card);
     playCard.mutate(
       { tableId: id, data: { cardId: card.id } },
       {
@@ -957,7 +990,18 @@ function Table() {
       )}
       {matchOver && (
         <div data-testid="celebration-overlay" className="celebrate-overlay pointer-events-none" aria-hidden="true">
-          {Array.from({ length: 18 }, (_, i) => <span key={i} className="celebrate-piece" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 6) * 0.18}s` }} />)}
+          {kootTeam ? (
+            <div className="absolute inset-0 flex items-center justify-center">
+              {equipped?.kootEffect === 'effect-simorgh' && !prefersReducedMotion && Array.from({ length: 18 }, (_, i) => {
+                const angle = (i / 18) * Math.PI * 2;
+                return <motion.span key={i} className="koot-feather" style={{ left: '50%', top: '44%' }} initial={{ opacity: 0, scale: 0.2, x: 0, y: 0 }} animate={{ opacity: [0, 1, 0], scale: [0.3, 1.2, 0.85], x: Math.cos(angle) * 260, y: Math.sin(angle) * 190, rotate: (i / 18) * 360 }} transition={{ duration: 1.7, ease: 'easeOut', delay: i * 0.015 }} />;
+              })}
+              <motion.div data-testid="koot-banner" className="koot-banner" initial={prefersReducedMotion ? false : { scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 220, damping: 15 }}>
+                <span className="font-display text-4xl">کوت!</span>
+                <span className="text-xs font-extrabold">۷ دست به صفر{equipped?.kootEffect === 'effect-simorgh' ? ' · پرواز سیمرغ' : ''}</span>
+              </motion.div>
+            </div>
+          ) : Array.from({ length: 18 }, (_, i) => <span key={i} className="celebrate-piece" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 6) * 0.18}s` }} />)}
         </div>
       )}
       {finished && !matchOver && (
@@ -982,6 +1026,20 @@ function Table() {
       <div className="grid gap-4 xl:grid-cols-[1fr_290px]">
         <section data-table-skin={equipped?.table ?? undefined} className="table-felt relative min-h-[650px] overflow-hidden rounded-[30px] border-8 border-[hsl(var(--primary)/.17)] p-4 text-[hsl(var(--sidebar-foreground))] sm:p-7">
           <div className="absolute left-1/2 top-1/2 h-[88%] w-[86%] -translate-x-1/2 -translate-y-1/2 rounded-[40%] border border-[hsl(var(--primary)/.2)]" />
+          <AnimatePresence>
+            {flyingCard && !prefersReducedMotion && (
+              <motion.div key={`fly-${flyingCard.id}`} className="pointer-events-none absolute bottom-28 left-1/2 z-20" initial={{ x: '-50%', y: 0, scale: 1, opacity: 1 }} animate={{ x: '-50%', y: -190, scale: 0.72, opacity: 0.85 }} exit={{ opacity: 0 }} transition={{ duration: 0.4, ease: 'easeOut' }} onAnimationComplete={() => setFlyingCard(null)}>
+                <div className={`flex h-[116px] w-[48px] flex-col items-center justify-between rounded-xl border-2 border-[hsl(var(--sidebar)/.18)] bg-[#fbf7ed] p-1.5 text-[#29304b] shadow-2xl ${flyingCard.color === 'red' ? 'text-[#b44d5e]' : ''}`}><span className="self-start text-[10px] font-extrabold">{flyingCard.rank}</span><span className="font-display text-base">{flyingCard.suit}</span><span className="self-end rotate-180 text-[9px] font-extrabold">{flyingCard.rank}</span></div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+          {sweep && (
+            <div className="pointer-events-none absolute bottom-20 left-1/2 z-20 -translate-x-1/2">
+              {sweep.cards.map((sweepCard, sweepIndex) => (
+                <motion.span key={sweepCard.id} className="absolute flex h-14 w-10 items-center justify-center rounded-lg border bg-[#fbf7ed] text-[10px] font-extrabold text-[#29304b] shadow-lg" style={{ right: `${sweepIndex * 14}px` }} initial={{ x: 0, y: 0, opacity: 0.95, rotate: 0 }} animate={{ x: sweep.team === 'blue' ? -300 : 300, y: -70, opacity: 0, rotate: sweep.team === 'blue' ? -35 : 35 }} transition={{ duration: 0.6, ease: [0.4, 0, 1, 1], delay: sweepIndex * 0.02 }} onAnimationComplete={sweepIndex === sweep.cards.length - 1 ? () => setSweep(null) : undefined}>{sweepCard.rank}</motion.span>
+              ))}
+            </div>
+          )}
           <div className="relative flex h-full min-h-[590px] flex-col items-center justify-between">
             {seatNode(seats.find((seat) => seat.position === 'top'))}
             {seatNode(seats.find((seat) => seat.position === 'right'))}

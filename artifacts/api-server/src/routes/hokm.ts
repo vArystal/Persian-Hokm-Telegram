@@ -440,6 +440,7 @@ function profileResponse(player: Player) {
     equippedTable: player.equippedTable ?? null,
     equippedFrame: player.equippedFrame ?? null,
     equippedChatBubble: player.equippedChatBubble ?? null,
+    equippedKootEffect: player.equippedKootEffect ?? null,
   });
 }
 
@@ -1125,11 +1126,12 @@ router.post("/shop/items/:itemId/purchase", requireAuth, rateLimit({ name: "shop
 // --- Equipped cosmetics ------------------------------------------------------
 
 /** Shop categories that map onto a profile equip slot. */
-const EQUIP_SLOTS: Record<string, "equippedCardBack" | "equippedTable" | "equippedFrame" | "equippedChatBubble"> = {
+const EQUIP_SLOTS: Record<string, "equippedCardBack" | "equippedTable" | "equippedFrame" | "equippedChatBubble" | "equippedKootEffect"> = {
   "پشت کارت": "equippedCardBack",
   "میز": "equippedTable",
   "قاب آواتار": "equippedFrame",
   "حباب گفتگو": "equippedChatBubble",
+  "جشن کوت": "equippedKootEffect",
 };
 
 router.post(
@@ -1173,6 +1175,7 @@ router.get("/profile/inventory", requireAuth, async (req, res) => {
         table: player.equippedTable ?? null,
         frame: player.equippedFrame ?? null,
         chatBubble: player.equippedChatBubble ?? null,
+        kootEffect: player.equippedKootEffect ?? null,
       },
     }),
   );

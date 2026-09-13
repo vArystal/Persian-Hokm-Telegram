@@ -20,6 +20,7 @@ export const playerProfiles = pgTable("player_profiles", {
   equippedTable: text("equipped_table"),
   equippedFrame: text("equipped_frame"),
   equippedChatBubble: text("equipped_chat_bubble"),
+  equippedKootEffect: text("equipped_koot_effect"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

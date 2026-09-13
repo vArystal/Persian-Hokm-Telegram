@@ -22,6 +22,7 @@ export type ProfileSnapshot = {
   equippedTable?: string | null;
   equippedFrame?: string | null;
   equippedChatBubble?: string | null;
+  equippedKootEffect?: string | null;
 };
 
 export type SessionSnapshot = {
@@ -217,6 +218,7 @@ export async function findProfile(playerId: string): Promise<ProfileSnapshot | n
       equippedTable: row.equippedTable ?? null,
       equippedFrame: row.equippedFrame ?? null,
       equippedChatBubble: row.equippedChatBubble ?? null,
+      equippedKootEffect: row.equippedKootEffect ?? null,
     };
   } catch (error) {
     logger.warn({ err: error }, "Profile lookup failed");
@@ -269,6 +271,7 @@ export async function saveProfile(profile: ProfileSnapshot) {
           equippedTable: profile.equippedTable ?? null,
           equippedFrame: profile.equippedFrame ?? null,
           equippedChatBubble: profile.equippedChatBubble ?? null,
+          equippedKootEffect: profile.equippedKootEffect ?? null,
           updatedAt: new Date(),
         },
       });

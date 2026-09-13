@@ -40,4 +40,9 @@ export interface PlayerProfile {
      * @nullable
      */
   equippedChatBubble?: string | null;
+  /**
+     * Equipped koot celebration effect id (null = default celebration)
+     * @nullable
+     */
+  equippedKootEffect?: string | null;
 }

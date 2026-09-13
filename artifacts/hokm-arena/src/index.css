@@ -503,7 +503,7 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 }
 .replay-card { display: inline-flex; align-items: center; gap: 2px; padding: 2px 7px; border-radius: 7px; background: hsl(var(--primary)/.12); color: hsl(var(--primary)); font-weight: 800; animation: trick-pop .32s cubic-bezier(.2,.9,.3,1.3) both; }
 @media (prefers-reduced-motion: reduce) {
-  .card-deal, .trick-card-pop, .trump-reveal, .celebrate-piece { animation: none; }
+  .card-deal, .trick-card-pop, .trump-reveal, .celebrate-piece, .koot-feather { animation: none; }
 }
 
 
@@ -569,3 +569,31 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 }
 /* Girih lattice overlay for the shop screen hero */
 .pattern-girih.is-hero-overlay { opacity: .14; }
+
+
+/* --- Phase 15: koot celebration (framer-motion driven) --- */
+.koot-feather {
+  position: absolute;
+  width: 10px;
+  height: 22px;
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: linear-gradient(180deg, #f3d27a 0%, #e0a72e 100%);
+  box-shadow: 0 0 12px rgba(224, 167, 46, .5);
+}
+.koot-feather:nth-child(2n) {
+  background: linear-gradient(180deg, #67e8d9 0%, #1a9e96 100%);
+  box-shadow: 0 0 12px rgba(26, 158, 150, .5);
+}
+.koot-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 22px 46px;
+  border-radius: 26px;
+  border: 3px solid #e0a72e;
+  background: radial-gradient(circle at 50% 40%, #14555e 0%, #0f3d5c 100%);
+  color: #f6e7c6;
+  text-align: center;
+  box-shadow: 0 0 60px rgba(224, 167, 46, .35);
+}
