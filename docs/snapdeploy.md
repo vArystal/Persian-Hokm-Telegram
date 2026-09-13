@@ -1,3 +1,5 @@
+<!-- SUPERSEDED: use docs/deploy.md for the current single-service deploy. -->
+
 # SnapDeploy Deployment Guide — Hokm Arena (single container)
 
 This is the **cardless** production path: one free SnapDeploy container runs the

@@ -1,3 +1,5 @@
+<!-- SUPERSEDED: use docs/deploy.md for the current single-service deploy. -->
+
 # Deploying Hokm Arena for Free — Runbook
 
 The whole game deploys on free tiers with **no credit card**. Two options:

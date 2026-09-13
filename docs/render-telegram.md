@@ -1,3 +1,5 @@
+<!-- SUPERSEDED: the two-service flow below is historical. Use docs/deploy.md — ONE service serves everything. -->
+
 # Render free-tier launch guide
 
 This project is prepared for a small free-tier demo with two Render services:
