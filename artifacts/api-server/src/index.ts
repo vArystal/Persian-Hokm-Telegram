@@ -3,6 +3,23 @@ import { logger } from "./lib/logger";
 import { startTelegramBot } from "./telegram/bot";
 import { hydratePersistentState } from "./routes/hokm";
 
+// --- Boot diagnostics: these lines must appear in any log stream ---
+console.error(
+  `[boot] api-server starting — pid=${process.pid} node=${process.version} NODE_ENV=${process.env.NODE_ENV ?? "unset"}`,
+);
+console.error(
+  `[boot] env check — PORT=${process.env.PORT ?? "MISSING"} DATABASE_URL=${process.env.DATABASE_URL ? "set" : "MISSING"} TELEGRAM_BOT_TOKEN=${process.env.TELEGRAM_BOT_TOKEN ? "set" : "MISSING"} SESSION_SECRET=${process.env.SESSION_SECRET ? "set" : "MISSING"}`,
+);
+
+process.on("unhandledRejection", (reason) => {
+  console.error("[boot] UNHANDLED REJECTION:", reason);
+  process.exit(1);
+});
+process.on("uncaughtException", (err) => {
+  console.error("[boot] UNCAUGHT EXCEPTION:", err);
+  process.exit(1);
+});
+
 const rawPort = process.env["PORT"];
 
 if (!rawPort) {
