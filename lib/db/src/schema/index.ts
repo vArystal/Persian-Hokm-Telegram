@@ -16,6 +16,10 @@ export const playerProfiles = pgTable("player_profiles", {
   koots: integer("koots").notNull().default(0),
   streak: integer("streak").notNull().default(0),
   banned: integer("banned").notNull().default(0),
+  equippedCardBack: text("equipped_card_back"),
+  equippedTable: text("equipped_table"),
+  equippedFrame: text("equipped_frame"),
+  equippedChatBubble: text("equipped_chat_bubble"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

@@ -20,6 +20,10 @@ export type SessionPlayer = {
   wins: number;
   koots: number;
   streak: number;
+  equippedCardBack?: string | null;
+  equippedTable?: string | null;
+  equippedFrame?: string | null;
+  equippedChatBubble?: string | null;
 };
 
 type AuthContextValue = {

@@ -20,4 +20,24 @@ export interface PlayerProfile {
   wins: number;
   koots: number;
   streak: number;
+  /**
+     * Equipped card back cosmetic id (null = default skin)
+     * @nullable
+     */
+  equippedCardBack?: string | null;
+  /**
+     * Equipped table felt cosmetic id (null = default skin)
+     * @nullable
+     */
+  equippedTable?: string | null;
+  /**
+     * Equipped avatar frame cosmetic id (null = default skin)
+     * @nullable
+     */
+  equippedFrame?: string | null;
+  /**
+     * Equipped chat bubble cosmetic id (null = default skin)
+     * @nullable
+     */
+  equippedChatBubble?: string | null;
 }

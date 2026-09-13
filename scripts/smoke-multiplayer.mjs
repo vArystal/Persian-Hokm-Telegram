@@ -1000,6 +1000,85 @@ const adminToken = adminRes.data?.token;
   } else fail("health stats", JSON.stringify(stats.data));
 }
 
+// --- Phase 13: equipped cosmetics — buy → equip → persist → 403 ------------
+checkpoint("Phase 13: equipped cosmetics");
+console.log("\nPhase 13: equipped cosmetics (buy → equip → persist → 403)");
+
+const shopper = await loginGuest("خریدار پوستکارت");
+
+// initial inventory: nothing owned, nothing equipped
+{
+  const inv = await api("/profile/inventory", { token: shopper.token });
+  const equipped = inv.data?.equipped ?? {};
+  const nothingEquipped = ["cardBack", "table", "frame", "chatBubble"].every((slot) => equipped[slot] == null);
+  const tea = (inv.data?.items ?? []).find((item) => item.id === "chat-tea");
+  if (inv.status === 200 && nothingEquipped && tea && tea.owned === false) {
+    ok("inventory lists catalog with nothing owned/equipped");
+  } else fail("inventory initial state", JSON.stringify(inv.data).slice(0, 200));
+}
+
+// equipping an unowned item is rejected with 403
+{
+  const denied = await api("/profile/equip", { method: "POST", token: shopper.token, body: { itemId: "back-sheikh-lotfollah" } });
+  if (denied.status === 403) ok("equipping unowned card back rejected with 403");
+  else fail("unowned equip should 403", `got ${denied.status}`);
+  const missing = await api("/profile/equip", { method: "POST", token: shopper.token, body: { itemId: "no-such-item" } });
+  if (missing.status === 400) ok("equipping unknown item rejected with 400");
+  else fail("unknown equip should 400", `got ${missing.status}`);
+}
+
+// buy the affordable bubble, then equip it
+{
+  const purchase = await api("/shop/items/chat-tea/purchase", { method: "POST", token: shopper.token, body: { currency: "coins" } });
+  if (purchase.status === 200 && purchase.data.coins === 0) ok("bought chat-tea with coins (500 → 0)");
+  else fail("chat-tea purchase", JSON.stringify(purchase.data));
+  const equip = await api("/profile/equip", { method: "POST", token: shopper.token, body: { itemId: "chat-tea" } });
+  if (equip.status === 200 && equip.data.equippedChatBubble === "chat-tea") ok("equipped chat-tea bubble");
+  else fail("chat-tea equip", JSON.stringify(equip.data));
+  const inv = await api("/profile/inventory", { token: shopper.token });
+  const tea = (inv.data?.items ?? []).find((item) => item.id === "chat-tea");
+  if (inv.data?.equipped?.chatBubble === "chat-tea" && tea?.owned === true) {
+    ok("inventory reflects owned + equipped bubble");
+  } else fail("inventory after equip", JSON.stringify(inv.data).slice(0, 200));
+}
+
+// equip persists across a reload (session re-validation, same stored token)
+{
+  const me = await api("/auth/me", { token: shopper.token });
+  if (me.status === 200 && me.data.equippedChatBubble === "chat-tea") ok("equip survives session reload (/auth/me)");
+  else fail("equip did not survive reload", JSON.stringify(me.data));
+}
+
+// owning + equipping back-sheikh-lotfollah shows up in the table state
+if (adminToken) {
+  const grant = await api(`/admin/players/${shopper.player.id}/grant`, { method: "POST", token: adminToken, body: { gems: 70, reason: "خرید پشت کارت تست" } });
+  const buy = await api("/shop/items/back-sheikh-lotfollah/purchase", { method: "POST", token: shopper.token, body: { currency: "gems" } });
+  const equip = await api("/profile/equip", { method: "POST", token: shopper.token, body: { itemId: "back-sheikh-lotfollah" } });
+  if (grant.status === 200 && buy.status === 200 && equip.status === 200 && equip.data.equippedCardBack === "back-sheikh-lotfollah") {
+    ok("bought + equipped back-sheikh-lotfollah (gems granted by admin)");
+  } else fail("card back buy/equip", `grant ${grant.status}, buy ${buy.status}, equip ${equip.status}`);
+
+  // seat the shopper at a fresh table and read the state response
+  const mates = [];
+  for (let i = 0; i < 3; i++) mates.push(await loginGuest(`هم‌بازی پوستکارت ${i + 1}`));
+  const room = await api("/rooms", { method: "POST", token: shopper.token, body: { name: "میز پوستکارت", mode: "کلاسیک ۲ در برابر ۲", stake: 0 } });
+  const roomId = room.data?.id;
+  if (room.status === 201 && roomId) ok("cosmetics table room created");
+  else fail("cosmetics room creation", JSON.stringify(room.data));
+  for (const mate of mates) await api(`/rooms/${roomId}/join`, { method: "POST", token: mate.token });
+  for (const p of [shopper, ...mates]) await api(`/rooms/${roomId}/ready`, { method: "POST", token: p.token, body: { ready: true } });
+  const started = await api(`/rooms/${roomId}/start`, { method: "POST", token: shopper.token });
+  if (started.status === 200) ok("cosmetics table started");
+  else fail("cosmetics table start", JSON.stringify(started.data));
+  const state = await api(`/tables/${roomId}/state`, { token: shopper.token });
+  const me = (state.data?.players ?? []).find((p) => p.playerId === shopper.player.id);
+  if (state.status === 200 && me?.equippedCardBack === "back-sheikh-lotfollah") {
+    ok("table state renders shopper with sheikh-lotfollah card back");
+  } else fail("card back missing from table state", JSON.stringify(me));
+} else {
+  console.log("  note: no admin token — skipping sheikh-lotfollah state check (needs TELEGRAM_BOT_TOKEN + ADMIN_IDS)");
+}
+
 }
 
 // ---------------------------------------------------------------------------

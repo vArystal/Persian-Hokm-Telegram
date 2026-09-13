@@ -39,6 +39,8 @@ export type MatchPlayer = {
   seat: number;
   team: "blue" | "red";
   isHakem: boolean;
+  /** Cosmetic card back this player has equipped (null = default). */
+  equippedCardBack?: string | null;
 };
 
 export type TableChatMessage = {
@@ -156,7 +158,7 @@ export function createMatch(input: {
   mode: string;
   stake: number;
   ranked?: number;
-  members: Array<{ playerId: string; displayName: string; seat: number }>;
+  members: Array<{ playerId: string; displayName: string; seat: number; equippedCardBack?: string | null }>;
   previousHakemSeat?: number;
 }): MatchState {
   if (input.members.length !== 4) {
@@ -172,6 +174,7 @@ export function createMatch(input: {
     seat: member.seat,
     team: index % 2 === 0 ? "blue" : "red",
     isHakem: index === hakemIndex,
+    equippedCardBack: member.equippedCardBack ?? null,
   }));
   const hakem = players[hakemIndex];
 
@@ -413,6 +416,7 @@ export function rematch(match: MatchState): MatchState {
     playerId: player.playerId,
     displayName: player.name,
     seat: player.seat,
+    equippedCardBack: player.equippedCardBack ?? null,
   }));
   const previousHakemSeat = match.players.find((player) => player.playerId === match.hakemId)?.seat;
   const fresh = createMatch({

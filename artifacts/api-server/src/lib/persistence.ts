@@ -17,6 +17,11 @@ export type ProfileSnapshot = {
   koots: number;
   streak: number;
   banned: boolean;
+  /** Equipped cosmetic ids (null = default skin). Mirrored to Postgres. */
+  equippedCardBack?: string | null;
+  equippedTable?: string | null;
+  equippedFrame?: string | null;
+  equippedChatBubble?: string | null;
 };
 
 export type SessionSnapshot = {
@@ -208,6 +213,10 @@ export async function findProfile(playerId: string): Promise<ProfileSnapshot | n
       koots: row.koots,
       streak: row.streak,
       banned: Boolean(row.banned),
+      equippedCardBack: row.equippedCardBack ?? null,
+      equippedTable: row.equippedTable ?? null,
+      equippedFrame: row.equippedFrame ?? null,
+      equippedChatBubble: row.equippedChatBubble ?? null,
     };
   } catch (error) {
     logger.warn({ err: error }, "Profile lookup failed");
@@ -256,6 +265,10 @@ export async function saveProfile(profile: ProfileSnapshot) {
           koots: profile.koots,
           streak: profile.streak,
           banned: profile.banned ? 1 : 0,
+          equippedCardBack: profile.equippedCardBack ?? null,
+          equippedTable: profile.equippedTable ?? null,
+          equippedFrame: profile.equippedFrame ?? null,
+          equippedChatBubble: profile.equippedChatBubble ?? null,
           updatedAt: new Date(),
         },
       });

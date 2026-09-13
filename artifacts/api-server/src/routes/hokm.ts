@@ -49,6 +49,9 @@ import {
   GetLobbySummaryResponse,
   GetMyProfileResponse,
   GetMySessionResponse,
+  EquipItemBody,
+  EquipItemResponse,
+  GetMyInventoryResponse,
   GetRoomParams,
   GetRoomResponse,
   GetTableStateParams,
@@ -433,6 +436,10 @@ function profileResponse(player: Player) {
     wins: player.wins,
     koots: player.koots,
     streak: player.streak,
+    equippedCardBack: player.equippedCardBack ?? null,
+    equippedTable: player.equippedTable ?? null,
+    equippedFrame: player.equippedFrame ?? null,
+    equippedChatBubble: player.equippedChatBubble ?? null,
   });
 }
 
@@ -674,7 +681,12 @@ router.post("/rooms/:roomId/start", requireAuth, async (req, res) => {
     mode: room.mode,
     stake: room.stake,
     ranked: 0,
-    members: room.members,
+    members: await Promise.all(
+      room.members.map(async (member) => ({
+        ...member,
+        equippedCardBack: (await playerStore.get(member.playerId))?.equippedCardBack ?? null,
+      })),
+    ),
   });
   putMatch(match);
   armTurnTimer(match);
@@ -1110,6 +1122,62 @@ router.post("/shop/items/:itemId/purchase", requireAuth, rateLimit({ name: "shop
   );
 });
 
+// --- Equipped cosmetics ------------------------------------------------------
+
+/** Shop categories that map onto a profile equip slot. */
+const EQUIP_SLOTS: Record<string, "equippedCardBack" | "equippedTable" | "equippedFrame" | "equippedChatBubble"> = {
+  "پشت کارت": "equippedCardBack",
+  "میز": "equippedTable",
+  "قاب آواتار": "equippedFrame",
+  "حباب گفتگو": "equippedChatBubble",
+};
+
+router.post(
+  "/profile/equip",
+  requireAuth,
+  rateLimit({ name: "profile.equip", message: "زیاد سریع لباس عوض نکن؛ کمی صبر کن." }),
+  async (req, res) => {
+    const request = req as AuthedRequest;
+    const body = EquipItemBody.parse(req.body);
+    const player = request.player!;
+    const item = shopItems.find((candidate) => candidate.id === body.itemId);
+    if (!item) {
+      res.status(400).json({ error: "Item not found" });
+      return;
+    }
+    const slot = EQUIP_SLOTS[item.category];
+    if (!slot) {
+      res.status(400).json({ error: "این آیتم قابل پوشیدن نیست." });
+      return;
+    }
+    const owned = await ownedItems(player.id);
+    if (!owned.has(item.id)) {
+      res.status(403).json({ error: "این آیتم مال تو نیست؛ اول آن را بخر." });
+      return;
+    }
+    player[slot] = item.id;
+    await saveProfile(player);
+    res.json(EquipItemResponse.parse(profileResponse(player)));
+  },
+);
+
+router.get("/profile/inventory", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const player = request.player!;
+  const owned = await ownedItems(player.id);
+  res.json(
+    GetMyInventoryResponse.parse({
+      items: shopItems.map((item) => ({ ...item, owned: owned.has(item.id) })),
+      equipped: {
+        cardBack: player.equippedCardBack ?? null,
+        table: player.equippedTable ?? null,
+        frame: player.equippedFrame ?? null,
+        chatBubble: player.equippedChatBubble ?? null,
+      },
+    }),
+  );
+});
+
 // --- Live tables (spectating) ----------------------------------------------
 
 router.get("/tables", requireAuth, (_req, res) => {
@@ -1220,7 +1288,12 @@ async function tryQuickMatch() {
       mode: room.mode,
       stake: room.stake,
       ranked: batch.every((entry) => entry.ranked) ? 1 : 0,
-      members: room.members,
+      members: await Promise.all(
+        room.members.map(async (member) => ({
+          ...member,
+          equippedCardBack: (await playerStore.get(member.playerId))?.equippedCardBack ?? null,
+        })),
+      ),
     });
     putMatch(match);
     armTurnTimer(match);

@@ -14,4 +14,9 @@ export interface TablePlayer {
   connected: boolean;
   isHakem: boolean;
   cardCount: number;
+  /**
+     * Cosmetic card back this player has equipped (null = default)
+     * @nullable
+     */
+  equippedCardBack?: string | null;
 }

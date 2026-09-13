@@ -34,6 +34,7 @@ import type {
   CurrencyGrantInput,
   DailyMissionsResponse,
   DailyReward,
+  EquipItemInput,
   ErrorResponse,
   FriendEntry,
   GameTableState,
@@ -42,6 +43,7 @@ import type {
   HealthStats,
   HealthStatus,
   HeartbeatResult,
+  InventoryResponse,
   InviteFriendBody,
   InviteFriendToRoom200,
   JoinQuickMatchBody,
@@ -828,6 +830,154 @@ export function useListMyMatchHistory<TData = Awaited<ReturnType<typeof listMyMa
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListMyMatchHistoryQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getEquipItemUrl = () => {
+
+
+
+
+  return `/api/profile/equip`
+}
+
+/**
+ * @summary Equip an owned cosmetic item onto its profile slot
+ */
+export const equipItem = async (equipItemInput: EquipItemInput, options?: Parameters<typeof customFetch>[1]): Promise<PlayerProfile> => {
+
+  return customFetch<PlayerProfile>(getEquipItemUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(equipItemInput)
+  }
+);}
+
+
+
+
+
+export const getEquipItemMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof equipItem>>, TError,{data: BodyType<EquipItemInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof equipItem>>, TError,{data: BodyType<EquipItemInput>}, TContext> => {
+
+const mutationKey = ['equipItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof equipItem>>, {data: BodyType<EquipItemInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  equipItem(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EquipItemMutationResult = NonNullable<Awaited<ReturnType<typeof equipItem>>>
+    export type EquipItemMutationBody = BodyType<EquipItemInput>
+    export type EquipItemMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Equip an owned cosmetic item onto its profile slot
+ */
+export const useEquipItem = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof equipItem>>, TError,{data: BodyType<EquipItemInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof equipItem>>,
+        TError,
+        {data: BodyType<EquipItemInput>},
+        TContext
+      > => {
+      return useMutation(getEquipItemMutationOptions(options));
+    }
+
+export const getGetMyInventoryUrl = () => {
+
+
+
+
+  return `/api/profile/inventory`
+}
+
+/**
+ * @summary List shop items with ownership plus the caller's equipped cosmetics
+ */
+export const getMyInventory = async ( options?: Parameters<typeof customFetch>[1]): Promise<InventoryResponse> => {
+
+  return customFetch<InventoryResponse>(getGetMyInventoryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyInventoryQueryKey = () => {
+    return [
+    `/api/profile/inventory`
+    ] as const;
+    }
+
+
+export const getGetMyInventoryQueryOptions = <TData = Awaited<ReturnType<typeof getMyInventory>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyInventory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyInventoryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyInventory>>> = ({ signal }) => getMyInventory({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyInventory>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMyInventoryQueryResult = NonNullable<Awaited<ReturnType<typeof getMyInventory>>>
+export type GetMyInventoryQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List shop items with ownership plus the caller's equipped cosmetics
+ */
+
+export function useGetMyInventory<TData = Awaited<ReturnType<typeof getMyInventory>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyInventory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMyInventoryQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

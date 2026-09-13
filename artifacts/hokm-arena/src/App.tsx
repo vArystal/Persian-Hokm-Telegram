@@ -12,6 +12,7 @@ import {
   getGetRoomQueryKey, getGetShopCatalogQueryKey, getGetTableStateQueryKey, getListRankingsQueryKey, getListRoomsQueryKey,
   useClaimDailyReward, useCreateRoom, useGetDailyReward, useGetLobbySummary,
   useGetMyProfile, useGetRoom, useGetShopCatalog, useGetTableState, useJoinRoom, useListRankings, useListRooms,
+  useGetMyInventory, useEquipItem, getGetMyInventoryQueryKey,
   useLeaveRoom, usePlayCard, usePurchaseShopItem, useRematchTable, useSetRoomReady, useStartRoom,
   useChooseTrump,
   useGetQuickMatchStatus, useJoinQuickMatch, useLeaveQuickMatch, useListLiveTables, useSendTableChat,
@@ -639,11 +640,21 @@ function Rankings() {
     </Shell>;
 }
 
+const EQUIPPABLE_CATEGORIES = ['پشت کارت', 'میز', 'قاب آواتار', 'حباب گفتگو'];
+const EQUIP_SLOT_BY_CATEGORY: Record<string, 'cardBack' | 'table' | 'frame' | 'chatBubble'> = {
+  'پشت کارت': 'cardBack',
+  'میز': 'table',
+  'قاب آواتار': 'frame',
+  'حباب گفتگو': 'chatBubble',
+};
+
 function Shop() {
   const catalogQuery = useGetShopCatalog();
   const profileQuery = useGetMyProfile();
   const purchase = usePurchaseShopItem();
   const starsPurchase = usePurchaseWithStars();
+  const inventoryQuery = useGetMyInventory({ query: { queryKey: getGetMyInventoryQueryKey(), staleTime: Infinity, gcTime: Infinity } as any });
+  const equip = useEquipItem();
   const queryClient = useQueryClient();
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
   const catalog = catalogQuery.data ?? [];
@@ -657,6 +668,23 @@ function Shop() {
       onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
     },
   );
+  const isEquipped = (item: any) => {
+    const slot = EQUIP_SLOT_BY_CATEGORY[item.category];
+    return !!slot && (inventoryQuery.data?.equipped as any)?.[slot] === item.id;
+  };
+  const equipItem = (item: any) => {
+    equip.mutate(
+      { data: { itemId: item.id } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetMyInventoryQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
+          setFeedback({ kind: 'success', message: `«${item.name}» پوشیده شد؛ از این پس میزت با آن دیده می‌شود.` });
+        },
+        onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
+      },
+    );
+  };
   const buy = (item: any) => {
     if (item.owned) {
       setFeedback({ kind: 'success', message: 'این آیتم از قبل در کلکسیون شماست.' });
@@ -681,7 +709,7 @@ function Shop() {
         <div className="flex items-center gap-2 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-3 text-xs font-bold"><Coins size={16} className="text-[hsl(var(--primary))]" /> {formatNumber(profileQuery.data?.coins)} <span className="mx-1 text-[hsl(var(--border))]">·</span><Gem size={16} className="text-[hsl(var(--accent))]" /> {formatNumber(profileQuery.data?.gems)}</div>
       </div>
       <section className="reveal-2 mb-7 rounded-[26px] bg-[hsl(var(--sidebar))] p-6 text-[hsl(var(--sidebar-foreground))] sm:p-8"><div className="pattern-khatam absolute opacity-10" /><div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><div className="mb-2 flex items-center gap-2 text-xs font-bold text-[hsl(var(--primary))]"><Sparkles size={15} /> انتخاب امروز</div><h2 className="font-display text-3xl">هر دست یک امضای تازه</h2><p className="mt-2 max-w-md text-sm leading-7 text-[hsl(var(--sidebar-foreground)/.6)]">آیتم‌های محدود امروز را بگیر تا میزت را از هر میز دیگری جدا کنی.</p></div><div className="flex items-center gap-2 text-xs text-[hsl(var(--sidebar-foreground)/.55)]"><CalendarDays size={15} /> تازه‌سازی در ۱۸ ساعت</div></div></section>
-      {catalogQuery.isLoading ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[1, 2, 3, 4, 5, 6].map((n) => <Skeleton key={n} className="h-64" />)}</div> : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{catalog.map((item: any) => <article key={item.id} className="group overflow-hidden rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-sm transition-transform hover:-translate-y-1"><div className={`relative flex h-36 items-center justify-center ${item.category === 'میز' ? 'table-felt' : 'bg-[hsl(var(--muted))]'}`}><div className="h-20 w-28 rounded-2xl border-2 border-[hsl(var(--primary)/.45)] bg-[hsl(var(--sidebar)/.75)] shadow-xl transition-transform group-hover:rotate-3 group-hover:scale-105">{item.category === 'پشت کارت' && <div className="pattern-khatam h-full rounded-2xl opacity-70" />}{item.category !== 'پشت کارت' && <div className="flex h-full items-center justify-center text-[hsl(var(--primary))]"><Crown size={34} strokeWidth={1.2} /></div>}</div><div className="absolute right-3 top-3 rounded-lg bg-[hsl(var(--card)/.88)] px-2 py-1 text-[9px] font-bold text-[hsl(var(--accent))]">{item.rarity}</div>{item.featured && <div className="absolute left-3 top-3 rounded-lg bg-[hsl(var(--primary))] px-2 py-1 text-[9px] font-extrabold text-[hsl(var(--primary-foreground))]">انتخاب امروز</div>}</div><div className="p-4"><div className="text-[10px] font-bold text-[hsl(var(--muted-foreground))]">{item.category}</div><h2 className="mt-1 text-sm font-extrabold">{item.name}</h2><p className="mt-2 min-h-10 text-xs leading-5 text-[hsl(var(--muted-foreground))]">{item.description}</p><div className="mt-4 flex items-center justify-between gap-3 border-t border-[hsl(var(--border))] pt-3"><div className="flex items-center gap-1.5 text-sm font-extrabold">{item.currency === 'gems' ? <Gem size={15} className="text-[hsl(var(--accent))]" /> : <Coins size={15} className="text-[hsl(var(--primary))]" />}{formatNumber(item.price)}{item.starsPrice && <span className="flex items-center gap-1 text-[10px] font-bold text-[hsl(var(--muted-foreground))]">یا <Star size={11} className="fill-amber-400 text-amber-500" /> {formatNumber(item.starsPrice)}</span>}</div><div className="flex items-center gap-2">{item.starsPrice && !item.owned && <button data-testid={`button-buy-stars-${item.id}`} disabled={starsPurchase.isPending} onClick={() => buyWithStars(item)} className="flex items-center gap-1 rounded-xl border border-amber-400/60 bg-amber-50 px-2.5 py-2 text-[10px] font-extrabold text-amber-700 disabled:opacity-50 dark:bg-amber-950 dark:text-amber-300"><Star size={12} className="fill-amber-400 text-amber-500" /> ستاره</button>}<button data-testid={`button-buy-${item.id}`} disabled={purchase.isPending || item.owned} onClick={() => buy(item)} className="rounded-xl bg-[hsl(var(--primary))] px-3 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:cursor-not-allowed disabled:opacity-45">{item.owned ? 'در کلکسیون' : purchase.isPending ? 'در حال ثبت...' : 'افزودن'}</button></div></div></div></article>)}</div>}
+      {catalogQuery.isLoading ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[1, 2, 3, 4, 5, 6].map((n) => <Skeleton key={n} className="h-64" />)}</div> : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{catalog.map((item: any) => <article key={item.id} className="group overflow-hidden rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-sm transition-transform hover:-translate-y-1"><div className={`relative flex h-36 items-center justify-center ${item.category === 'میز' ? 'table-felt' : 'bg-[hsl(var(--muted))]'}`}><div className="h-20 w-28 rounded-2xl border-2 border-[hsl(var(--primary)/.45)] bg-[hsl(var(--sidebar)/.75)] shadow-xl transition-transform group-hover:rotate-3 group-hover:scale-105">{item.category === 'پشت کارت' && <div className="pattern-khatam h-full rounded-2xl opacity-70" />}{item.category !== 'پشت کارت' && <div className="flex h-full items-center justify-center text-[hsl(var(--primary))]"><Crown size={34} strokeWidth={1.2} /></div>}</div><div className="absolute right-3 top-3 rounded-lg bg-[hsl(var(--card)/.88)] px-2 py-1 text-[9px] font-bold text-[hsl(var(--accent))]">{item.rarity}</div>{item.featured && <div className="absolute left-3 top-3 rounded-lg bg-[hsl(var(--primary))] px-2 py-1 text-[9px] font-extrabold text-[hsl(var(--primary-foreground))]">انتخاب امروز</div>}</div><div className="p-4"><div className="text-[10px] font-bold text-[hsl(var(--muted-foreground))]">{item.category}</div><h2 className="mt-1 text-sm font-extrabold">{item.name}</h2><p className="mt-2 min-h-10 text-xs leading-5 text-[hsl(var(--muted-foreground))]">{item.description}</p><div className="mt-4 flex items-center justify-between gap-3 border-t border-[hsl(var(--border))] pt-3"><div className="flex items-center gap-1.5 text-sm font-extrabold">{item.currency === 'gems' ? <Gem size={15} className="text-[hsl(var(--accent))]" /> : <Coins size={15} className="text-[hsl(var(--primary))]" />}{formatNumber(item.price)}{item.starsPrice && <span className="flex items-center gap-1 text-[10px] font-bold text-[hsl(var(--muted-foreground))]">یا <Star size={11} className="fill-amber-400 text-amber-500" /> {formatNumber(item.starsPrice)}</span>}</div><div className="flex items-center gap-2">{item.starsPrice && !item.owned && <button data-testid={`button-buy-stars-${item.id}`} disabled={starsPurchase.isPending} onClick={() => buyWithStars(item)} className="flex items-center gap-1 rounded-xl border border-amber-400/60 bg-amber-50 px-2.5 py-2 text-[10px] font-extrabold text-amber-700 disabled:opacity-50 dark:bg-amber-950 dark:text-amber-300"><Star size={12} className="fill-amber-400 text-amber-500" /> ستاره</button>}<button data-testid={`button-buy-${item.id}`} disabled={purchase.isPending || item.owned} onClick={() => buy(item)} className="rounded-xl bg-[hsl(var(--primary))] px-3 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:cursor-not-allowed disabled:opacity-45">{item.owned ? 'در کلکسیون' : purchase.isPending ? 'در حال ثبت...' : 'افزودن'}</button>{item.owned && EQUIPPABLE_CATEGORIES.includes(item.category) && <button data-testid={`button-equip-${item.id}`} disabled={equip.isPending || isEquipped(item)} onClick={() => equipItem(item)} className="rounded-xl border border-[hsl(var(--accent)/.5)] bg-[hsl(var(--accent)/.12)] px-3 py-2 text-xs font-extrabold text-[hsl(var(--accent))] disabled:cursor-not-allowed disabled:opacity-60">{isEquipped(item) ? '✓ پوشیده' : equip.isPending ? '...' : 'پوشیدن'}</button>}</div></div></div></article>)}</div>}
       {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
     </Shell>
   );
@@ -696,6 +724,7 @@ type SeatView = {
   cardCount: number;
   position: 'bottom' | 'right' | 'top' | 'left';
   isMe: boolean;
+  equippedCardBack: string | null;
 };
 
 function Table() {
@@ -704,6 +733,9 @@ function Table() {
   const { player } = useAuth();
   const queryClient = useQueryClient();
   const tableQuery = useGetTableState(id);
+  // Cosmetics are fetched once per session and cached for its lifetime.
+  const inventoryQuery = useGetMyInventory({ query: { queryKey: getGetMyInventoryQueryKey(), staleTime: Infinity, gcTime: Infinity } as any });
+  const equipped = inventoryQuery.data?.equipped;
   const playCard = usePlayCard();
   const chooseTrump = useChooseTrump();
   const rematchMutation = useRematchTable();
@@ -743,6 +775,7 @@ function Table() {
         cardCount: playerSeat.cardCount ?? 0,
         position: positions[index] ?? 'top',
         isMe: playerSeat.playerId === myId,
+        equippedCardBack: playerSeat.equippedCardBack ?? null,
       }));
   })();
 
@@ -847,6 +880,7 @@ function Table() {
         <div className="whitespace-nowrap rounded-xl bg-[hsl(var(--sidebar)/.65)] px-2.5 py-1 text-[10px] font-bold">
           {seat.name} {seat.isHakem && <span title="حاکم">👑</span>} {chip(seat.team === 'blue' ? 'آبی' : 'قرمز')}
         </div>
+        {seat.cardCount > 0 && <div data-card-back={seat.equippedCardBack ?? undefined} data-testid={`seat-cards-${seat.id}`} className="flex h-5 items-center">{Array.from({ length: Math.min(seat.cardCount, 13) }).map((_, cardIndex) => <span key={cardIndex} className="mini-card-back h-5 w-3 rounded-[3px] border border-[hsl(var(--sidebar-foreground)/.3)]" />)}</div>}
         <div className="text-[9px] text-[hsl(var(--sidebar-foreground)/.6)]">{formatNumber(seat.cardCount)} کارت</div>
         {table?.currentTurn === seat.id && !finished && <span className="pulse-dot h-2 w-2 rounded-full bg-emerald-400" />}
       </div>
@@ -946,7 +980,7 @@ function Table() {
         </div>
       )}
       <div className="grid gap-4 xl:grid-cols-[1fr_290px]">
-        <section className="table-felt relative min-h-[650px] overflow-hidden rounded-[30px] border-8 border-[hsl(var(--primary)/.17)] p-4 text-[hsl(var(--sidebar-foreground))] sm:p-7">
+        <section data-table-skin={equipped?.table ?? undefined} className="table-felt relative min-h-[650px] overflow-hidden rounded-[30px] border-8 border-[hsl(var(--primary)/.17)] p-4 text-[hsl(var(--sidebar-foreground))] sm:p-7">
           <div className="absolute left-1/2 top-1/2 h-[88%] w-[86%] -translate-x-1/2 -translate-y-1/2 rounded-[40%] border border-[hsl(var(--primary)/.2)]" />
           <div className="relative flex h-full min-h-[590px] flex-col items-center justify-between">
             {seatNode(seats.find((seat) => seat.position === 'top'))}
@@ -960,7 +994,7 @@ function Table() {
             </div>
             {!isSpectator && <div className="relative z-10 mt-auto w-full max-w-[570px]">
               <div className="mb-3 flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs font-bold"><Avatar name={player?.displayName ?? 'تو'} size="sm" online /><span>دست تو · تیم {seats.find((seat) => seat.isMe)?.team === 'blue' ? 'آبی' : 'قرمز'}</span></div>
+                <div data-frame-skin={equipped?.frame ?? undefined} className="flex items-center gap-2 text-xs font-bold"><Avatar name={player?.displayName ?? 'تو'} size="sm" online /><span>دست تو · تیم {seats.find((seat) => seat.isMe)?.team === 'blue' ? 'آبی' : 'قرمز'}</span></div>
                 <div className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold ${isMyTurn ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'bg-[hsl(var(--sidebar-foreground)/.15)] text-[hsl(var(--sidebar-foreground)/.6)]'}`} data-testid="text-turn-indicator">{finished ? 'دست تمام شد' : isMyTurn ? 'نوبت تو' : `نوبت ${currentPlayerName ?? '...'}`}</div>
               </div>
               <div className="scrollbar-thin flex max-w-full justify-start gap-1 overflow-x-auto px-1 pb-2 sm:gap-2">
@@ -980,7 +1014,7 @@ function Table() {
           {trumpPanel}
           <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4">
             <div className="mb-3 flex items-center justify-between"><div className="flex items-center gap-2 text-sm font-extrabold"><MessageCircle size={16} className="text-[hsl(var(--accent))]" /> گفت‌وگوی میز</div><span className="text-[10px] text-[hsl(var(--muted-foreground))]">زنده</span></div>
-            <div className="scrollbar-thin mb-3 max-h-48 space-y-2 overflow-y-auto">{chat.length === 0 && <div className="px-1 py-2 text-[10px] text-[hsl(var(--muted-foreground))]">هنوز پیامی نیست؛ اولین سلام را بگو.</div>}{chat.map((item: any, index) => <div key={`${item.playerId}-${item.at}`} data-testid={`chat-message-${index}`} className="rounded-xl bg-[hsl(var(--muted))] px-3 py-2 text-xs"><span className="font-bold">{item.playerName}: </span>{item.text}</div>)}</div>
+            <div className="scrollbar-thin mb-3 max-h-48 space-y-2 overflow-y-auto">{chat.length === 0 && <div className="px-1 py-2 text-[10px] text-[hsl(var(--muted-foreground))]">هنوز پیامی نیست؛ اولین سلام را بگو.</div>}{chat.map((item: any, index) => <div key={`${item.playerId}-${item.at}`} data-testid={`chat-message-${index}`} data-bubble-skin={item.playerId === myId ? equipped?.chatBubble : undefined} className="rounded-xl bg-[hsl(var(--muted))] px-3 py-2 text-xs"><span className="font-bold">{item.playerName}: </span>{item.text}</div>)}</div>
             {!isSpectator && <div className="flex gap-2"><input data-testid="input-chat-message" value={message} onChange={(event) => setMessage(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && send()} placeholder="پیامت را بنویس..." className="min-w-0 flex-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-xs outline-none" /><button data-testid="button-send-chat" onClick={send} disabled={sendChat.isPending} className="rounded-xl bg-[hsl(var(--secondary))] px-3 text-[hsl(var(--secondary-foreground))] disabled:opacity-50"><ArrowLeft size={15} /></button></div>}
           </div>
           <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4">

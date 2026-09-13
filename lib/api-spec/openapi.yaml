@@ -231,6 +231,48 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MatchHistoryResponse"
+  /profile/equip:
+    post:
+      operationId: equipItem
+      tags: [profile]
+      summary: Equip an owned cosmetic item onto its profile slot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EquipItemInput"
+      responses:
+        "200":
+          description: Updated player profile after equipping
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerProfile"
+        "400":
+          description: Item not found or not an equippable cosmetic
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: The caller does not own the item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /profile/inventory:
+    get:
+      operationId: getMyInventory
+      tags: [profile]
+      summary: List shop items with ownership plus the caller's equipped cosmetics
+      responses:
+        "200":
+          description: Inventory and equipped state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryResponse"
   /profile/achievements:
     get:
       operationId: listMyAchievements
@@ -1367,6 +1409,18 @@ components:
         wins: { type: integer }
         koots: { type: integer }
         streak: { type: integer }
+        equippedCardBack:
+          type: [string, "null"]
+          description: Equipped card back cosmetic id (null = default skin)
+        equippedTable:
+          type: [string, "null"]
+          description: Equipped table felt cosmetic id (null = default skin)
+        equippedFrame:
+          type: [string, "null"]
+          description: Equipped avatar frame cosmetic id (null = default skin)
+        equippedChatBubble:
+          type: [string, "null"]
+          description: Equipped chat bubble cosmetic id (null = default skin)
     LobbySummary:
       type: object
       required:
@@ -1501,6 +1555,9 @@ components:
         connected: { type: boolean }
         isHakem: { type: boolean }
         cardCount: { type: integer }
+        equippedCardBack:
+          type: [string, "null"]
+          description: Cosmetic card back this player has equipped (null = default)
     MatchHistoryEntry:
       type: object
       required:
@@ -1964,4 +2021,29 @@ components:
         coins: { type: integer }
         gems: { type: integer }
         message: { type: string }
+    EquipItemInput:
+      type: object
+      required: [itemId]
+      properties:
+        itemId: { type: string }
+    InventoryResponse:
+      type: object
+      required: [items, equipped]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShopItem"
+        equipped:
+          type: object
+          required: [cardBack, table, frame, chatBubble]
+          properties:
+            cardBack:
+              type: [string, "null"]
+            table:
+              type: [string, "null"]
+            frame:
+              type: [string, "null"]
+            chatBubble:
+              type: [string, "null"]
 

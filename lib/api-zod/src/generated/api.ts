@@ -33,7 +33,11 @@ export const AuthenticateTelegramResponse = zod.object({
   "rating": zod.number().int(),
   "wins": zod.number().int(),
   "koots": zod.number().int(),
-  "streak": zod.number().int()
+  "streak": zod.number().int(),
+  "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
+  "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
+  "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
+  "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)')
 }),
   "isGuest": zod.boolean()
 })
@@ -65,7 +69,11 @@ export const AuthenticateGuestResponse = zod.object({
   "rating": zod.number().int(),
   "wins": zod.number().int(),
   "koots": zod.number().int(),
-  "streak": zod.number().int()
+  "streak": zod.number().int(),
+  "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
+  "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
+  "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
+  "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)')
 }),
   "isGuest": zod.boolean()
 })
@@ -87,7 +95,11 @@ export const GetMySessionResponse = zod.object({
   "rating": zod.number().int(),
   "wins": zod.number().int(),
   "koots": zod.number().int(),
-  "streak": zod.number().int()
+  "streak": zod.number().int(),
+  "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
+  "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
+  "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
+  "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)')
 })
 
 
@@ -184,7 +196,8 @@ export const SendTableChatResponse = zod.object({
   "team": zod.string(),
   "connected": zod.boolean(),
   "isHakem": zod.boolean(),
-  "cardCount": zod.number().int()
+  "cardCount": zod.number().int(),
+  "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)')
 })),
   "trumpSuit": zod.string().nullable(),
   "currentTurn": zod.string().nullable(),
@@ -272,6 +285,59 @@ export const ListMyMatchHistoryResponse = zod.object({
   "losses": zod.number().int(),
   "handsWon": zod.number().int(),
   "handsLost": zod.number().int()
+})
+})
+
+
+/**
+ * @summary Equip an owned cosmetic item onto its profile slot
+ */
+export const EquipItemBody = zod.object({
+  "itemId": zod.string()
+})
+
+export const EquipItemResponse = zod.object({
+  "id": zod.string(),
+  "displayName": zod.string(),
+  "handle": zod.string(),
+  "level": zod.number().int(),
+  "levelTitle": zod.string(),
+  "xp": zod.number().int(),
+  "xpToNext": zod.number().int(),
+  "coins": zod.number().int(),
+  "gems": zod.number().int(),
+  "rating": zod.number().int(),
+  "wins": zod.number().int(),
+  "koots": zod.number().int(),
+  "streak": zod.number().int(),
+  "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
+  "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
+  "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
+  "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)')
+})
+
+
+/**
+ * @summary List shop items with ownership plus the caller's equipped cosmetics
+ */
+export const GetMyInventoryResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "category": zod.string(),
+  "rarity": zod.string(),
+  "price": zod.number().int(),
+  "currency": zod.string(),
+  "owned": zod.boolean(),
+  "featured": zod.boolean(),
+  "description": zod.string().optional(),
+  "starsPrice": zod.number().int().optional()
+})),
+  "equipped": zod.object({
+  "cardBack": zod.string().nullable(),
+  "table": zod.string().nullable(),
+  "frame": zod.string().nullable(),
+  "chatBubble": zod.string().nullable()
 })
 })
 
@@ -736,7 +802,8 @@ export const ChooseTrumpResponse = zod.object({
   "team": zod.string(),
   "connected": zod.boolean(),
   "isHakem": zod.boolean(),
-  "cardCount": zod.number().int()
+  "cardCount": zod.number().int(),
+  "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)')
 })),
   "trumpSuit": zod.string().nullable(),
   "currentTurn": zod.string().nullable(),
@@ -797,7 +864,11 @@ export const GetMyProfileResponse = zod.object({
   "rating": zod.number().int(),
   "wins": zod.number().int(),
   "koots": zod.number().int(),
-  "streak": zod.number().int()
+  "streak": zod.number().int(),
+  "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
+  "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
+  "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
+  "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)')
 })
 
 
@@ -1124,7 +1195,8 @@ export const GetTableStateResponse = zod.object({
   "team": zod.string(),
   "connected": zod.boolean(),
   "isHakem": zod.boolean(),
-  "cardCount": zod.number().int()
+  "cardCount": zod.number().int(),
+  "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)')
 })),
   "trumpSuit": zod.string().nullable(),
   "currentTurn": zod.string().nullable(),
@@ -1220,7 +1292,8 @@ export const RematchTableResponse = zod.object({
   "team": zod.string(),
   "connected": zod.boolean(),
   "isHakem": zod.boolean(),
-  "cardCount": zod.number().int()
+  "cardCount": zod.number().int(),
+  "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)')
 })),
   "trumpSuit": zod.string().nullable(),
   "currentTurn": zod.string().nullable(),
@@ -1313,7 +1386,8 @@ export const PlayCardResponse = zod.object({
   "team": zod.string(),
   "connected": zod.boolean(),
   "isHakem": zod.boolean(),
-  "cardCount": zod.number().int()
+  "cardCount": zod.number().int(),
+  "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)')
 })),
   "trumpSuit": zod.string().nullable(),
   "currentTurn": zod.string().nullable(),

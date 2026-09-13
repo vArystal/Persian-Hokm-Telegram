@@ -18,4 +18,7 @@ export interface HealthStats {
   heapMb?: number;
   node?: string;
   loadavg1?: number;
+  rateLimitProfile?: string;
+  turnTimeoutMs?: number;
+  handBreakMs?: number;
 }

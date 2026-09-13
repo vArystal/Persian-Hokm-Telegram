@@ -102,6 +102,9 @@ export interface HealthStats {
   heapMb?: number;
   node?: string;
   loadavg1?: number;
+  rateLimitProfile?: string;
+  turnTimeoutMs?: number;
+  handBreakMs?: number;
 }
 
 export interface HealthStatus {
@@ -139,6 +142,26 @@ export interface PlayerProfile {
   wins: number;
   koots: number;
   streak: number;
+  /**
+     * Equipped card back cosmetic id (null = default skin)
+     * @nullable
+     */
+  equippedCardBack?: string | null;
+  /**
+     * Equipped table felt cosmetic id (null = default skin)
+     * @nullable
+     */
+  equippedTable?: string | null;
+  /**
+     * Equipped avatar frame cosmetic id (null = default skin)
+     * @nullable
+     */
+  equippedFrame?: string | null;
+  /**
+     * Equipped chat bubble cosmetic id (null = default skin)
+     * @nullable
+     */
+  equippedChatBubble?: string | null;
 }
 
 export interface AuthSession {
@@ -247,6 +270,11 @@ export interface TablePlayer {
   connected: boolean;
   isHakem: boolean;
   cardCount: number;
+  /**
+     * Cosmetic card back this player has equipped (null = default)
+     * @nullable
+     */
+  equippedCardBack?: string | null;
 }
 
 export interface MatchHistoryEntry {
@@ -579,6 +607,26 @@ export interface ShopPurchaseResult {
   coins: number;
   gems: number;
   message: string;
+}
+
+export interface EquipItemInput {
+  itemId: string;
+}
+
+export type InventoryResponseEquipped = {
+  /** @nullable */
+  cardBack: string | null;
+  /** @nullable */
+  table: string | null;
+  /** @nullable */
+  frame: string | null;
+  /** @nullable */
+  chatBubble: string | null;
+};
+
+export interface InventoryResponse {
+  items: ShopItem[];
+  equipped: InventoryResponseEquipped;
 }
 
 export type MarkAllNotificationsRead200 = {
