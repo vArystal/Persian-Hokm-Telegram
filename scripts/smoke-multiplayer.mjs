@@ -72,10 +72,33 @@ async function api(path, { method = "GET", token, body } = {}) {
   return { status: response.status, data };
 }
 
+/**
+ * Presence heartbeats. Server presence is driven by SSE connections plus
+ * POST /auth/heartbeat — a silent HTTP-only client looks abandoned to the
+ * reconnect-grace sweep and its seat gets replaced by a bot mid-match. The
+ * real web client keeps presence alive; the smoke must do the same.
+ * stopHeartbeat(token) makes a player deliberately go dark (grace scenario).
+ */
+const heartbeatTimers = new Map();
+function startHeartbeat(player, intervalMs = 1000) {
+  if (heartbeatTimers.has(player.token)) return;
+  const timer = setInterval(() => {
+    api("/auth/heartbeat", { method: "POST", token: player.token });
+  }, intervalMs);
+  heartbeatTimers.set(player.token, timer);
+}
+function stopHeartbeat(player) {
+  const timer = heartbeatTimers.get(player.token);
+  if (timer) clearInterval(timer);
+  heartbeatTimers.delete(player.token);
+}
+
 const loginGuest = async (name) => {
   const res = await api("/auth/guest", { method: "POST", body: { displayName: name } });
   if (res.status !== 200) throw new Error(`guest login failed: ${JSON.stringify(res.data)}`);
-  return { token: res.data.token, player: res.data.player, isGuest: res.data.isGuest };
+  const player = { token: res.data.token, player: res.data.player, isGuest: res.data.isGuest };
+  startHeartbeat(player);
+  return player;
 };
 
 const buildInitData = (user) => {
@@ -273,6 +296,31 @@ async function playHand(roomId, byIdMap) {
     if (state.awaitingTrump) { state = await declareTrumpIfPending(roomId, byIdMap); continue; }
     const actor = byIdMap[state.currentTurn];
     if (!actor) break;
+    const actorState = await stateOf(roomId, actor);
+    if (!actorState || actorState.currentTurn !== state.currentTurn) { state = actorState ?? state; continue; }
+    const legal = legalPick(actorState);
+    if (!legal.length) break;
+    const res = await api(`/tables/${roomId}/play`, { method: "POST", token: actor.token, body: { cardId: legal[0].id } });
+    if (res.status !== 200) { state = await stateOf(roomId, actor); continue; }
+    state = res.data;
+  }
+  return state;
+}
+
+/** Like playHand, but seats with no token entry (bots / replaced seats) are
+ * skipped — the server auto-plays them, so we just poll until the turn moves. */
+async function playHandWithBots(roomId, byIdMap) {
+  let state = await declareTrumpIfPending(roomId, byIdMap);
+  let guard = 0;
+  while (state && (state.status === "در جریان" || state.status === "در انتظار حکم") && guard++ < 200) {
+    await sleep(150);
+    if (state.awaitingTrump) { state = await declareTrumpIfPending(roomId, byIdMap); continue; }
+    const actor = byIdMap[state.currentTurn];
+    if (!actor) {
+      // bot-controlled seat — wait for the server's move
+      state = await stateOf(roomId, Object.values(byIdMap)[0]);
+      continue;
+    }
     const actorState = await stateOf(roomId, actor);
     if (!actorState || actorState.currentTurn !== state.currentTurn) { state = actorState ?? state; continue; }
     const legal = legalPick(actorState);
@@ -1077,6 +1125,137 @@ if (adminToken) {
   } else fail("card back missing from table state", JSON.stringify(me));
 } else {
   console.log("  note: no admin token — skipping sheikh-lotfollah state check (needs TELEGRAM_BOT_TOKEN + ADMIN_IDS)");
+}
+
+// --- 16/17. bot fill after unanimous approval + reconnect grace ------------
+// These scenarios are env-timed. With production bot timings
+// (BOT_FILL_WAIT_SECONDS=30, RECONNECT_GRACE_SECONDS=120) they would take
+// minutes, so the section self-skips unless the server was started with the
+// dedicated test configuration:
+//   RATE_LIMIT_PROFILE=test TURN_TIMEOUT_MS=3000 \\
+//   BOT_FILL_WAIT_SECONDS=3 RECONNECT_GRACE_SECONDS=10 \\
+//   PRESENCE_TTL_MS=1500 BOT_MOVE_DELAY_MS=600 BOT_SWEEP_INTERVAL_MS=400
+checkpoint("16. bot fill + reconnect grace");
+{
+  const statsRes = await api("/health/stats");
+  const stats = statsRes.data ?? {};
+  const botTimersOk =
+    stats.botFillWaitSeconds != null && stats.botFillWaitSeconds <= 5 &&
+    stats.reconnectGraceSeconds != null && stats.reconnectGraceSeconds <= 15;
+  if (!botTimersOk) {
+    console.log("  note: server bot timings are not test-calibrated — skipping phases 16/17 scenarios.");
+    console.log("  start the server with BOT_FILL_WAIT_SECONDS=3 RECONNECT_GRACE_SECONDS=10 PRESENCE_TTL_MS=1500 BOT_MOVE_DELAY_MS=600 to cover them.");
+  } else {
+    // -- scenario A: 3 humans, proposal, unanimous approval, bot fills + hand plays out
+    const botHost = await loginGuest("میزبان ربات");
+    const botMates = [];
+    for (let i = 0; i < 2; i++) botMates.push(await loginGuest(`هم‌بازی ربات ${i + 1}`));
+    const botRoom = await api("/rooms", { method: "POST", token: botHost.token, body: { name: "میز پر ربات", mode: "کلاسیک ۲ در برابر ۲", stake: 0 } });
+    const botRoomId = botRoom.data?.id;
+    if (botRoom.status === 201 && botRoomId) ok("bot-fill room created");
+    else fail("bot-fill room creation", JSON.stringify(botRoom.data));
+
+    const botHumans = [botHost, ...botMates];
+    for (const mate of botMates) await api(`/rooms/${botRoomId}/join`, { method: "POST", token: mate.token });
+    for (const p of botHumans) await api(`/rooms/${botRoomId}/ready`, { method: "POST", token: p.token, body: { ready: true } });
+
+    // the sweep proposes bot fill after the stale-room window
+    let proposal = null;
+    let guard = 0;
+    while (!proposal && guard++ < 40) {
+      await sleep(500);
+      const room = await api(`/rooms/${botRoomId}`, { token: botHost.token });
+      proposal = room.data?.botFill ?? null;
+    }
+    if (proposal) ok("bot-fill proposal appeared after the stale-room window");
+    else fail("no bot-fill proposal appeared", `waited ${guard * 500}ms`);
+
+    // voting requires membership
+    const stranger = await loginGuest("غریبه ربات");
+    const strangerVote = await api(`/rooms/${botRoomId}/bot-fill/vote`, { method: "POST", token: stranger.token, body: { approve: true } });
+    if (strangerVote.status === 403) ok("non-member bot-fill vote rejected with 403");
+    else fail("stranger vote should be rejected", `got ${strangerVote.status}`);
+
+    // unanimous approval fills the room with a ready bot and auto-starts
+    let lastRoom = null;
+    const approvedIds = [];
+    for (const p of botHumans) {
+      const vote = await api(`/rooms/${botRoomId}/bot-fill/vote`, { method: "POST", token: p.token, body: { approve: true } });
+      if (vote.status === 200) { lastRoom = vote.data; approvedIds.push(p.player.id); }
+      else fail("bot-fill approve vote", `status ${vote.status}`);
+    }
+    if (approvedIds.length === botHumans.length) ok("all humans approved the bot fill");
+    else fail("not all approval votes registered", `${approvedIds.length}/${botHumans.length}`);
+
+    let filled = null;
+    guard = 0;
+    while (guard++ < 40) {
+      const room = await api(`/rooms/${botRoomId}`, { token: botHost.token });
+      if (room.data?.status === "در حال بازی") { filled = room.data; break; }
+      await sleep(500);
+    }
+    const botMembers = (filled?.members ?? []).filter((m) => m.isBot === true);
+    if (filled && botMembers.length === 1) ok("empty seat filled by a ready bot; match auto-started");
+    else fail("room did not bot-fill/auto-start", JSON.stringify({ status: filled?.status, bots: botMembers.length }));
+
+    // the bot seat plays its own turns — the hand must finish on its own clock
+    const byId = Object.fromEntries(botHumans.map((p) => [p.player.id, p]));
+    const endState = await playHandWithBots(botRoomId, byId);
+    const botSeat = (endState?.players ?? []).find((p) => p.isBot === true);
+    if (endState?.status === "پایان دست" && botSeat) ok(`hand completed with the bot seat playing (${botSeat.name})`);
+    else fail("hand did not complete with the bot", JSON.stringify({ status: endState?.status, seats: endState?.players?.map((p) => `${p.name}${p.isBot ? "*" : ""}`) }));
+
+    // -- scenario B: reconnect grace — silent player held, then replaced
+    const graceHost = await loginGuest("میزبان مهلت");
+    const graceMates = [];
+    for (let i = 0; i < 3; i++) graceMates.push(await loginGuest(`هم‌بازی مهلت ${i + 1}`));
+    const graceRoom = await api("/rooms", { method: "POST", token: graceHost.token, body: { name: "میز مهلت", mode: "کلاسیک ۲ در برابر ۲", stake: 0 } });
+    const graceRoomId = graceRoom.data?.id;
+    if (graceRoom.status === 201 && graceRoomId) ok("grace room created");
+    else fail("grace room creation", JSON.stringify(graceRoom.data));
+    const graceAll = [graceHost, ...graceMates];
+    for (const mate of graceMates) await api(`/rooms/${graceRoomId}/join`, { method: "POST", token: mate.token });
+    for (const p of graceAll) await api(`/rooms/${graceRoomId}/ready`, { method: "POST", token: p.token, body: { ready: true } });
+    const graceStart = await api(`/rooms/${graceRoomId}/start`, { method: "POST", token: graceHost.token });
+    if (graceStart.status === 200) ok("grace match started");
+    else fail("grace match start", JSON.stringify(graceStart.data));
+
+    // the ghost goes silent from here on — no further requests with their token
+    const ghost = graceMates[2];
+    stopHeartbeat(ghost);
+    const others = graceAll.filter((p) => p.player.id !== ghost.player.id);
+    const graceById = Object.fromEntries(others.map((p) => [p.player.id, p]));
+
+    // inside the grace window the ghost seat shows as disconnected, and the
+    // match keeps moving (their turns are auto-played by the server)
+    let marked = false;
+    guard = 0;
+    while (guard++ < 40) {
+      const state = await stateOf(graceRoomId, graceHost);
+      const seat = (state?.players ?? []).find((p) => p.playerId === ghost.player.id);
+      if (seat?.disconnectedAt) { marked = true; break; }
+      await sleep(500);
+    }
+    if (marked) ok("silent player marked disconnected inside the grace window");
+    else fail("ghost seat never marked disconnected");
+
+    // after the grace window the seat is permanently replaced by a bot
+    let replaced = null;
+    guard = 0;
+    while (guard++ < 60) {
+      const state = await stateOf(graceRoomId, graceHost);
+      const gone = (state?.players ?? []).every((p) => p.playerId !== ghost.player.id);
+      if (gone) { replaced = (state?.players ?? []).find((p) => p.isBot === true); break; }
+      await sleep(500);
+    }
+    if (replaced) ok(`ghost replaced by ${replaced.name} after the grace window`);
+    else fail("ghost seat never replaced by a bot");
+
+    // the remaining humans can still finish the hand with the replacement bot
+    const graceEnd = await playHandWithBots(graceRoomId, graceById);
+    if (graceEnd?.status === "پایان دست") ok("hand completed after the bot replacement");
+    else fail("hand did not complete after replacement", JSON.stringify({ status: graceEnd?.status }));
+  }
 }
 
 }

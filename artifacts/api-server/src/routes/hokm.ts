@@ -51,6 +51,7 @@ import {
   GetMySessionResponse,
   EquipItemBody,
   EquipItemResponse,
+  VoteRoomBotFillBody,
   GetMyInventoryResponse,
   GetRoomParams,
   GetRoomResponse,
@@ -147,6 +148,7 @@ import { validateTelegramInitData } from "../auth/telegram";
 import {
   chooseTrump,
   createMatch,
+  allMatches,
   getMatch,
   isSeated,
   liveMatchCount,
@@ -198,6 +200,7 @@ import {
   takeBatch,
 } from "../game/quickmatch";
 import { isOnline, markSeen, onlineCount, onPresenceChange } from "../presence";
+import { BOT_MOVE_DELAY_MS, replaceSeatWithBot } from "../game/bot";
 import {
   attachLobbyStream,
   attachQuickMatchStream,
@@ -222,12 +225,17 @@ type Room = {
   maxPlayers: number;
   status: string;
   createdAt: string;
+  /** Active bot-fill proposal (null = no live proposal). Unranked rooms only. */
+  botFill: { proposedAt: string; votes: Record<string, boolean> } | null;
+  /** Until when a declined proposal must not be re-asked. */
+  botFillCooldownUntil: string | null;
   members: Array<{
     playerId: string;
     displayName: string;
     seat: number;
     ready: boolean;
     connected: boolean;
+    isBot?: boolean;
   }>;
 };
 
@@ -336,6 +344,7 @@ export async function hydratePersistentState() {
   rooms = await hydrateRooms([]);
   await seedModerationState();
 
+  initBotMaintenance();
   initTimers({
     onMatchChange: (match) => broadcastMatch(match),
     // A hand finished by a turn-timeout auto-play settles exactly like a
@@ -560,6 +569,8 @@ router.post("/rooms", requireAuth, rateLimit({ name: "rooms.create", message: "�
     maxPlayers: 4,
     status: "در انتظار",
     createdAt: new Date().toISOString(),
+    botFill: null,
+    botFillCooldownUntil: null,
     members: [
       { playerId: player.id, displayName: player.displayName, seat: 0, ready: false, connected: true },
     ],
@@ -643,33 +654,23 @@ router.post("/rooms/:roomId/ready", requireAuth, async (req, res) => {
   res.json(GetRoomResponse.parse(roomSnapshot(room)));
 });
 
-router.post("/rooms/:roomId/start", requireAuth, async (req, res) => {
-  const request = req as AuthedRequest;
-  const params = StartRoomParams.parse(req.params);
-  const room = rooms.find((item) => item.id === params.roomId);
-  if (!room) {
-    res.status(404).json({ error: "Room not found" });
-    return;
-  }
-  if (room.hostPlayerId !== request.player!.id) {
-    res.status(403).json({ error: "Only the room host can start the room" });
-    return;
-  }
-  if (room.players !== room.maxPlayers || room.members.some((member) => !member.ready)) {
-    res.status(400).json({ error: "All four players must be ready before starting" });
-    return;
-  }
+/**
+ * Start the room's match (shared by the host /start endpoint and the
+ * unanimous bot-fill approval). Assumes the room is full and everyone is
+ * ready. Throws PlayError on stake problems.
+ */
+async function startRoomMatch(room: Room): Promise<void> {
   if (room.stake > 0) {
     for (const member of room.members) {
       const seated = await playerStore.get(member.playerId);
-      if (!seated || seated.coins < room.stake) {
-        res.status(400).json({ error: "سکه کافی برای شرط این میز نداری." });
-        return;
+      if (!seated || seated.isBot) continue;
+      if (seated.coins < room.stake) {
+        throw new PlayError("سکه کافی برای شرط این میز نداری.", 400);
       }
     }
     for (const member of room.members) {
       const seated = await playerStore.get(member.playerId);
-      if (!seated) continue;
+      if (!seated || seated.isBot) continue;
       seated.coins -= room.stake;
       await recordTransaction(seated, "coins", -room.stake, "شرط ورود به بازی");
       await playerStore.persist(seated);
@@ -692,9 +693,39 @@ router.post("/rooms/:roomId/start", requireAuth, async (req, res) => {
   putMatch(match);
   armTurnTimer(match);
   room.status = "در حال بازی";
+  room.botFill = null;
+  room.botFillCooldownUntil = null;
   await persistRoom(room);
   pushActivity(`میز «${room.name}» شروع شد`);
   broadcastRoom(room.id, () => roomSnapshot(room));
+  broadcastMatch(match);
+}
+
+router.post("/rooms/:roomId/start", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const params = StartRoomParams.parse(req.params);
+  const room = rooms.find((item) => item.id === params.roomId);
+  if (!room) {
+    res.status(404).json({ error: "Room not found" });
+    return;
+  }
+  if (room.hostPlayerId !== request.player!.id) {
+    res.status(403).json({ error: "Only the room host can start the room" });
+    return;
+  }
+  if (room.players !== room.maxPlayers || room.members.some((member) => !member.ready)) {
+    res.status(400).json({ error: "All four players must be ready before starting" });
+    return;
+  }
+  try {
+    await startRoomMatch(room);
+  } catch (error) {
+    if (error instanceof PlayError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    throw error;
+  }
   res.json(GetRoomResponse.parse(roomSnapshot(room)));
 });
 
@@ -740,6 +771,154 @@ router.post("/rooms/:roomId/leave", requireAuth, async (req, res) => {
   broadcastRoom(room.id, () => roomSnapshot(room));
   res.json(GetRoomResponse.parse(roomSnapshot(room)));
 });
+
+// --- Bot fill (unranked rooms only, phases 16/17) ----------------------------
+//
+// Bots never join automatically. After BOT_FILL_WAIT_SECONDS without a full
+// room, every seated player is asked; the room fills with bots only when ALL
+// of them approve. Declining re-cools the proposal.
+
+export const BOT_FILL_WAIT_SECONDS = Number(process.env.BOT_FILL_WAIT_SECONDS ?? 30);
+export const RECONNECT_GRACE_SECONDS = Number(process.env.RECONNECT_GRACE_SECONDS ?? 120);
+const BOT_SWEEP_INTERVAL_MS = Number(process.env.BOT_SWEEP_INTERVAL_MS ?? 2000);
+const BOT_NAMES = ["ربات سیمرغ", "ربات هما", "ربات سروش", "ربات انقا"];
+
+/** Fill every empty seat with a ready bot. Room becomes startable. */
+async function fillRoomWithBots(room: Room) {
+  const taken = new Set(room.members.map((member) => member.seat));
+  let botIndex = 0;
+  for (let seat = 0; seat < room.maxPlayers && room.members.length < room.maxPlayers; seat += 1) {
+    if (taken.has(seat)) continue;
+    const bot = playerStore.createBot(BOT_NAMES[botIndex % BOT_NAMES.length]);
+    botIndex += 1;
+    room.members.push({
+      playerId: bot.id,
+      displayName: bot.displayName,
+      seat,
+      ready: true,
+      connected: true,
+      isBot: true,
+    });
+  }
+  room.players = room.members.length;
+  room.status = "آماده‌ی شروع";
+  room.botFill = null;
+  await persistRoom(room);
+  pushActivity(`میز «${room.name}» با ربات کامل شد و شروع شد`);
+}
+
+let botSweepTimer: NodeJS.Timeout | null = null;
+
+/** Start the periodic bot/grace maintenance sweep (idempotent). */
+export function initBotMaintenance() {
+  if (botSweepTimer) return;
+  if (BOT_FILL_WAIT_SECONDS <= 0 && RECONNECT_GRACE_SECONDS <= 0) return;
+  botSweepTimer = setInterval(() => {
+    void botMaintenanceTick().catch((error) => {
+      logger.warn({ err: error }, "Bot maintenance tick failed");
+    });
+  }, BOT_SWEEP_INTERVAL_MS);
+}
+
+async function botMaintenanceTick() {
+  const now = Date.now();
+  // (1) propose bot fill for stale, still-unfilled rooms
+  for (const room of rooms) {
+    if (room.status !== "در انتظار" && room.status !== "آماده‌ی شروع") continue;
+    if (room.members.length >= room.maxPlayers) {
+      if (room.botFill) {
+        room.botFill = null;
+        await persistRoom(room);
+        broadcastRoom(room.id, () => roomSnapshot(room));
+      }
+      continue;
+    }
+    if (room.botFill) continue;
+    if (room.botFillCooldownUntil && now < new Date(room.botFillCooldownUntil).getTime()) continue;
+    if (now - new Date(room.createdAt).getTime() < BOT_FILL_WAIT_SECONDS * 1000) continue;
+    room.botFill = { proposedAt: new Date().toISOString(), votes: {} };
+    await persistRoom(room);
+    broadcastRoom(room.id, () => roomSnapshot(room));
+  }
+  // (2) reconnect grace on unranked matches: hold + auto-play, then replace
+  for (const match of allMatches()) {
+    if (match.ranked === 1 || match.status === "پایان بازی") continue;
+    for (const seat of match.players) {
+      if (seat.isBot) continue;
+      const online = isOnline(seat.playerId);
+      if (!online && !seat.disconnectedAt) {
+        seat.disconnectedAt = new Date().toISOString();
+        armTurnTimer(match);
+        broadcastMatch(match);
+      } else if (online && seat.disconnectedAt) {
+        seat.disconnectedAt = null;
+        pushChat(match, "system", "سیستم", `${seat.name} به میز برگشت!`);
+        armTurnTimer(match);
+        broadcastMatch(match);
+      } else if (seat.disconnectedAt) {
+        const goneMs = now - new Date(seat.disconnectedAt).getTime();
+        if (goneMs >= RECONNECT_GRACE_SECONDS * 1000) {
+          const bot = playerStore.createBot(BOT_NAMES[seat.seat % BOT_NAMES.length]);
+          replaceSeatWithBot(match, seat.seat, bot.id, bot.displayName);
+          pushChat(match, "system", "سیستم", `${seat.name} برنگشت؛ ربات جایش را گرفت.`);
+          armTurnTimer(match);
+          broadcastMatch(match);
+        }
+      }
+    }
+  }
+}
+
+router.post(
+  "/rooms/:roomId/bot-fill/vote",
+  requireAuth,
+  rateLimit({ name: "rooms.create", message: "زیاد سریع رأی نده؛ کمی صبر کن." }),
+  async (req, res) => {
+    const request = req as AuthedRequest;
+    const params = JoinRoomParams.parse(req.params);
+    const body = VoteRoomBotFillBody.parse(req.body);
+    const room = rooms.find((item) => item.id === params.roomId);
+    if (!room) {
+      res.status(404).json({ error: "Room not found" });
+      return;
+    }
+    const member = room.members.find((item) => item.playerId === request.player!.id);
+    if (!member) {
+      res.status(403).json({ error: "اول به این میز بپیوند." });
+      return;
+    }
+    if (!room.botFill) {
+      res.status(400).json({ error: "پیشنهاد ربات فعال نیست." });
+      return;
+    }
+    if (!body.approve) {
+      room.botFill = null;
+      room.botFillCooldownUntil = new Date(Date.now() + BOT_FILL_WAIT_SECONDS * 1000).toISOString();
+      await persistRoom(room);
+      broadcastRoom(room.id, () => roomSnapshot(room));
+      res.json(GetRoomResponse.parse(roomSnapshot(room)));
+      return;
+    }
+    room.botFill.votes[request.player!.id] = true;
+    const humans = room.members;
+    const allApproved =
+      humans.length > 0 && humans.every((entry) => room.botFill?.votes[entry.playerId] === true);
+    if (allApproved && room.members.length < room.maxPlayers) {
+      await fillRoomWithBots(room);
+      if (room.members.every((entry) => entry.ready)) {
+        try {
+          await startRoomMatch(room);
+        } catch (error) {
+          logger.warn({ err: error, roomId: room.id }, "Bot-filled room failed to auto-start");
+        }
+      }
+    } else {
+      await persistRoom(room);
+    }
+    broadcastRoom(room.id, () => roomSnapshot(room));
+    res.json(GetRoomResponse.parse(roomSnapshot(room)));
+  },
+);
 
 router.get("/rooms/:roomId/events", requireAuth, (req, res) => {
   const request = req as AuthedRequest;
@@ -986,7 +1165,7 @@ async function settleHand(match: MatchState) {
   if (!winnerTeam) return;
   for (const seat of match.players) {
     const player = await playerStore.get(seat.playerId);
-    if (!player) continue;
+    if (!player || player.isBot || seat.isBot) continue;
     const won = seat.team === winnerTeam;
     const handCoins = won ? 40 : 10;
     player.coins += handCoins;
@@ -1269,6 +1448,8 @@ async function tryQuickMatch() {
       name: `بازی سریع ${new Intl.NumberFormat("fa-IR").format(quickMatchCounter)}`,
       mode: "بازی سریع",
       stake: 0,
+      botFill: null,
+      botFillCooldownUntil: null,
       host: host.playerName,
       hostPlayerId: host.playerId,
       players: batch.length,
@@ -1920,6 +2101,10 @@ router.get("/health/stats", (_req, res) => {
       rateLimitProfile: activeRateLimitProfile(),
       turnTimeoutMs: TURN_TIMEOUT_MS,
       handBreakMs: HAND_BREAK_MS,
+      botFillWaitSeconds: BOT_FILL_WAIT_SECONDS,
+      reconnectGraceSeconds: RECONNECT_GRACE_SECONDS,
+      botMoveDelayMs: BOT_MOVE_DELAY_MS,
+      sweepIntervalMs: BOT_SWEEP_INTERVAL_MS,
     }),
   );
 });

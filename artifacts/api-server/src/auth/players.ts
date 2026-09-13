@@ -7,6 +7,8 @@ import {
 
 export type Player = ProfileSnapshot & {
   isGuest: boolean;
+  /** True for server bots — memory-only profiles, never persisted or rewarded. */
+  isBot?: boolean;
   createdAt: string;
 };
 
@@ -52,6 +54,15 @@ function freshProfile(id: string, displayName: string, handle: string): Player {
  */
 export class PlayerStore {
   private players = new Map<string, Player>();
+
+  /** Create a memory-only bot profile (never persisted, never rewarded). */
+  createBot(displayName: string): Player {
+    const id = `bot-${Date.now()}-${randomBytes(4).toString("hex")}`;
+    const bot = freshProfile(id, displayName, `bot_${randomBytes(3).toString("hex")}`);
+    bot.isBot = true;
+    this.players.set(id, bot);
+    return bot;
+  }
 
   async get(playerId: string): Promise<Player | null> {
     const cached = this.players.get(playerId);

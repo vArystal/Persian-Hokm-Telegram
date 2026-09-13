@@ -13,6 +13,13 @@ export interface TablePlayer {
   team: string;
   connected: boolean;
   isHakem: boolean;
+  /** Seat played by the server bot (unranked only) */
+  isBot: boolean;
+  /**
+     * Since when this seat's human is offline inside the grace window
+     * @nullable
+     */
+  disconnectedAt: string | null;
   cardCount: number;
   /**
      * Cosmetic card back this player has equipped (null = default)

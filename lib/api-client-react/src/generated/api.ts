@@ -27,6 +27,7 @@ import type {
   AuditEntry,
   AuthSession,
   BanPlayer200,
+  BotFillVoteBody,
   ClanEntry,
   ClanView,
   CloseRoomAsAdmin200,
@@ -3443,6 +3444,78 @@ export const useSetRoomReady = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getSetRoomReadyMutationOptions(options));
+    }
+
+export const getVoteRoomBotFillUrl = (roomId: string,) => {
+
+
+
+
+  return `/api/rooms/${roomId}/bot-fill/vote`
+}
+
+/**
+ * @summary Approve or decline the pending bot-fill proposal (fills only on unanimous approval)
+ */
+export const voteRoomBotFill = async (roomId: string,
+    botFillVoteBody: BotFillVoteBody, options?: Parameters<typeof customFetch>[1]): Promise<Room> => {
+
+  return customFetch<Room>(getVoteRoomBotFillUrl(roomId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(botFillVoteBody)
+  }
+);}
+
+
+
+
+
+export const getVoteRoomBotFillMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof voteRoomBotFill>>, TError,{roomId: string;data: BodyType<BotFillVoteBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof voteRoomBotFill>>, TError,{roomId: string;data: BodyType<BotFillVoteBody>}, TContext> => {
+
+const mutationKey = ['voteRoomBotFill'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof voteRoomBotFill>>, {roomId: string;data: BodyType<BotFillVoteBody>}> = (props) => {
+          const {roomId,data} = props ?? {};
+
+          return  voteRoomBotFill(roomId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type VoteRoomBotFillMutationResult = NonNullable<Awaited<ReturnType<typeof voteRoomBotFill>>>
+    export type VoteRoomBotFillMutationBody = BodyType<BotFillVoteBody>
+    export type VoteRoomBotFillMutationError = ErrorType<void>
+
+    /**
+ * @summary Approve or decline the pending bot-fill proposal (fills only on unanimous approval)
+ */
+export const useVoteRoomBotFill = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof voteRoomBotFill>>, TError,{roomId: string;data: BodyType<BotFillVoteBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof voteRoomBotFill>>,
+        TError,
+        {roomId: string;data: BodyType<BotFillVoteBody>},
+        TContext
+      > => {
+      return useMutation(getVoteRoomBotFillMutationOptions(options));
     }
 
 export const getStartRoomUrl = (roomId: string,) => {

@@ -7,7 +7,7 @@
  * hiccups do not immediately flip the presence indicator.
  */
 
-const PRESENCE_TTL_MS = 45_000;
+const PRESENCE_TTL_MS = Number(process.env.PRESENCE_TTL_MS ?? 45_000);
 
 type PresenceEntry = {
   lastSeenAt: number;

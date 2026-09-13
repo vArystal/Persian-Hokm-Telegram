@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { RoomBotFill } from './roomBotFill';
 import type { RoomMember } from './roomMember';
 
 export interface Room {
@@ -19,5 +20,12 @@ export interface Room {
   maxPlayers: number;
   status: string;
   createdAt: string;
+  /**
+     * Live bot-fill proposal (null = none). Fills only when every seated player approves.
+     * @nullable
+     */
+  botFill: RoomBotFill;
+  /** @nullable */
+  botFillCooldownUntil: string | null;
   members: RoomMember[];
 }

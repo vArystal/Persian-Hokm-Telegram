@@ -199,6 +199,8 @@ export const SendTableChatResponse = zod.object({
   "team": zod.string(),
   "connected": zod.boolean(),
   "isHakem": zod.boolean(),
+  "isBot": zod.boolean().describe('Seat played by the server bot (unranked only)'),
+  "disconnectedAt": zod.string().nullable().describe('Since when this seat\'s human is offline inside the grace window'),
   "cardCount": zod.number().int(),
   "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)')
 })),
@@ -807,6 +809,8 @@ export const ChooseTrumpResponse = zod.object({
   "team": zod.string(),
   "connected": zod.boolean(),
   "isHakem": zod.boolean(),
+  "isBot": zod.boolean().describe('Seat played by the server bot (unranked only)'),
+  "disconnectedAt": zod.string().nullable().describe('Since when this seat\'s human is offline inside the grace window'),
   "cardCount": zod.number().int(),
   "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)')
 })),
@@ -915,12 +919,18 @@ export const ListRoomsResponseItem = zod.object({
   "maxPlayers": zod.number().int(),
   "status": zod.string(),
   "createdAt": zod.string(),
+  "botFill": zod.object({
+  "proposedAt": zod.string(),
+  "votes": zod.record(zod.string(), zod.boolean())
+}).nullable().describe('Live bot-fill proposal (null = none). Fills only when every seated player approves.'),
+  "botFillCooldownUntil": zod.string().nullable(),
   "members": zod.array(zod.object({
   "playerId": zod.string(),
   "displayName": zod.string(),
   "seat": zod.number().int(),
   "ready": zod.boolean(),
-  "connected": zod.boolean()
+  "connected": zod.boolean(),
+  "isBot": zod.boolean().optional()
 }))
 })
 export const ListRoomsResponse = zod.array(ListRoomsResponseItem)
@@ -952,12 +962,18 @@ export const CreateRoomResponse = zod.object({
   "maxPlayers": zod.number().int(),
   "status": zod.string(),
   "createdAt": zod.string(),
+  "botFill": zod.object({
+  "proposedAt": zod.string(),
+  "votes": zod.record(zod.string(), zod.boolean())
+}).nullable().describe('Live bot-fill proposal (null = none). Fills only when every seated player approves.'),
+  "botFillCooldownUntil": zod.string().nullable(),
   "members": zod.array(zod.object({
   "playerId": zod.string(),
   "displayName": zod.string(),
   "seat": zod.number().int(),
   "ready": zod.boolean(),
-  "connected": zod.boolean()
+  "connected": zod.boolean(),
+  "isBot": zod.boolean().optional()
 }))
 })
 
@@ -981,12 +997,18 @@ export const GetRoomResponse = zod.object({
   "maxPlayers": zod.number().int(),
   "status": zod.string(),
   "createdAt": zod.string(),
+  "botFill": zod.object({
+  "proposedAt": zod.string(),
+  "votes": zod.record(zod.string(), zod.boolean())
+}).nullable().describe('Live bot-fill proposal (null = none). Fills only when every seated player approves.'),
+  "botFillCooldownUntil": zod.string().nullable(),
   "members": zod.array(zod.object({
   "playerId": zod.string(),
   "displayName": zod.string(),
   "seat": zod.number().int(),
   "ready": zod.boolean(),
-  "connected": zod.boolean()
+  "connected": zod.boolean(),
+  "isBot": zod.boolean().optional()
 }))
 })
 
@@ -1010,12 +1032,18 @@ export const JoinRoomResponse = zod.object({
   "maxPlayers": zod.number().int(),
   "status": zod.string(),
   "createdAt": zod.string(),
+  "botFill": zod.object({
+  "proposedAt": zod.string(),
+  "votes": zod.record(zod.string(), zod.boolean())
+}).nullable().describe('Live bot-fill proposal (null = none). Fills only when every seated player approves.'),
+  "botFillCooldownUntil": zod.string().nullable(),
   "members": zod.array(zod.object({
   "playerId": zod.string(),
   "displayName": zod.string(),
   "seat": zod.number().int(),
   "ready": zod.boolean(),
-  "connected": zod.boolean()
+  "connected": zod.boolean(),
+  "isBot": zod.boolean().optional()
 }))
 })
 
@@ -1043,12 +1071,57 @@ export const SetRoomReadyResponse = zod.object({
   "maxPlayers": zod.number().int(),
   "status": zod.string(),
   "createdAt": zod.string(),
+  "botFill": zod.object({
+  "proposedAt": zod.string(),
+  "votes": zod.record(zod.string(), zod.boolean())
+}).nullable().describe('Live bot-fill proposal (null = none). Fills only when every seated player approves.'),
+  "botFillCooldownUntil": zod.string().nullable(),
   "members": zod.array(zod.object({
   "playerId": zod.string(),
   "displayName": zod.string(),
   "seat": zod.number().int(),
   "ready": zod.boolean(),
-  "connected": zod.boolean()
+  "connected": zod.boolean(),
+  "isBot": zod.boolean().optional()
+}))
+})
+
+
+/**
+ * @summary Approve or decline the pending bot-fill proposal (fills only on unanimous approval)
+ */
+export const VoteRoomBotFillParams = zod.object({
+  "roomId": zod.coerce.string()
+})
+
+export const VoteRoomBotFillBody = zod.object({
+  "approve": zod.boolean()
+})
+
+export const VoteRoomBotFillResponse = zod.object({
+  "id": zod.string(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "mode": zod.string(),
+  "stake": zod.number().int(),
+  "host": zod.string(),
+  "hostPlayerId": zod.string(),
+  "players": zod.number().int(),
+  "maxPlayers": zod.number().int(),
+  "status": zod.string(),
+  "createdAt": zod.string(),
+  "botFill": zod.object({
+  "proposedAt": zod.string(),
+  "votes": zod.record(zod.string(), zod.boolean())
+}).nullable().describe('Live bot-fill proposal (null = none). Fills only when every seated player approves.'),
+  "botFillCooldownUntil": zod.string().nullable(),
+  "members": zod.array(zod.object({
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "seat": zod.number().int(),
+  "ready": zod.boolean(),
+  "connected": zod.boolean(),
+  "isBot": zod.boolean().optional()
 }))
 })
 
@@ -1072,12 +1145,18 @@ export const StartRoomResponse = zod.object({
   "maxPlayers": zod.number().int(),
   "status": zod.string(),
   "createdAt": zod.string(),
+  "botFill": zod.object({
+  "proposedAt": zod.string(),
+  "votes": zod.record(zod.string(), zod.boolean())
+}).nullable().describe('Live bot-fill proposal (null = none). Fills only when every seated player approves.'),
+  "botFillCooldownUntil": zod.string().nullable(),
   "members": zod.array(zod.object({
   "playerId": zod.string(),
   "displayName": zod.string(),
   "seat": zod.number().int(),
   "ready": zod.boolean(),
-  "connected": zod.boolean()
+  "connected": zod.boolean(),
+  "isBot": zod.boolean().optional()
 }))
 })
 
@@ -1101,12 +1180,18 @@ export const LeaveRoomResponse = zod.object({
   "maxPlayers": zod.number().int(),
   "status": zod.string(),
   "createdAt": zod.string(),
+  "botFill": zod.object({
+  "proposedAt": zod.string(),
+  "votes": zod.record(zod.string(), zod.boolean())
+}).nullable().describe('Live bot-fill proposal (null = none). Fills only when every seated player approves.'),
+  "botFillCooldownUntil": zod.string().nullable(),
   "members": zod.array(zod.object({
   "playerId": zod.string(),
   "displayName": zod.string(),
   "seat": zod.number().int(),
   "ready": zod.boolean(),
-  "connected": zod.boolean()
+  "connected": zod.boolean(),
+  "isBot": zod.boolean().optional()
 }))
 })
 
@@ -1201,6 +1286,8 @@ export const GetTableStateResponse = zod.object({
   "team": zod.string(),
   "connected": zod.boolean(),
   "isHakem": zod.boolean(),
+  "isBot": zod.boolean().describe('Seat played by the server bot (unranked only)'),
+  "disconnectedAt": zod.string().nullable().describe('Since when this seat\'s human is offline inside the grace window'),
   "cardCount": zod.number().int(),
   "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)')
 })),
@@ -1298,6 +1385,8 @@ export const RematchTableResponse = zod.object({
   "team": zod.string(),
   "connected": zod.boolean(),
   "isHakem": zod.boolean(),
+  "isBot": zod.boolean().describe('Seat played by the server bot (unranked only)'),
+  "disconnectedAt": zod.string().nullable().describe('Since when this seat\'s human is offline inside the grace window'),
   "cardCount": zod.number().int(),
   "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)')
 })),
@@ -1392,6 +1481,8 @@ export const PlayCardResponse = zod.object({
   "team": zod.string(),
   "connected": zod.boolean(),
   "isHakem": zod.boolean(),
+  "isBot": zod.boolean().describe('Seat played by the server bot (unranked only)'),
+  "disconnectedAt": zod.string().nullable().describe('Since when this seat\'s human is offline inside the grace window'),
   "cardCount": zod.number().int(),
   "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)')
 })),
@@ -1670,7 +1761,11 @@ export const GetHealthStatsResponse = zod.object({
   "loadavg1": zod.number().optional(),
   "rateLimitProfile": zod.string().optional(),
   "turnTimeoutMs": zod.number().int().optional(),
-  "handBreakMs": zod.number().int().optional()
+  "handBreakMs": zod.number().int().optional(),
+  "botFillWaitSeconds": zod.number().int().optional(),
+  "reconnectGraceSeconds": zod.number().int().optional(),
+  "botMoveDelayMs": zod.number().int().optional(),
+  "sweepIntervalMs": zod.number().int().optional()
 })
 
 

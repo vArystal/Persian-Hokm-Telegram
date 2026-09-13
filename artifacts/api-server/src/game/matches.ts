@@ -39,6 +39,10 @@ export type MatchPlayer = {
   seat: number;
   team: "blue" | "red";
   isHakem: boolean;
+  /** True when this seat is played by the server bot (unranked rooms only). */
+  isBot?: boolean;
+  /** Since when this seat's human has been offline (grace clock, null = online). */
+  disconnectedAt?: string | null;
   /** Cosmetic card back this player has equipped (null = default). */
   equippedCardBack?: string | null;
 };
@@ -158,7 +162,13 @@ export function createMatch(input: {
   mode: string;
   stake: number;
   ranked?: number;
-  members: Array<{ playerId: string; displayName: string; seat: number; equippedCardBack?: string | null }>;
+  members: Array<{
+    playerId: string;
+    displayName: string;
+    seat: number;
+    equippedCardBack?: string | null;
+    isBot?: boolean;
+  }>;
   previousHakemSeat?: number;
 }): MatchState {
   if (input.members.length !== 4) {
@@ -174,6 +184,8 @@ export function createMatch(input: {
     seat: member.seat,
     team: index % 2 === 0 ? "blue" : "red",
     isHakem: index === hakemIndex,
+    isBot: member.isBot ?? false,
+    disconnectedAt: null,
     equippedCardBack: member.equippedCardBack ?? null,
   }));
   const hakem = players[hakemIndex];
@@ -510,6 +522,11 @@ export function pushChat(
   if (match.chat.length > CHAT_HISTORY_LIMIT) {
     match.chat.splice(0, match.chat.length - CHAT_HISTORY_LIMIT);
   }
+}
+
+/** Every live match (bot/grace maintenance sweeps iterate this). */
+export function allMatches(): MatchState[] {
+  return [...matches.values()];
 }
 
 export function getMatch(tableId: string): MatchState | undefined {

@@ -12,4 +12,5 @@ export interface RoomMember {
   seat: number;
   ready: boolean;
   connected: boolean;
+  isBot?: boolean;
 }

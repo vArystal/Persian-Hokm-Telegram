@@ -30,6 +30,7 @@ import {
   randomTrumpSuit,
   type MatchState,
 } from "./matches";
+import { bestLegalCardId, bestTrumpSuit, BOT_MOVE_DELAY_MS } from "./bot";
 
 export const TURN_TIMEOUT_MS = Number(process.env.TURN_TIMEOUT_MS ?? 30000);
 export const HAND_BREAK_MS = Number(process.env.HAND_BREAK_MS ?? 5000);
@@ -62,9 +63,26 @@ function turnToken(match: MatchState): string {
   return `${match.currentTurn ?? "-"}@${match.turnStartedAt ?? "-"}`;
 }
 
+/**
+ * Is the current turn controlled by the bot? True for filled bot seats and
+ * for humans who are offline inside the reconnect grace window — those
+ * turns are auto-played with the bot's BEST move on a short delay, even
+ * when human turn timers (TURN_TIMEOUT_MS) are disabled.
+ */
+export function isBotControlledTurn(match: MatchState): boolean {
+  if (!match.currentTurn) return false;
+  const seat = match.players.find((player) => player.playerId === match.currentTurn);
+  return !!seat && (seat.isBot === true || seat.disconnectedAt != null);
+}
+
 /** Arm (or re-arm) the turn timer for a match's current turn. */
 export function armTurnTimer(match: MatchState) {
-  if (!TURN_TIMERS_ENABLED || !match.currentTurn || match.status === "پایان بازی") {
+  if (!match.currentTurn || match.status === "پایان بازی") {
+    cancelTurnTimer(match.id);
+    return;
+  }
+  const botControlled = isBotControlledTurn(match);
+  if (!botControlled && !TURN_TIMERS_ENABLED) {
     cancelTurnTimer(match.id);
     return;
   }
@@ -76,7 +94,13 @@ export function armTurnTimer(match: MatchState) {
     if (!live || turnToken(live) !== token || !hooks) return;
     try {
       if (live.awaitingTrump) {
-        autoChooseTrump(live);
+        if (botControlled) {
+          botChooseTrump(live);
+        } else {
+          autoChooseTrump(live);
+        }
+      } else if (botControlled) {
+        botPlayCard(live);
       } else {
         autoPlayCard(live);
       }
@@ -89,8 +113,37 @@ export function armTurnTimer(match: MatchState) {
         "Turn timer auto-action failed; the acting player may need to move manually",
       );
     }
-  }, TURN_TIMEOUT_MS);
+  }, botControlled ? BOT_MOVE_DELAY_MS : TURN_TIMEOUT_MS);
   turnTimers.set(match.id, { token, timeout });
+}
+
+/** Bot-controlled hakem: declare the suit it holds the most of. */
+function botChooseTrump(live: MatchState) {
+  const suit = bestTrumpSuit(live, live.hakemId!);
+  chooseTrump(live, live.hakemId!, suit);
+  armTurnTimer(live);
+}
+
+/** Bot-controlled turn: play the best legal card (no chat spam). */
+function botPlayCard(live: MatchState) {
+  const cardId = bestLegalCardId(live, live.currentTurn!);
+  if (!cardId) {
+    logger.error(
+      { tableId: live.id, turn: live.currentTurn },
+      "Bot found no legal card — timer disarmed; match paused",
+    );
+    return;
+  }
+  playCard(live, live.currentTurn!, cardId);
+
+  if (live.status === "پایان بازی" || live.matchWinner) {
+    cancelTurnTimer(live.id);
+    void hooks?.onGameComplete?.(live);
+  } else if (live.status === "پایان دست") {
+    void hooks?.onHandComplete?.(live);
+  } else {
+    armTurnTimer(live);
+  }
 }
 
 /** Timeout on the hakem's trump choice: pick a suit for them and continue. */

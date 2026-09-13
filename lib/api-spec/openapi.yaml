@@ -859,6 +859,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Room"
+  /rooms/{roomId}/bot-fill/vote:
+    post:
+      operationId: voteRoomBotFill
+      tags: [rooms]
+      summary: Approve or decline the pending bot-fill proposal (fills only on unanimous approval)
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BotFillVoteBody"
+      responses:
+        "200":
+          description: Updated room (proposal state reflects the vote)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Room"
+        "400":
+          description: No live proposal
+        "403":
+          description: Not a member of this room
+        "404":
+          description: Room not found
   /rooms/{roomId}/start:
     post:
       operationId: startRoom
@@ -1337,6 +1363,10 @@ components:
         rateLimitProfile: { type: string }
         turnTimeoutMs: { type: integer }
         handBreakMs: { type: integer }
+        botFillWaitSeconds: { type: integer }
+        reconnectGraceSeconds: { type: integer }
+        botMoveDelayMs: { type: integer }
+        sweepIntervalMs: { type: integer }
     HealthStatus:
       type: object
       properties:
@@ -1470,6 +1500,8 @@ components:
         - status
         - createdAt
         - members
+        - botFill
+        - botFillCooldownUntil
       properties:
         id: { type: string }
         code: { type: string }
@@ -1482,6 +1514,17 @@ components:
         maxPlayers: { type: integer }
         status: { type: string }
         createdAt: { type: string }
+        botFill:
+          type: [object, "null"]
+          description: Live bot-fill proposal (null = none). Fills only when every seated player approves.
+          required: [proposedAt, votes]
+          properties:
+            proposedAt: { type: string }
+            votes:
+              type: object
+              additionalProperties: { type: boolean }
+        botFillCooldownUntil:
+          type: [string, "null"]
         members:
           type: array
           items:
@@ -1495,6 +1538,12 @@ components:
         seat: { type: integer }
         ready: { type: boolean }
         connected: { type: boolean }
+        isBot: { type: boolean }
+    BotFillVoteBody:
+      type: object
+      required: [approve]
+      properties:
+        approve: { type: boolean }
     RoomReadyInput:
       type: object
       required: [ready]
@@ -1549,7 +1598,7 @@ components:
         color: { type: string }
     TablePlayer:
       type: object
-      required: [playerId, name, seat, team, connected, isHakem, cardCount]
+      required: [playerId, name, seat, team, connected, isHakem, cardCount, isBot, disconnectedAt]
       properties:
         playerId: { type: string }
         name: { type: string }
@@ -1557,6 +1606,12 @@ components:
         team: { type: string }
         connected: { type: boolean }
         isHakem: { type: boolean }
+        isBot:
+          type: boolean
+          description: Seat played by the server bot (unranked only)
+        disconnectedAt:
+          type: [string, "null"]
+          description: Since when this seat's human is offline inside the grace window
         cardCount: { type: integer }
         equippedCardBack:
           type: [string, "null"]

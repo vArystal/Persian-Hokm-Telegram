@@ -105,6 +105,10 @@ export interface HealthStats {
   rateLimitProfile?: string;
   turnTimeoutMs?: number;
   handBreakMs?: number;
+  botFillWaitSeconds?: number;
+  reconnectGraceSeconds?: number;
+  botMoveDelayMs?: number;
+  sweepIntervalMs?: number;
 }
 
 export interface HealthStatus {
@@ -207,12 +211,24 @@ export interface LobbySummary {
   recentActivity: LobbySummaryRecentActivityItem[];
 }
 
+export type RoomBotFillVotes = {[key: string]: boolean};
+
+/**
+ * Live bot-fill proposal (null = none). Fills only when every seated player approves.
+ * @nullable
+ */
+export type RoomBotFill = {
+  proposedAt: string;
+  votes: RoomBotFillVotes;
+} | null;
+
 export interface RoomMember {
   playerId: string;
   displayName: string;
   seat: number;
   ready: boolean;
   connected: boolean;
+  isBot?: boolean;
 }
 
 export interface Room {
@@ -227,7 +243,18 @@ export interface Room {
   maxPlayers: number;
   status: string;
   createdAt: string;
+  /**
+     * Live bot-fill proposal (null = none). Fills only when every seated player approves.
+     * @nullable
+     */
+  botFill: RoomBotFill;
+  /** @nullable */
+  botFillCooldownUntil: string | null;
   members: RoomMember[];
+}
+
+export interface BotFillVoteBody {
+  approve: boolean;
 }
 
 export interface RoomReadyInput {
@@ -274,6 +301,13 @@ export interface TablePlayer {
   team: string;
   connected: boolean;
   isHakem: boolean;
+  /** Seat played by the server bot (unranked only) */
+  isBot: boolean;
+  /**
+     * Since when this seat's human is offline inside the grace window
+     * @nullable
+     */
+  disconnectedAt: string | null;
   cardCount: number;
   /**
      * Cosmetic card back this player has equipped (null = default)

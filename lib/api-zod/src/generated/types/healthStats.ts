@@ -21,4 +21,8 @@ export interface HealthStats {
   rateLimitProfile?: string;
   turnTimeoutMs?: number;
   handBreakMs?: number;
+  botFillWaitSeconds?: number;
+  reconnectGraceSeconds?: number;
+  botMoveDelayMs?: number;
+  sweepIntervalMs?: number;
 }

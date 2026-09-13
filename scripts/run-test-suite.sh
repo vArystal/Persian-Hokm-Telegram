@@ -10,6 +10,13 @@
 #     happy-path budgets; reports.create stays at production limits so the
 #     deliberate 429 check still fires). Slow-ish turn timers are FINE
 #     (documented baseline: TURN_TIMEOUT_MS=3000).
+#     Its phases 16/17 (bot fill + reconnect grace) are env-timed; to cover
+#     them start the server with the calibrated bot configuration:
+#     RATE_LIMIT_PROFILE=test TURN_TIMEOUT_MS=3000 HAND_BREAK_MS=2500 \\
+#     BOT_FILL_WAIT_SECONDS=3 RECONNECT_GRACE_SECONDS=10 \\
+#     PRESENCE_TTL_MS=1500 BOT_MOVE_DELAY_MS=600 BOT_SWEEP_INTERVAL_MS=400
+#     With production bot timings the launcher reads /health/stats and SKIPS
+#     those scenarios with instructions instead of stalling for minutes.
 #   · Timer reliability — requires FAST server timers
 #     (TURN_TIMEOUT_MS < 1000; suggested 700/600 or 400/400). The suite's
 #     internal deadlines are calibrated for fast timers; with a slow server
