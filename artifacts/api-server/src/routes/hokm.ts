@@ -875,6 +875,17 @@ async function botMaintenanceTick() {
       }
     }
   }
+  // (3) collect finished rooms nobody is watching anymore, so the lobby
+  // never fills with dead "پایان بازی" husks nobody can rejoin
+  for (const room of [...rooms]) {
+    if (room.status !== "پایان بازی") continue;
+    if (room.members.some((member) => isOnline(member.playerId))) continue;
+    rooms = rooms.filter((item) => item.id !== room.id);
+    cancelAllTimers(room.id);
+    removeMatch(room.id);
+    await deleteRoom(room.id);
+    logger.info({ roomId: room.id, name: room.name }, "Collected finished room nobody is watching");
+  }
 }
 
 router.post(
