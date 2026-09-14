@@ -365,6 +365,66 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/TransactionEntry"
+  /profile/export:
+    get:
+      operationId: exportMyData
+      tags: [profile]
+      summary: GDPR data-subject access — full JSON dump of the caller's stored data
+      responses:
+        "200":
+          description: Complete data export
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileExport"
+        "503":
+          description: The server runs without a database (in-memory mode)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /profile/delete:
+    delete:
+      operationId: deleteMyAccount
+      tags: [profile]
+      summary: GDPR erasure — delete the caller's account and every stored row about them
+      responses:
+        "200":
+          description: Deletion report with per-table row counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileDeleteReport"
+        "503":
+          description: The server runs without a database (in-memory mode)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/analytics:
+    get:
+      operationId: getAdminAnalytics
+      tags: [admin]
+      summary: Retention/funnel counters (DAU, matches/day, avg session length) from existing data
+      responses:
+        "200":
+          description: Daily analytics for the last 7 Tehran days
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAnalytics"
+        "403":
+          description: Caller is not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: The server runs without a database (in-memory mode)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /seasons/current:
     get:
       operationId: getCurrentSeason
@@ -2332,6 +2392,131 @@ components:
       properties:
         invoiceLink: { type: string }
         itemId: { type: string }
+    AdminAnalytics:
+      type: object
+      required:
+        - generatedAt
+        - days
+        - daily
+        - totals
+        - avgSessionMinutes
+      properties:
+        generatedAt: { type: string, format: date-time }
+        days: { type: integer }
+        daily:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyAnalyticsRow"
+        totals:
+          type: object
+          required: [players, matches, sessions]
+          properties:
+            players: { type: integer }
+            matches: { type: integer }
+            sessions: { type: integer }
+        avgSessionMinutes: { type: number }
+    DailyAnalyticsRow:
+      type: object
+      required: [date, dau, matches, sessions]
+      properties:
+        date: { type: string, description: "Tehran calendar day (YYYY-MM-DD)" }
+        dau: { type: integer }
+        matches: { type: integer }
+        sessions: { type: integer }
+    ProfileExport:
+      type: object
+      required: [exportedAt, playerId, profile]
+      properties:
+        exportedAt: { type: string, format: date-time }
+        playerId: { type: string }
+        profile:
+          type: object
+          additionalProperties: true
+          nullable: true
+        sessions:
+          type: array
+          items: { type: object, additionalProperties: true }
+        transactions:
+          type: array
+          items: { type: object, additionalProperties: true }
+        inventory:
+          type: array
+          items: { type: object, additionalProperties: true }
+        achievements:
+          type: array
+          items: { type: object, additionalProperties: true }
+        missionsDaily:
+          type: array
+          items: { type: object, additionalProperties: true }
+        missionsWeekly:
+          type: array
+          items: { type: object, additionalProperties: true }
+        rewards:
+          type: array
+          items: { type: object, additionalProperties: true }
+        wheelSpins:
+          type: array
+          items: { type: object, additionalProperties: true }
+        referrals:
+          type: object
+          required: [asReferrer, asInvitee]
+          properties:
+            asReferrer:
+              type: array
+              items: { type: object, additionalProperties: true }
+            asInvitee:
+              type: array
+              items: { type: object, additionalProperties: true }
+        notifications:
+          type: array
+          items: { type: object, additionalProperties: true }
+        partnerships:
+          type: array
+          items: { type: object, additionalProperties: true }
+        friends:
+          type: array
+          items: { type: object, additionalProperties: true }
+        seasonPass:
+          type: object
+          required: [progress, claims, premium]
+          properties:
+            progress:
+              type: array
+              items: { type: object, additionalProperties: true }
+            claims:
+              type: array
+              items: { type: object, additionalProperties: true }
+            premium:
+              type: array
+              items: { type: object, additionalProperties: true }
+        clans:
+          type: array
+          items: { type: object, additionalProperties: true }
+        tournaments:
+          type: array
+          items: { type: object, additionalProperties: true }
+        matches:
+          type: array
+          items: { type: object, additionalProperties: true }
+        rooms:
+          type: array
+          items: { type: object, additionalProperties: true }
+        abuseReports:
+          type: array
+          items: { type: object, additionalProperties: true }
+        auditLogs:
+          type: array
+          items: { type: object, additionalProperties: true }
+    ProfileDeleteReport:
+      type: object
+      required: [playerId, deletedAt, deleted]
+      properties:
+        playerId: { type: string }
+        deletedAt: { type: string, format: date-time }
+        deleted:
+          type: object
+          description: Row counts removed per table
+          additionalProperties: { type: integer }
     SeasonPass:
       type: object
       required:

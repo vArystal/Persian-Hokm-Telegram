@@ -26,7 +26,10 @@ import {
   recordAudit,
   type ReportSnapshot,
   type AuditSnapshot,
+  persistencePool,
 } from "../lib/persistence";
+import { computeAdminAnalytics } from "../lib/analytics";
+import { deletePlayerData, exportPlayerData } from "../lib/gdpr";
 import {
   acceptPartnership,
   activePartnershipFor,
@@ -155,6 +158,9 @@ import {
   RedeemReferralCodeBody,
   RedeemReferralCodeResponse,
   SpinWheelResponse,
+  GetAdminAnalyticsResponse,
+  ExportMyDataResponse,
+  DeleteMyAccountResponse,
 } from "@workspace/api-zod";
 import {
   awardTournamentPoints,
@@ -1154,6 +1160,46 @@ router.post("/rewards/daily", requireAuth, async (req, res) => {
   }
   res.json(ClaimDailyRewardResponse.parse(reward));
 });
+
+// --- GDPR data-subject requests (Phase 25) ------------------------------------
+
+router.get(
+  "/profile/export",
+  requireAuth,
+  rateLimit({ name: "profile.export", message: "کمی صبر کن و دوباره تلاش کن." }),
+  async (req, res) => {
+    const request = req as AuthedRequest;
+    const pool = persistencePool();
+    if (!pool) {
+      res.status(503).json({ error: "این سرویس نیازمند پایگاه داده است." });
+      return;
+    }
+    const dump = await exportPlayerData(pool, request.player!.id);
+    res.json(ExportMyDataResponse.parse(dump));
+  },
+);
+
+router.delete(
+  "/profile/delete",
+  requireAuth,
+  rateLimit({ name: "profile.delete", message: "کمی صبر کن و دوباره تلاش کن." }),
+  async (req, res) => {
+    const request = req as AuthedRequest;
+    const pool = persistencePool();
+    if (!pool) {
+      res.status(503).json({ error: "این سرویس نیازمند پایگاه داده است." });
+      return;
+    }
+    const playerId = request.player!.id;
+    const report = await deletePlayerData(pool, playerId);
+    // evict the in-memory profile so the (stateless) token can never
+    // authenticate again: playerStore.get -> findProfile -> null -> 401
+    playerStore.forget(playerId);
+    // keep exactly one audit row: the erasure record itself
+    await audit(playerId, "profile.delete", "player", playerId, { tables: Object.keys(report.deleted).length });
+    res.json(DeleteMyAccountResponse.parse(report));
+  },
+);
 
 // --- Lucky wheel & referrals (Phase 19) -------------------------------------
 
@@ -2597,6 +2643,16 @@ router.post("/reports", requireAuth, rateLimit({ name: "reports.create", message
   if (abuseReportsStore.length > 500) abuseReportsStore.length = 500;
   await saveReport(entry);
   res.json(ReportAbuseResponse.parse(entry));
+});
+
+// Phase 25: retention/funnel counters computed from existing persistence data.
+router.get("/admin/analytics", requireAuth, requireAdmin, async (_req, res) => {
+  const pool = persistencePool();
+  if (!pool) {
+    res.status(503).json({ error: "این سرویس نیازمند پایگاه داده است." });
+    return;
+  }
+  res.json(GetAdminAnalyticsResponse.parse(await computeAdminAnalytics(pool)));
 });
 
 router.get("/admin/reports", requireAuth, requireAdmin, async (_req, res) => {

@@ -225,6 +225,15 @@ const EN: Record<string, string> = {
   'rankings.partner_rating': 'Rating',
   'rankings.partner_win_rate': 'Win rate',
   'rankings.partner_empty': 'No partnerships have played ranked matches yet.',
+  'privacy.title': 'Your data',
+  'privacy.hint': 'Download everything we store about your account in one file, or delete your account permanently. Deletion cannot be undone.',
+  'privacy.export': 'Download my data',
+  'privacy.exporting': 'Preparing...',
+  'privacy.exported': 'Your data file was downloaded.',
+  'privacy.delete': 'Delete my account',
+  'privacy.delete_confirm': 'Yes, delete my account',
+  'privacy.deleting': 'Deleting...',
+  'privacy.cancel': 'Cancel',
 };
 
 /** Phase 21: hand-written fa strings for keys added after the fa catalog was

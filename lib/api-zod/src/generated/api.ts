@@ -462,6 +462,73 @@ export const ListMyTransactionsResponse = zod.array(ListMyTransactionsResponseIt
 
 
 /**
+ * @summary GDPR data-subject access — full JSON dump of the caller's stored data
+ */
+export const ExportMyDataResponse = zod.object({
+  "exportedAt": zod.coerce.date(),
+  "playerId": zod.string(),
+  "profile": zod.record(zod.string(), zod.unknown()).nullable(),
+  "sessions": zod.array(zod.record(zod.string(), zod.unknown())).optional(),
+  "transactions": zod.array(zod.record(zod.string(), zod.unknown())).optional(),
+  "inventory": zod.array(zod.record(zod.string(), zod.unknown())).optional(),
+  "achievements": zod.array(zod.record(zod.string(), zod.unknown())).optional(),
+  "missionsDaily": zod.array(zod.record(zod.string(), zod.unknown())).optional(),
+  "missionsWeekly": zod.array(zod.record(zod.string(), zod.unknown())).optional(),
+  "rewards": zod.array(zod.record(zod.string(), zod.unknown())).optional(),
+  "wheelSpins": zod.array(zod.record(zod.string(), zod.unknown())).optional(),
+  "referrals": zod.object({
+  "asReferrer": zod.array(zod.record(zod.string(), zod.unknown())),
+  "asInvitee": zod.array(zod.record(zod.string(), zod.unknown()))
+}).optional(),
+  "notifications": zod.array(zod.record(zod.string(), zod.unknown())).optional(),
+  "partnerships": zod.array(zod.record(zod.string(), zod.unknown())).optional(),
+  "friends": zod.array(zod.record(zod.string(), zod.unknown())).optional(),
+  "seasonPass": zod.object({
+  "progress": zod.array(zod.record(zod.string(), zod.unknown())),
+  "claims": zod.array(zod.record(zod.string(), zod.unknown())),
+  "premium": zod.array(zod.record(zod.string(), zod.unknown()))
+}).optional(),
+  "clans": zod.array(zod.record(zod.string(), zod.unknown())).optional(),
+  "tournaments": zod.array(zod.record(zod.string(), zod.unknown())).optional(),
+  "matches": zod.array(zod.record(zod.string(), zod.unknown())).optional(),
+  "rooms": zod.array(zod.record(zod.string(), zod.unknown())).optional(),
+  "abuseReports": zod.array(zod.record(zod.string(), zod.unknown())).optional(),
+  "auditLogs": zod.array(zod.record(zod.string(), zod.unknown())).optional()
+})
+
+
+/**
+ * @summary GDPR erasure — delete the caller's account and every stored row about them
+ */
+export const DeleteMyAccountResponse = zod.object({
+  "playerId": zod.string(),
+  "deletedAt": zod.coerce.date(),
+  "deleted": zod.record(zod.string(), zod.number().int()).describe('Row counts removed per table')
+})
+
+
+/**
+ * @summary Retention/funnel counters (DAU, matches/day, avg session length) from existing data
+ */
+export const GetAdminAnalyticsResponse = zod.object({
+  "generatedAt": zod.coerce.date(),
+  "days": zod.number().int(),
+  "daily": zod.array(zod.object({
+  "date": zod.string().describe('Tehran calendar day (YYYY-MM-DD)'),
+  "dau": zod.number().int(),
+  "matches": zod.number().int(),
+  "sessions": zod.number().int()
+})),
+  "totals": zod.object({
+  "players": zod.number().int(),
+  "matches": zod.number().int(),
+  "sessions": zod.number().int()
+}),
+  "avgSessionMinutes": zod.number()
+})
+
+
+/**
  * @summary Read the current season with any active event flags
  */
 export const GetCurrentSeasonResponse = zod.object({

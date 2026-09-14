@@ -105,6 +105,12 @@ export class PlayerStore {
     return bot;
   }
 
+  /** Phase 25: GDPR delete — evict the in-memory cache entry so a deleted
+   * profile can never authenticate again (sessions are stateless tokens). */
+  forget(playerId: string): void {
+    this.players.delete(playerId);
+  }
+
   async get(playerId: string): Promise<Player | null> {
     const cached = this.players.get(playerId);
     if (cached) return cached;

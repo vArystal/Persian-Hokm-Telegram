@@ -21,7 +21,9 @@ export type LimitName =
   | "profile.update"
   | "partners.invite"
   | "pass.claim"
-  | "pass.purchase";
+  | "pass.purchase"
+  | "profile.export"
+  | "profile.delete";
 
 export type RateLimitProfile = "production" | "test";
 
@@ -38,6 +40,8 @@ const PRODUCTION_BUDGETS: Record<LimitName, { windowMs: number; max: number }> =
   "partners.invite": { windowMs: 60_000, max: 10 },
   "pass.claim": { windowMs: 60_000, max: 20 },
   "pass.purchase": { windowMs: 60_000, max: 10 },
+  "profile.export": { windowMs: 60_000, max: 10 },
+  "profile.delete": { windowMs: 60_000, max: 3 },
 };
 
 /**
@@ -59,6 +63,8 @@ const TEST_BUDGETS: Record<LimitName, { windowMs: number; max: number }> = {
   "partners.invite": { windowMs: 60_000, max: 400 },
   "pass.claim": { windowMs: 60_000, max: 400 },
   "pass.purchase": { windowMs: 60_000, max: 400 },
+  "profile.export": { windowMs: 60_000, max: 400 },
+  "profile.delete": { windowMs: 60_000, max: 400 },
 };
 
 /** The active profile (production unless RATE_LIMIT_PROFILE=test). */

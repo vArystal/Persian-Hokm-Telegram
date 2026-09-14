@@ -162,6 +162,14 @@ export async function verifyDatabaseReady(): Promise<boolean> {
   }
 }
 
+/** Phase 25: analytics + GDPR need raw SQL — expose the live pool (or null
+ * when the server runs without a database). */
+export function persistencePool(): {
+  query<Row extends Record<string, unknown>>(sql: string, values?: unknown[]): Promise<{ rows: Row[] }>;
+} | null {
+  return database ? database.pool : null;
+}
+
 export async function initPersistence() {
   if (!process.env.DATABASE_URL) {
     if (isProduction()) {

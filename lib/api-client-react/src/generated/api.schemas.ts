@@ -613,6 +613,122 @@ export interface StarsPurchaseResponse {
   itemId: string;
 }
 
+export type AdminAnalyticsTotals = {
+  players: number;
+  matches: number;
+  sessions: number;
+};
+
+export interface DailyAnalyticsRow {
+  /** Tehran calendar day (YYYY-MM-DD) */
+  date: string;
+  dau: number;
+  matches: number;
+  sessions: number;
+}
+
+export interface AdminAnalytics {
+  generatedAt: string;
+  days: number;
+  daily: DailyAnalyticsRow[];
+  totals: AdminAnalyticsTotals;
+  avgSessionMinutes: number;
+}
+
+export type ProfileExportProfile = { [key: string]: unknown } | null;
+
+export type ProfileExportSessionsItem = { [key: string]: unknown };
+
+export type ProfileExportTransactionsItem = { [key: string]: unknown };
+
+export type ProfileExportInventoryItem = { [key: string]: unknown };
+
+export type ProfileExportAchievementsItem = { [key: string]: unknown };
+
+export type ProfileExportMissionsDailyItem = { [key: string]: unknown };
+
+export type ProfileExportMissionsWeeklyItem = { [key: string]: unknown };
+
+export type ProfileExportRewardsItem = { [key: string]: unknown };
+
+export type ProfileExportWheelSpinsItem = { [key: string]: unknown };
+
+export type ProfileExportReferralsAsReferrerItem = { [key: string]: unknown };
+
+export type ProfileExportReferralsAsInviteeItem = { [key: string]: unknown };
+
+export type ProfileExportReferrals = {
+  asReferrer: ProfileExportReferralsAsReferrerItem[];
+  asInvitee: ProfileExportReferralsAsInviteeItem[];
+};
+
+export type ProfileExportNotificationsItem = { [key: string]: unknown };
+
+export type ProfileExportPartnershipsItem = { [key: string]: unknown };
+
+export type ProfileExportFriendsItem = { [key: string]: unknown };
+
+export type ProfileExportSeasonPassProgressItem = { [key: string]: unknown };
+
+export type ProfileExportSeasonPassClaimsItem = { [key: string]: unknown };
+
+export type ProfileExportSeasonPassPremiumItem = { [key: string]: unknown };
+
+export type ProfileExportSeasonPass = {
+  progress: ProfileExportSeasonPassProgressItem[];
+  claims: ProfileExportSeasonPassClaimsItem[];
+  premium: ProfileExportSeasonPassPremiumItem[];
+};
+
+export type ProfileExportClansItem = { [key: string]: unknown };
+
+export type ProfileExportTournamentsItem = { [key: string]: unknown };
+
+export type ProfileExportMatchesItem = { [key: string]: unknown };
+
+export type ProfileExportRoomsItem = { [key: string]: unknown };
+
+export type ProfileExportAbuseReportsItem = { [key: string]: unknown };
+
+export type ProfileExportAuditLogsItem = { [key: string]: unknown };
+
+export interface ProfileExport {
+  exportedAt: string;
+  playerId: string;
+  profile: ProfileExportProfile;
+  sessions?: ProfileExportSessionsItem[];
+  transactions?: ProfileExportTransactionsItem[];
+  inventory?: ProfileExportInventoryItem[];
+  achievements?: ProfileExportAchievementsItem[];
+  missionsDaily?: ProfileExportMissionsDailyItem[];
+  missionsWeekly?: ProfileExportMissionsWeeklyItem[];
+  rewards?: ProfileExportRewardsItem[];
+  wheelSpins?: ProfileExportWheelSpinsItem[];
+  referrals?: ProfileExportReferrals;
+  notifications?: ProfileExportNotificationsItem[];
+  partnerships?: ProfileExportPartnershipsItem[];
+  friends?: ProfileExportFriendsItem[];
+  seasonPass?: ProfileExportSeasonPass;
+  clans?: ProfileExportClansItem[];
+  tournaments?: ProfileExportTournamentsItem[];
+  matches?: ProfileExportMatchesItem[];
+  rooms?: ProfileExportRoomsItem[];
+  abuseReports?: ProfileExportAbuseReportsItem[];
+  auditLogs?: ProfileExportAuditLogsItem[];
+}
+
+/**
+ * Row counts removed per table
+ */
+export type ProfileDeleteReportDeleted = {[key: string]: number};
+
+export interface ProfileDeleteReport {
+  playerId: string;
+  deletedAt: string;
+  /** Row counts removed per table */
+  deleted: ProfileDeleteReportDeleted;
+}
+
 export interface PassReward {
   coins?: number;
   gems?: number;

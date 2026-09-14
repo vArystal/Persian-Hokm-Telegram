@@ -5,7 +5,8 @@ import { Link, Route, Switch, useLocation, useParams, Router as WouterRouter } f
 import {
   Accessibility, ArrowLeft, ArrowRight, ArrowUpLeft, BarChart3, Bell, CalendarDays, Check, ChevronRight, Clock3, UserPlus,
   CircleHelp, Coins, Copy, Dices, Gift, Handshake, Share2, Crown, Eye, Flag, Gem, Home as HomeIcon, Info, LayoutGrid, Medal,
-  MessageCircle, MoreHorizontal, Play, Plus, RefreshCw, Search, Settings, ShieldCheck, Lock,
+  MessageCircle, MoreHorizontal, Play, Plus, RefreshCw, Search, Settings, ShieldAlert, ShieldCheck, Lock,
+  Download, Trash2,
   ShoppingBag, Spade, Sparkles, Star, Swords, Target, TrendingUp, Trophy, Users, X, Zap,
 } from 'lucide-react';
 import {
@@ -33,6 +34,7 @@ import {
   useGetReferralState, useRedeemReferralCode, getGetReferralStateQueryKey,
   useGetMyPartnership, useInvitePartner, useAcceptPartnerInvitation, useDeclinePartnerInvitation,
   useDissolvePartnership, useListPartnerRankings, getGetMyPartnershipQueryKey, getListPartnerRankingsQueryKey,
+  useDeleteMyAccount, exportMyData,
   setBaseUrl, setAuthTokenGetter,
 } from '@workspace/api-client-react';
 import { AuthProvider, LoginGate, readStoredToken, useAuth } from '@/auth';
@@ -783,6 +785,61 @@ function LocaleToggle() {
   );
 }
 
+function PrivacyCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {
+  const t = useT();
+  const [confirming, setConfirming] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const deleteAccount = useDeleteMyAccount();
+
+  const doExport = async () => {
+    setExporting(true);
+    try {
+      const dump = await exportMyData();
+      const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `hokm-data-${dump.playerId}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      onFeedback('success', t('privacy.exported'));
+    } catch (error) {
+      onFeedback('error', errorText(error));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const doDelete = () =>
+    deleteAccount.mutate(undefined, {
+      // the account is gone server-side: drop the local token so the app
+      // boots back into the anonymous login gate
+      onSuccess: () => {
+        localStorage.removeItem('hokm_session_token');
+        window.location.assign('/');
+      },
+      onError: (error) => onFeedback('error', errorText(error)),
+    });
+
+  return (
+    <section data-testid="section-privacy" className="reveal mb-7 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5">
+      <div className="mb-1 flex items-center gap-2.5 text-sm font-extrabold"><ShieldAlert size={17} className="text-[hsl(var(--accent))]" /><span>{t('privacy.title')}</span></div>
+      <p className="mb-4 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('privacy.hint')}</p>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <button data-testid="button-export-data" disabled={exporting} onClick={doExport} className="inline-flex items-center gap-1.5 rounded-xl border border-[hsl(var(--border))] px-3 py-2 text-[11px] font-extrabold disabled:cursor-not-allowed disabled:opacity-45"><Download size={14} />{exporting ? t('privacy.exporting') : t('privacy.export')}</button>
+        {confirming ? (
+          <>
+            <button data-testid="button-delete-account" onClick={doDelete} disabled={deleteAccount.isPending} className="inline-flex items-center gap-1.5 rounded-xl bg-destructive px-3 py-2 text-[11px] font-extrabold text-white disabled:opacity-45"><Trash2 size={14} />{deleteAccount.isPending ? t('privacy.deleting') : t('privacy.delete_confirm')}</button>
+            <button data-testid="button-delete-cancel" onClick={() => setConfirming(false)} className="rounded-xl border border-[hsl(var(--border))] px-3 py-2 text-[11px] font-bold">{t('privacy.cancel')}</button>
+          </>
+        ) : (
+          <button data-testid="button-delete-start" onClick={() => setConfirming(true)} className="text-[11px] font-bold text-destructive underline decoration-dotted underline-offset-4">{t('privacy.delete')}</button>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function Profile() {
   const t = useT();
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
@@ -864,6 +921,7 @@ function Profile() {
         <AccessibilityToggleRow setting="colorblind" testid="switch-colorblind" label={t('settings.colorblind')} hint={t('settings.colorblind_hint')} />
         <AccessibilityToggleRow setting="leftHanded" testid="switch-left-handed" label={t('settings.left_handed')} hint={t('settings.left_handed_hint')} />
       </section>
+      <PrivacyCard onFeedback={(kind, message) => setFeedback({ kind, message })} />
 <div className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-4">{[{ label: 'امتیاز', value: profile?.rating, icon: Trophy }, { label: 'بُردهای بازی', value: profile?.wins, icon: Swords }, { label: 'کوت', value: profile?.koots, icon: Target }, { label: 'زنجیره برد', value: profile?.streak, icon: Zap }].map(({ label, value, icon: Icon }) => <div key={label} className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4"><Icon size={17} className="mb-4 text-[hsl(var(--accent))]" /><div data-testid={`profile-stat-${label}`} className="text-xl font-extrabold">{query.isLoading ? <Skeleton className="h-6 w-14" /> : formatNumber(value)}</div><div className="mt-1 text-[11px] text-[hsl(var(--muted-foreground))]">{label}</div></div>)}</div>
       <div className="grid gap-7 lg:grid-cols-[1fr_1.3fr]">
         <ReferralCard onFeedback={(kind, message) => setFeedback({ kind, message })} />

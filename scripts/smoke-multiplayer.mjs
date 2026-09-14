@@ -1910,8 +1910,10 @@ checkpoint("Phase 23: Yar fixed-partner system");
 
 // --- Phase 24: VIP subscription + Season Pass --------------------------------
 checkpoint("Phase 24: VIP + Season Pass");
+var pass24A = null; // shared with Phase 25's GDPR export check (block scope)
 {
   const passA = { ...await loginGuest("گذرنامه-آ"), name: "گذرنامه-آ" };
+  pass24A = passA;
   const passB = { ...await loginGuest("گذرنامه-ب"), name: "گذرنامه-ب" };
 
   // 1. fresh pass state: zero points, no VIP, premium locked, 18 tiers
@@ -2030,6 +2032,96 @@ checkpoint("Phase 24: VIP + Season Pass");
   if (premInvoice.status === 200 && typeof premInvoice.data?.invoiceLink === "string") ok("premium Stars invoice link created");
   else if (premInvoice.status === 400) ok("premium invoice endpoint degrades to 400 without Telegram config");
   else fail("premium invoice endpoint", `got ${premInvoice.status}`);
+  // --- Phase 25: Admin analytics + GDPR export/delete ---------------------------
+  checkpoint("Phase 25: Admin analytics + GDPR");
+  {
+    // 1. non-admins may not read analytics
+    const pleb = await loginGuest("تماشاگر-تحلیل");
+    const plebAnalytics = await api("/admin/analytics", { token: pleb.token });
+    if (plebAnalytics.status === 403) ok("non-admin analytics request returns 403");
+    else fail("non-admin analytics should 403", `got ${plebAnalytics.status}`);
+
+    // 2. admin analytics: sane numbers computed from the matches this run played
+    if (adminToken) {
+      const analytics = await api("/admin/analytics", { token: adminToken });
+      if (analytics.status === 200) ok("GET /admin/analytics responds");
+      else fail("GET /admin/analytics", `${analytics.status}: ${JSON.stringify(analytics.data).slice(0, 200)}`);
+      const today = new Date(Date.now() + 3.5 * 3600e3).toISOString().slice(0, 10);
+      const a = analytics.data ?? {};
+      if (a.days === 7 && Array.isArray(a.daily) && a.daily.length === 7) ok("analytics covers 7 Tehran days");
+      else fail("analytics window", JSON.stringify({ days: a.days, len: a.daily?.length }));
+      if (a.daily?.[0]?.date === today) ok(`daily[0] is today (${today})`);
+      else fail("analytics daily[0] should be today", `got ${a.daily?.[0]?.date}, want ${today}`);
+      if ((a.daily?.[0]?.matches ?? 0) >= 1) ok(`today shows matches (${a.daily[0].matches})`);
+      else fail("today must show at least one match", JSON.stringify(a.daily?.[0]));
+      if ((a.daily?.[0]?.dau ?? 0) >= 4) ok(`today shows DAU ${a.daily[0].dau}`);
+      else fail("today DAU must be >= 4 (a full 4-seat match played)", JSON.stringify(a.daily?.[0]));
+      if ((a.totals?.players ?? 0) >= 10) ok(`totals.players sane (${a.totals.players})`);
+      else fail("totals.players", `got ${a.totals?.players}`);
+      if (a.totals?.sessions >= 10 && a.daily?.[0]?.sessions >= 1) ok(`session counters sane (window ${a.totals.sessions}, today ${a.daily[0].sessions})`);
+      else fail("session counters", JSON.stringify(a.totals));
+      if (typeof a.avgSessionMinutes === "number" && a.avgSessionMinutes > 0) ok(`avg session length ${a.avgSessionMinutes.toFixed(2)} min > 0`);
+      else fail("avg session length must be positive", `got ${a.avgSessionMinutes}`);
+    } else {
+      ok("admin analytics checks skipped (no admin env)");
+    }
+
+    // 3. GDPR export: rich player (pass24A — matches, transactions, pass claims, premium)
+    if (adminToken) {
+      const rich = await api("/profile/export", { token: pass24A ? pass24A.token : pleb.token });
+      if (rich.status === 200) ok("GET /profile/export responds");
+      else fail("GET /profile/export", `${rich.status}: ${JSON.stringify(rich.data).slice(0, 200)}`);
+      const dump = rich.data ?? {};
+      if (dump.profile?.id && dump.playerId === (pass24A ? pass24A.player.id : pleb.player.id)) ok("export profile row matches the caller");
+      else fail("export profile", JSON.stringify(dump.profile?.id));
+      if ((dump.sessions ?? []).length >= 1) ok(`export contains ${dump.sessions.length} session(s)`);
+      else fail("export must contain sessions");
+      if (pass24A && (dump.transactions ?? []).length >= 1) ok(`export contains ${dump.transactions.length} transaction(s)`);
+      else if (!pass24A) ok("transaction export check skipped (no rich player)");
+      else fail("export must contain transactions", `got ${dump.transactions?.length}`);
+      if (pass24A && (dump.matches ?? []).length >= 1) ok(`export contains ${dump.matches.length} match record(s)`);
+      else if (!pass24A) ok("match export check skipped (no rich player)");
+      else fail("export must contain played matches", `got ${dump.matches?.length}`);
+      if (pass24A && (dump.seasonPass?.claims ?? []).length >= 1 && (dump.seasonPass?.premium ?? []).length === 1)
+        ok("export contains pass claims + premium unlock");
+      else if (!pass24A) ok("pass export check skipped (no rich player)");
+      else fail("export pass sections", JSON.stringify({ claims: dump.seasonPass?.claims?.length, premium: dump.seasonPass?.premium?.length }));
+
+      // 4. GDPR export for a fresh player: login + wheel spin gives a complete minimal dump
+      const gdpr = await loginGuest("حقوق-داده");
+      const spin = await api("/rewards/wheel", { method: "POST", token: gdpr.token });
+      if (spin.status !== 200) fail("gdpr player wheel spin failed", JSON.stringify(spin.data));
+      const dump2 = (await api("/profile/export", { token: gdpr.token })).data ?? {};
+      if (dump2.profile?.id === gdpr.player.id && (dump2.sessions ?? []).length >= 1 && (dump2.wheelSpins ?? []).length === 1 && (dump2.transactions ?? []).length >= 1)
+        ok("fresh export: profile + sessions + wheel spin + transactions all present");
+      else
+        fail("fresh export completeness", JSON.stringify({ id: dump2.profile?.id, s: dump2.sessions?.length, w: dump2.wheelSpins?.length, t: dump2.transactions?.length }));
+
+      // 5. GDPR delete: report counts, token dead afterwards, audit records the erasure
+      const del = await api("/profile/delete", { method: "DELETE", token: gdpr.token });
+      if (del.status === 200) ok("DELETE /profile/delete responds");
+      else fail("DELETE /profile/delete", `${del.status}: ${JSON.stringify(del.data).slice(0, 200)}`);
+      const gone = del.data?.deleted ?? {};
+      if (gone.profile === 1 && (gone.sessions ?? 0) >= 1 && gone.wheelSpins === 1 && (gone.transactions ?? 0) >= 1)
+        ok(`delete report: profile=1, sessions=${gone.sessions}, wheelSpins=1, transactions=${gone.transactions}`);
+      else fail("delete report counts", JSON.stringify(gone));
+      const deadMe = await api("/profile/me", { token: gdpr.token });
+      if (deadMe.status === 401) ok("old token 401s after delete (profile gone)");
+      else fail("old token must 401 after delete", `got ${deadMe.status}`);
+      const deadExport = await api("/profile/export", { token: gdpr.token });
+      if (deadExport.status === 401) ok("export 401s for the deleted account");
+      else fail("export must 401 after delete", `got ${deadExport.status}`);
+      const deadDelete = await api("/profile/delete", { method: "DELETE", token: gdpr.token });
+      if (deadDelete.status === 401) ok("double delete 401s");
+      else fail("double delete should 401", `got ${deadDelete.status}`);
+      const auditList = await api("/admin/audit", { token: adminToken });
+      if ((auditList.data ?? []).some((entry) => entry.action === "profile.delete" && entry.actorId === gdpr.player.id))
+        ok("audit log records the erasure");
+      else fail("audit must record profile.delete", JSON.stringify((auditList.data ?? [])[0]));
+    } else {
+      ok("GDPR checks skipped (no admin env)");
+    }
+  }
 }
 
 }
