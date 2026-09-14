@@ -46,12 +46,15 @@ import type {
   HeartbeatResult,
   InventoryResponse,
   InviteFriendBody,
+  InvitePartnerInput,
   InviteFriendToRoom200,
   JoinQuickMatchBody,
   LeaveClan200,
   LobbySummary,
   MarkAllNotificationsRead200,
   MatchHistoryResponse,
+  MyPartnership,
+  PartnerRankingEntry,
   MissionEntry,
   NotificationEntry,
   PlaceBidBody,
@@ -2626,6 +2629,212 @@ export const useRemoveFriend = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getRemoveFriendMutationOptions(options));
     }
+
+// --- Phase 23: fixed-partner ("Yar") system -----------------------------------
+
+export const getGetMyPartnershipUrl = () => {
+  return `/api/partners`
+}
+
+/**
+ * @summary My active partnership plus pending invitations
+ */
+export const getMyPartnership = async (options?: Parameters<typeof customFetch>[1]): Promise<MyPartnership> => {
+  return customFetch<MyPartnership>(getGetMyPartnershipUrl(),
+  {
+    ...options,
+    method: 'GET'
+  }
+);
+}
+
+export const getGetMyPartnershipQueryKey = () => {
+  return [`/api/partners`] as const;
+}
+
+export const getGetMyPartnershipQueryOptions = <TData = Awaited<ReturnType<typeof getMyPartnership>>, TError = ErrorType<unknown>>(options?: { query?: UseQueryOptions<Awaited<ReturnType<typeof getMyPartnership>>, TError, TData>, request?: SecondParameter<typeof customFetch> }) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetMyPartnershipQueryKey();
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyPartnership>>> = ({ signal }) => getMyPartnership({ signal, ...requestOptions });
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<Awaited<ReturnType<typeof getMyPartnership>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMyPartnershipQueryResult = NonNullable<Awaited<ReturnType<typeof getMyPartnership>>>
+export type GetMyPartnershipQueryError = ErrorType<unknown>
+
+/**
+ * @summary My active partnership plus pending invitations
+ */
+export function useGetMyPartnership<TData = Awaited<ReturnType<typeof getMyPartnership>>, TError = ErrorType<unknown>>(
+  options?: { query?: UseQueryOptions<Awaited<ReturnType<typeof getMyPartnership>>, TError, TData>, request?: SecondParameter<typeof customFetch> }
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetMyPartnershipQueryOptions(options)
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getInvitePartnerUrl = () => {
+  return `/api/partners/invitations`
+}
+
+/**
+ * @summary Invite a partner by player id or exact display name
+ */
+export const invitePartner = async (invitePartnerInput: InvitePartnerInput, options?: Parameters<typeof customFetch>[1]): Promise<{ id: string; toId: string; toName: string }> => {
+  return customFetch<{ id: string; toId: string; toName: string }>(getInvitePartnerUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(invitePartnerInput)
+  }
+);
+}
+
+export const getInvitePartnerMutationOptions = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: { mutation?: UseMutationOptions<Awaited<ReturnType<typeof invitePartner>>, TError, { data: BodyType<InvitePartnerInput> }, TContext>, request?: SecondParameter<typeof customFetch> }): UseMutationOptions<Awaited<ReturnType<typeof invitePartner>>, TError, { data: BodyType<InvitePartnerInput> }, TContext> => {
+  const mutationKey = ['invitePartner'];
+  const { mutation: mutationOptions, request: requestOptions } = options ?? {};
+  return {
+    ...mutationOptions,
+    mutationKey,
+    mutationFn: async ({ data }: { data: InvitePartnerInput }) => invitePartner(data, requestOptions)
+  } as UseMutationOptions<Awaited<ReturnType<typeof invitePartner>>, TError, { data: BodyType<InvitePartnerInput> }, TContext>;
+}
+
+/**
+ * @summary Invite a partner by player id or exact display name
+ */
+export const useInvitePartner = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: { mutation?: UseMutationOptions<Awaited<ReturnType<typeof invitePartner>>, TError, { data: BodyType<InvitePartnerInput> }, TContext>, request?: SecondParameter<typeof customFetch> }): UseMutationResult<Awaited<ReturnType<typeof invitePartner>>, TError, { data: BodyType<InvitePartnerInput> }, TContext> => {
+  return useMutation(getInvitePartnerMutationOptions(options));
+}
+
+/**
+ * @summary Accept a pending partnership invitation
+ */
+export const acceptPartnerInvitation = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<{ ok: boolean }> => {
+  return customFetch<{ ok: boolean }>(`/api/partners/invitations/${id}/accept`,
+  {
+    ...options,
+    method: 'POST'
+  }
+);
+}
+
+export const getAcceptPartnerInvitationMutationOptions = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: { mutation?: UseMutationOptions<Awaited<ReturnType<typeof acceptPartnerInvitation>>, TError, { id: string }, TContext>, request?: SecondParameter<typeof customFetch> }): UseMutationOptions<Awaited<ReturnType<typeof acceptPartnerInvitation>>, TError, { id: string }, TContext> => {
+  const { mutation: mutationOptions } = options ?? {};
+  const mutationKey = ['acceptPartnerInvitation'];
+  return {
+    mutationFn: async ({ id }: { id: string }) => acceptPartnerInvitation(id),
+    ...mutationOptions,
+    mutationKey
+  } as UseMutationOptions<Awaited<ReturnType<typeof acceptPartnerInvitation>>, TError, { id: string }, TContext>;
+}
+
+/**
+ * @summary Accept a pending partnership invitation
+ */
+export const useAcceptPartnerInvitation = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: { mutation?: UseMutationOptions<Awaited<ReturnType<typeof acceptPartnerInvitation>>, TError, { id: string }, TContext> }): UseMutationResult<Awaited<ReturnType<typeof acceptPartnerInvitation>>, TError, { id: string }, TContext> => {
+  return useMutation(getAcceptPartnerInvitationMutationOptions(options));
+}
+
+/**
+ * @summary Dismiss a pending partnership invitation (either side)
+ */
+export const declinePartnerInvitation = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<{ ok: boolean }> => {
+  return customFetch<{ ok: boolean }>(`/api/partners/invitations/${id}/decline`,
+  {
+    ...options,
+    method: 'POST'
+  }
+);
+}
+
+export const getDeclinePartnerInvitationMutationOptions = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: { mutation?: UseMutationOptions<Awaited<ReturnType<typeof declinePartnerInvitation>>, TError, { id: string }, TContext>, request?: SecondParameter<typeof customFetch> }): UseMutationOptions<Awaited<ReturnType<typeof declinePartnerInvitation>>, TError, { id: string }, TContext> => {
+  const { mutation: mutationOptions } = options ?? {};
+  const mutationKey = ['declinePartnerInvitation'];
+  return {
+    mutationFn: async ({ id }: { id: string }) => declinePartnerInvitation(id),
+    ...mutationOptions,
+    mutationKey
+  } as UseMutationOptions<Awaited<ReturnType<typeof declinePartnerInvitation>>, TError, { id: string }, TContext>;
+}
+
+/**
+ * @summary Dismiss a pending partnership invitation (either side)
+ */
+export const useDeclinePartnerInvitation = <TError = ErrorType<ErrorResponse>, TContext = unknown>(options?: { mutation?: UseMutationOptions<Awaited<ReturnType<typeof declinePartnerInvitation>>, TError, { id: string }, TContext> }): UseMutationResult<Awaited<ReturnType<typeof declinePartnerInvitation>>, TError, { id: string }, TContext> => {
+  return useMutation(getDeclinePartnerInvitationMutationOptions(options));
+}
+
+/**
+ * @summary Dissolve my active partnership
+ */
+export const dissolvePartnership = async (options?: Parameters<typeof customFetch>[1]): Promise<{ ok: boolean }> => {
+  return customFetch<{ ok: boolean }>(`/api/partners`,
+  {
+    ...options,
+    method: 'DELETE'
+  }
+);
+}
+
+export const getDissolvePartnershipMutationOptions = <TError = ErrorType<unknown>, TContext = unknown>(options?: { mutation?: UseMutationOptions<Awaited<ReturnType<typeof dissolvePartnership>>, TError, void, TContext> }): UseMutationOptions<Awaited<ReturnType<typeof dissolvePartnership>>, TError, void, TContext> => {
+  const { mutation: mutationOptions } = options ?? {};
+  const mutationKey = ['dissolvePartnership'];
+  return {
+    mutationFn: async () => dissolvePartnership(),
+    ...mutationOptions,
+    mutationKey
+  } as UseMutationOptions<Awaited<ReturnType<typeof dissolvePartnership>>, TError, void, TContext>;
+}
+
+/**
+ * @summary Dissolve my active partnership
+ */
+export const useDissolvePartnership = <TError = ErrorType<unknown>, TContext = unknown>(options?: { mutation?: UseMutationOptions<Awaited<ReturnType<typeof dissolvePartnership>>, TError, void, TContext> }): UseMutationResult<Awaited<ReturnType<typeof dissolvePartnership>>, TError, void, TContext> => {
+  return useMutation(getDissolvePartnershipMutationOptions(options));
+}
+
+export const getListPartnerRankingsUrl = () => {
+  return `/api/rankings/partners`
+}
+
+/**
+ * @summary Top active partnerships by shared rating
+ */
+export const listPartnerRankings = async (options?: Parameters<typeof customFetch>[1]): Promise<PartnerRankingEntry[]> => {
+  return customFetch<PartnerRankingEntry[]>(getListPartnerRankingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+  }
+);
+}
+
+export const getListPartnerRankingsQueryKey = () => {
+  return [`/api/rankings/partners`] as const;
+}
+
+export const getListPartnerRankingsQueryOptions = <TData = Awaited<ReturnType<typeof listPartnerRankings>>, TError = ErrorType<unknown>>(options?: { query?: UseQueryOptions<Awaited<ReturnType<typeof listPartnerRankings>>, TError, TData>, request?: SecondParameter<typeof customFetch> }) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getListPartnerRankingsQueryKey();
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listPartnerRankings>>> = ({ signal }) => listPartnerRankings({ signal, ...requestOptions });
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<Awaited<ReturnType<typeof listPartnerRankings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPartnerRankingsQueryResult = NonNullable<Awaited<ReturnType<typeof listPartnerRankings>>>
+export type ListPartnerRankingsQueryError = ErrorType<unknown>
+
+/**
+ * @summary Top active partnerships by shared rating
+ */
+export function useListPartnerRankings<TData = Awaited<ReturnType<typeof listPartnerRankings>>, TError = ErrorType<unknown>>(
+  options?: { query?: UseQueryOptions<Awaited<ReturnType<typeof listPartnerRankings>>, TError, TData>, request?: SecondParameter<typeof customFetch> }
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListPartnerRankingsQueryOptions(options)
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 export const getGetQuickMatchStatusUrl = () => {
 

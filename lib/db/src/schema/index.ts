@@ -175,6 +175,28 @@ export const playerNotifications = pgTable(
   }),
 );
 
+export const playerPartnerships = pgTable(
+  "player_partnerships",
+  {
+    // deterministic id for a sorted pair: psp-<a>__<b> (a < b lexicographically)
+    id: text("id").primaryKey(),
+    playerAId: text("player_a_id").notNull(),
+    playerBId: text("player_b_id").notNull(),
+    // "pending" (invite out, not accepted) | "active"
+    status: text("status").notNull().default("pending"),
+    invitedById: text("invited_by_id").notNull(),
+    partnerRating: integer("partner_rating").notNull().default(1000),
+    wins: integer("wins").notNull().default(0),
+    losses: integer("losses").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    playerAIdx: index("player_partnerships_a_idx").on(table.playerAId),
+    playerBIdx: index("player_partnerships_b_idx").on(table.playerBId),
+  }),
+);
+
 export const playerFriends = pgTable(
   "player_friends",
   {

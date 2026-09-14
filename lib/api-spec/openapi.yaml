@@ -681,6 +681,127 @@ paths:
                 required: [ok]
                 properties:
                   ok: { type: boolean }
+  /partners:
+    get:
+      operationId: getMyPartnership
+      tags: [social]
+      summary: My active partnership plus pending invitations
+      responses:
+        "200":
+          description: Partnership state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyPartnership"
+    delete:
+      operationId: dissolvePartnership
+      tags: [social]
+      summary: Dissolve my active partnership
+      responses:
+        "200":
+          description: Acknowledged
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
+  /partners/invitations:
+    post:
+      operationId: invitePartner
+      tags: [social]
+      summary: Invite a partner by player id or exact display name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitePartnerInput"
+      responses:
+        "200":
+          description: Invitation created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, toId, toName]
+                properties:
+                  id: { type: string }
+                  toId: { type: string }
+                  toName: { type: string }
+        "400":
+          description: Request rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /partners/invitations/{id}/accept:
+    post:
+      operationId: acceptPartnerInvitation
+      tags: [social]
+      summary: Accept a pending partnership invitation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Partnership activated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
+        "400":
+          description: Rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /partners/invitations/{id}/decline:
+    post:
+      operationId: declinePartnerInvitation
+      tags: [social]
+      summary: Dismiss a pending partnership invitation (either side)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Acknowledged
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
+        "400":
+          description: Rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /rankings/partners:
+    get:
+      operationId: listPartnerRankings
+      tags: [rankings]
+      summary: Top active partnerships by shared rating
+      responses:
+        "200":
+          description: Partner leaderboard
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PartnerRankingEntry"
   /quick-match/status:
     get:
       operationId: getQuickMatchStatus
@@ -2091,6 +2212,62 @@ components:
         body: { type: string }
         read: { type: boolean }
         createdAt: { type: string }
+    MyPartnership:
+      type: object
+      required: [partnership, invitations]
+      properties:
+        partnership:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/PartnerView"
+        invitations:
+          type: object
+          required: [inbound, outbound]
+          properties:
+            inbound:
+              type: array
+              items:
+                $ref: "#/components/schemas/PartnerInvitationView"
+            outbound:
+              type: array
+              items:
+                $ref: "#/components/schemas/PartnerInvitationView"
+    PartnerView:
+      type: object
+      required: [id, partnerId, partnerName, partnerRating, wins, losses, winRate, invitedById]
+      properties:
+        id: { type: string }
+        partnerId: { type: string }
+        partnerName: { type: string }
+        partnerRating: { type: integer }
+        wins: { type: integer }
+        losses: { type: integer }
+        winRate: { type: number }
+        invitedById: { type: string }
+    PartnerInvitationView:
+      type: object
+      required: [id, fromId, fromName, toId, toName]
+      properties:
+        id: { type: string }
+        fromId: { type: string }
+        fromName: { type: string }
+        toId: { type: string }
+        toName: { type: string }
+    InvitePartnerInput:
+      type: object
+      required: [query]
+      properties:
+        query: { type: string }
+    PartnerRankingEntry:
+      type: object
+      required: [playerA, playerB, rating, wins, losses, winRate]
+      properties:
+        playerA: { type: string }
+        playerB: { type: string }
+        rating: { type: integer }
+        wins: { type: integer }
+        losses: { type: integer }
+        winRate: { type: number }
     FriendEntry:
       type: object
       required: [playerId, displayName, level, levelTitle, rating, wins, online]

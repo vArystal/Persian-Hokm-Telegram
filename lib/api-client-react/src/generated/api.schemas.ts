@@ -630,6 +630,46 @@ export interface AddFriendInput {
   query: string;
 }
 
+export interface PartnerView {
+  id: string;
+  partnerId: string;
+  partnerName: string;
+  partnerRating: number;
+  wins: number;
+  losses: number;
+  winRate: number;
+  invitedById: string;
+}
+
+export interface PartnerInvitationView {
+  id: string;
+  fromId: string;
+  fromName: string;
+  toId: string;
+  toName: string;
+}
+
+export interface MyPartnership {
+  partnership: PartnerView | null;
+  invitations: {
+    inbound: PartnerInvitationView[];
+    outbound: PartnerInvitationView[];
+  };
+}
+
+export interface InvitePartnerInput {
+  query: string;
+}
+
+export interface PartnerRankingEntry {
+  playerA: string;
+  playerB: string;
+  rating: number;
+  wins: number;
+  losses: number;
+  winRate: number;
+}
+
 export interface TableChatMessage {
   playerId: string;
   playerName: string;

@@ -1772,8 +1772,143 @@ checkpoint("Phase 22: Shelem mode");
   }
 }
 
+// --- Phase 23: fixed-partner ("Yar") system ---------------------------------
+checkpoint("Phase 23: Yar fixed-partner system");
+{
+  const yarA = { ...await loginGuest("یار-آ"), name: "یار-آ" };
+  const yarB = { ...await loginGuest("یار-ب"), name: "یار-ب" };
+  const yarC = { ...await loginGuest("یار-ج"), name: "یار-ج" };
+  const soloX = { ...await loginGuest("تک‌بازی-۱"), name: "تک‌بازی-۱" };
+  const soloY = { ...await loginGuest("تک‌بازی-۲"), name: "تک‌بازی-۲" };
+
+  // 1. invite validation: self and unknown targets are rejected
+  const selfInvite = await api("/partners/invitations", { method: "POST", token: yarA.token, body: { query: yarA.player.displayName } });
+  if (selfInvite.status === 400) ok("partner invite rejects self");
+  else fail("partner invite should reject self", `got ${selfInvite.status}`);
+  const ghostInvite = await api("/partners/invitations", { method: "POST", token: yarA.token, body: { query: "بازیکن‌خالی" } });
+  if (ghostInvite.status === 400) ok("partner invite rejects unknown player");
+  else fail("partner invite should reject unknown player", `got ${ghostInvite.status}`);
+
+  // 2. A invites B; B sees the invitation as inbound
+  const inviteRes = await api("/partners/invitations", { method: "POST", token: yarA.token, body: { query: yarB.player.displayName } });
+  if (inviteRes.status === 200) ok(`invitation created (${inviteRes.data?.toName})`);
+  else fail("invitation creation", JSON.stringify(inviteRes.data));
+  const bState = await api("/partners", { token: yarB.token });
+  const bInbound = (bState.data?.invitations?.inbound ?? []).find((row) => row.fromId === yarA.player.id);
+  if (bInbound) ok("invitee sees the invitation as inbound");
+  else fail("inbound invitation missing", JSON.stringify(bState.data).slice(0, 300));
+
+  // 3. B accepts; both sides see an active partnership
+  const acceptRes = await api(`/partners/invitations/${bInbound?.id}/accept`, { method: "POST", token: yarB.token });
+  if (acceptRes.status === 200) ok("partnership accepted");
+  else fail("partnership accept", JSON.stringify(acceptRes.data));
+  const aView = await api("/partners", { token: yarA.token });
+  const bView = await api("/partners", { token: yarB.token });
+  const aPartner = aView.data?.partnership;
+  const bPartner = bView.data?.partnership;
+  if (aPartner?.partnerName === yarB.player.displayName && bPartner?.partnerName === yarA.player.displayName)
+    ok(`both sides locked in: ${aPartner.partnerName} & ${bPartner.partnerName}`);
+  else fail("partnership not visible on both sides", JSON.stringify([aView.data?.partnership, bView.data?.partnership]));
+  if (aPartner?.partnerRating === 1000 && aPartner?.winRate === 0) ok("fresh partnership starts at rating 1000, win rate 0");
+  else fail("fresh partnership stats", JSON.stringify(aPartner));
+
+  // 4. loyalty rules: neither side can invite anyone else
+  const busyInvite = await api("/partners/invitations", { method: "POST", token: yarA.token, body: { query: yarC.player.displayName } });
+  if (busyInvite.status === 400) ok("active partner cannot invite someone else");
+  else fail("active partner invite must fail", `got ${busyInvite.status}`);
+  const crossInvite = await api("/partners/invitations", { method: "POST", token: yarC.token, body: { query: yarA.player.displayName } });
+  if (crossInvite.status === 400) ok("cannot invite someone already partnered");
+  else fail("invite into an active partnership must fail", `got ${crossInvite.status}`);
+
+  // 5. the decline path with two fresh players
+  const yarD = { ...await loginGuest("یار-د"), name: "یار-د" };
+  const yarE = { ...await loginGuest("یار-ه"), name: "یار-ه" };
+  const dInvite = await api("/partners/invitations", { method: "POST", token: yarD.token, body: { query: yarE.player.displayName } });
+  const eView = await api("/partners", { token: yarE.token });
+  const eInbound = (eView.data?.invitations?.inbound ?? [])[0];
+  if (dInvite.status === 200 && eInbound) {
+    const declineRes = await api(`/partners/invitations/${eInbound.id}/decline`, { method: "POST", token: yarE.token });
+    if (declineRes.status === 200) ok("invitation declined cleanly");
+    else fail("invitation decline", JSON.stringify(declineRes.data));
+    const eAfter = await api("/partners", { token: yarE.token });
+    if (!eAfter.data?.partnership && (eAfter.data?.invitations?.inbound ?? []).length === 0) ok("declined invitation leaves no partnership");
+    else fail("decline should leave nothing behind", JSON.stringify(eAfter.data).slice(0, 300));
+  } else {
+    fail("decline flow setup", JSON.stringify(dInvite.data));
+  }
+
+  // 6. the partnership joins ranked quick-match with two solo players and
+  //    must be seated on the same team (Hokm seats: 0+2 blue, 1+3 red)
+  const partnerStateOf = async (roomId, player) =>
+    (await api(`/tables/${roomId}/state`, { token: player.token })).data;
+  let partnerRoomId = null;
+  for (const player of [soloX, yarA, soloY, yarB]) {
+    const joined = await api("/quick-match/join", { method: "POST", token: player.token, body: { ranked: true } });
+    if (joined.status !== 200) fail(`ranked queue join ${player.name}`, JSON.stringify(joined.data));
+    if (joined.data?.roomId) partnerRoomId = joined.data.roomId;
+  }
+  if (partnerRoomId) {
+    const state = await partnerStateOf(partnerRoomId, yarA);
+    const seatOf = (id) => (state.players ?? []).find((seat) => seat.playerId === id);
+    const aSeat = seatOf(yarA.player.id);
+    const bSeat = seatOf(yarB.player.id);
+    if (aSeat && bSeat && aSeat.team === bSeat.team)
+      ok(`partners seated on the same team (${aSeat.team}, seats ${aSeat.seat}+${bSeat.seat})`);
+    else fail("partners must share a team", JSON.stringify((state.players ?? []).map((seat) => ({ seat: seat.seat, team: seat.team }))));
+    if (state.ranked === 1) ok("partner quick-match is ranked");
+    else fail("partner quick-match ranked flag", `ranked=${state?.ranked}`);
+
+    // 7. play the ranked match and verify the shared partner stats move
+    const before = (await api("/partners", { token: yarA.token })).data?.partnership;
+    const final = await playMatch(partnerRoomId, [soloX, yarA, soloY, yarB]);
+    if (final.status === "پایان بازی") ok("partner ranked match played to a champion");
+    else fail("partner ranked match completion", `status=${final.status}`);
+    const after = (await api("/partners", { token: yarA.token })).data?.partnership;
+    const partnerWon = aSeat?.team === final.matchWinner;
+    if (after) {
+      if (after.wins === (before?.wins ?? 0) + (partnerWon ? 1 : 0) && after.losses === (before?.losses ?? 0) + (partnerWon ? 0 : 1))
+        ok(`partner W-L moved ${before?.wins ?? 0}-${before?.losses ?? 0} -> ${after.wins}-${after.losses}`);
+      else fail("partner W-L must tick exactly once", JSON.stringify({ before, after, partnerWon }));
+      const expectedRating = Math.max(0, (before?.partnerRating ?? 1000) + (partnerWon ? 12 : -8));
+      if (after.partnerRating === expectedRating)
+        ok(`shared partner rating moved ${before?.partnerRating ?? 1000} -> ${after.partnerRating}`);
+      else fail("partner rating delta", JSON.stringify({ before, after, expectedRating }));
+      const games = after.wins + after.losses;
+      if (Math.abs(after.winRate - (games ? after.wins / games : 0)) < 0.001)
+        ok(`per-partner win rate consistent (${Math.round(after.winRate * 100)}%)`);
+      else fail("win rate math", JSON.stringify(after));
+    } else {
+      fail("partnership after ranked match", "GET /partners returned no partnership");
+    }
+
+    // 8. the partner leaderboard reflects the played partnership
+    const partnerBoard = await api("/rankings/partners", { token: yarA.token });
+    const listed = (partnerBoard.data ?? []).find((row) =>
+      row.playerA === yarA.player.displayName || row.playerB === yarA.player.displayName);
+    if (partnerBoard.status === 200 && listed) ok(`partner rankings list the pair (${listed.rating}, ${Math.round(listed.winRate * 100)}%)`);
+    else fail("partner rankings should list the pair", JSON.stringify(partnerBoard.data).slice(0, 300));
+
+    for (const player of [soloX, yarA, soloY, yarB]) {
+      await api(`/rooms/${partnerRoomId}/leave`, { method: "POST", token: player.token });
+    }
+  } else {
+    fail("partner ranked quick-match room", "4th ranked join did not produce a room");
+  }
+
+  // 9. dissolution frees both sides for future partnerships
+  const dissolveRes = await api("/partners", { method: "DELETE", token: yarA.token });
+  if (dissolveRes.status === 200) ok("partnership dissolved");
+  else fail("partnership dissolve", JSON.stringify(dissolveRes.data));
+  const aFinal = await api("/partners", { token: yarA.token });
+  if (!aFinal.data?.partnership) ok("dissolution leaves no partnership behind");
+  else fail("dissolved partnership still visible", JSON.stringify(aFinal.data));
+  const reinvite = await api("/partners/invitations", { method: "POST", token: yarC.token, body: { query: yarB.player.displayName } });
+  if (reinvite.status === 200) ok("freed player can be invited again");
+  else fail("dissolved player should be invitable", `got ${reinvite.status}`);
+  if (reinvite.data?.id) await api(`/partners/invitations/${reinvite.data.id}/decline`, { method: "POST", token: yarB.token });
 }
 
+}
 
 // ---------------------------------------------------------------------------
 // Run the suite, then ALWAYS print a complete summary — a crash never skips

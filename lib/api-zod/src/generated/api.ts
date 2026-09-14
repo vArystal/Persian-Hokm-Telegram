@@ -746,6 +746,87 @@ export const RemoveFriendResponse = zod.object({
 })
 
 
+// --- Phase 23: fixed-partner ("Yar") system ----------------------------------
+
+/**
+ * @summary My active partnership with shared stats
+ */
+export const PartnerView = zod.object({
+  "id": zod.string(),
+  "partnerId": zod.string(),
+  "partnerName": zod.string(),
+  "partnerRating": zod.number().int(),
+  "wins": zod.number().int(),
+  "losses": zod.number().int(),
+  "winRate": zod.number(),
+  "invitedById": zod.string()
+})
+
+/**
+ * @summary A pending partnership invitation
+ */
+export const PartnerInvitationView = zod.object({
+  "id": zod.string(),
+  "fromId": zod.string(),
+  "fromName": zod.string(),
+  "toId": zod.string(),
+  "toName": zod.string()
+})
+
+/**
+ * @summary My partnership plus pending invitations
+ */
+export const GetMyPartnershipResponse = zod.object({
+  "partnership": PartnerView.nullable(),
+  "invitations": zod.object({
+    "inbound": zod.array(PartnerInvitationView),
+    "outbound": zod.array(PartnerInvitationView)
+  })
+})
+
+/**
+ * @summary Invite a partner by player id or exact display name
+ */
+export const InvitePartnerBody = zod.object({
+  "query": zod.string()
+})
+
+export const InvitePartnerResponse = zod.object({
+  "id": zod.string(),
+  "toId": zod.string(),
+  "toName": zod.string()
+})
+
+/**
+ * @summary Accept or decline a partnership invitation
+ */
+export const RespondPartnerParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const RespondPartnerResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+export const DissolvePartnershipResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+/**
+ * @summary Top partnerships by shared rating
+ */
+export const PartnerRankingEntry = zod.object({
+  "playerA": zod.string(),
+  "playerB": zod.string(),
+  "rating": zod.number().int(),
+  "wins": zod.number().int(),
+  "losses": zod.number().int(),
+  "winRate": zod.number()
+})
+
+export const ListPartnerRankingsResponse = zod.array(PartnerRankingEntry)
+
+
 /**
  * @summary Read the current quick-match queue status
  */

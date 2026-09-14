@@ -43,6 +43,13 @@
       "when": 1789420800002,
       "tag": "0005_player_locale",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1789420800003,
+      "tag": "0006_player_partnerships",
+      "breakpoints": true
     }
   ]
 }

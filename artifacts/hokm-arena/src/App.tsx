@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/reac
 import { Link, Route, Switch, useLocation, useParams, Router as WouterRouter } from 'wouter';
 import {
   Accessibility, ArrowLeft, ArrowRight, ArrowUpLeft, BarChart3, Bell, CalendarDays, Check, ChevronRight, Clock3, UserPlus,
-  CircleHelp, Coins, Copy, Dices, Gift, Share2, Crown, Eye, Flag, Gem, Home as HomeIcon, Info, LayoutGrid, Medal,
+  CircleHelp, Coins, Copy, Dices, Gift, Handshake, Share2, Crown, Eye, Flag, Gem, Home as HomeIcon, Info, LayoutGrid, Medal,
   MessageCircle, MoreHorizontal, Play, Plus, RefreshCw, Search, Settings, ShieldCheck,
   ShoppingBag, Spade, Sparkles, Star, Swords, Target, TrendingUp, Trophy, Users, X, Zap,
 } from 'lucide-react';
@@ -29,6 +29,8 @@ import {
   getListMyNotificationsQueryKey,
   useGetWheelState, useSpinWheel, getGetWheelStateQueryKey,
   useGetReferralState, useRedeemReferralCode, getGetReferralStateQueryKey,
+  useGetMyPartnership, useInvitePartner, useAcceptPartnerInvitation, useDeclinePartnerInvitation,
+  useDissolvePartnership, useListPartnerRankings, getGetMyPartnershipQueryKey, getListPartnerRankingsQueryKey,
   setBaseUrl, setAuthTokenGetter,
 } from '@workspace/api-client-react';
 import { AuthProvider, LoginGate, readStoredToken, useAuth } from '@/auth';
@@ -341,6 +343,107 @@ function WheelCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', mes
   );
 }
 
+/** Phase 23 — fixed-partner ("Yar") card: standing partnership for ranked play. */
+function PartnerCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const partnersQuery = useGetMyPartnership();
+  const invite = useInvitePartner();
+  const accept = useAcceptPartnerInvitation();
+  const decline = useDeclinePartnerInvitation();
+  const dissolve = useDissolvePartnership();
+  const [name, setName] = useState('');
+  const state = partnersQuery.data;
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: getGetMyPartnershipQueryKey() });
+    qc.invalidateQueries({ queryKey: getListPartnerRankingsQueryKey() });
+  };
+  const doInvite = () => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    invite.mutate({ data: { query: trimmed } }, {
+      onSuccess: (result) => {
+        refresh();
+        setName('');
+        onFeedback('success', t('partner.invited', { name: result.toName }));
+      },
+      onError: (error) => onFeedback('error', errorText(error)),
+    });
+  };
+  const doAccept = (id: string) => accept.mutate({ id }, { onSuccess: refresh, onError: (error) => onFeedback('error', errorText(error)) });
+  const doDecline = (id: string) => decline.mutate({ id }, { onSuccess: refresh, onError: (error) => onFeedback('error', errorText(error)) });
+  const doDissolve = () => dissolve.mutate(undefined, {
+    onSuccess: () => { refresh(); onFeedback('success', t('partner.dissolve')); },
+    onError: (error) => onFeedback('error', errorText(error)),
+  });
+  const inbound = state?.invitations.inbound ?? [];
+  const outbound = state?.invitations.outbound ?? [];
+  return (
+    <section data-testid="section-partner" className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5">
+      <div className="mb-4 flex items-start justify-between">
+        <div>
+          <div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(var(--accent))]">{t('partner.kicker')}</div>
+          <h2 className="font-display text-2xl">{t('partner.title')}</h2>
+        </div>
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]"><Handshake size={21} /></div>
+      </div>
+      {partnersQuery.isLoading ? <Skeleton className="h-36" /> : state?.partnership ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[hsl(var(--primary)/.45)] bg-[hsl(var(--primary)/.06)] p-3">
+            <div className="text-lg font-extrabold" data-testid="partner-name">{state.partnership.partnerName}</div>
+            <div className="flex items-center gap-4 text-xs">
+              <span className="flex items-center gap-1.5 font-extrabold"><TrendingUp size={14} className="text-[hsl(var(--accent))]" /> {t('partner.rating')}: {formatNumber(state.partnership.partnerRating)}</span>
+              <span className="font-extrabold">{t('partner.record')}: {formatNumber(state.partnership.wins)}–{formatNumber(state.partnership.losses)}</span>
+              <span className="font-extrabold" data-testid="partner-win-rate">{t('partner.win_rate')}: {formatNumber(Math.round(state.partnership.winRate * 100))}٪</span>
+            </div>
+          </div>
+          <p className="text-[11px] leading-5 text-[hsl(var(--muted-foreground))]">{t('partner.hint')}</p>
+          <button data-testid="button-dissolve-partner" disabled={dissolve.isPending} onClick={doDissolve} className="rounded-xl border border-[hsl(var(--border))] px-4 py-2 text-xs font-extrabold text-destructive disabled:cursor-not-allowed disabled:opacity-45">{dissolve.isPending ? '…' : t('partner.dissolve')}</button>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <p className="text-[11px] leading-5 text-[hsl(var(--muted-foreground))]">{t('partner.empty')}</p>
+          <label className="mb-2 block text-[11px] font-bold text-[hsl(var(--muted-foreground))]">{t('partner.invite_label')}</label>
+          <div className="flex gap-2">
+            <input data-testid="input-invite-partner" value={name} onChange={(event) => setName(event.target.value)} placeholder="…" maxLength={40} className="h-10 flex-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" />
+            <button data-testid="button-invite-partner" disabled={!name.trim() || invite.isPending} onClick={doInvite} className="rounded-xl bg-[hsl(var(--primary))] px-4 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:cursor-not-allowed disabled:opacity-45">{invite.isPending ? '…' : t('partner.invite_button')}</button>
+          </div>
+          {(inbound.length > 0 || outbound.length > 0) && (
+            <div className="space-y-3 border-t border-[hsl(var(--border))] pt-4">
+              {inbound.length > 0 && (
+                <div>
+                  <div className="mb-1.5 text-[11px] font-extrabold text-[hsl(var(--accent))]">{t('partner.inbound')}</div>
+                  <div className="space-y-1.5">{inbound.map((row) => (
+                    <div key={row.id} className="flex items-center justify-between rounded-xl bg-[hsl(var(--muted))] px-3 py-2 text-xs">
+                      <span className="font-extrabold">{row.fromName}</span>
+                      <span className="flex gap-1.5">
+                        <button data-testid={`button-accept-${row.id}`} disabled={accept.isPending} onClick={() => doAccept(row.id)} className="rounded-lg bg-[hsl(var(--primary))] px-3 py-1 text-[11px] font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-45">{t('partner.accept')}</button>
+                        <button data-testid={`button-decline-${row.id}`} disabled={decline.isPending} onClick={() => doDecline(row.id)} className="rounded-lg border border-[hsl(var(--border))] px-3 py-1 text-[11px] font-extrabold disabled:opacity-45">{t('partner.decline')}</button>
+                      </span>
+                    </div>
+                  ))}</div>
+                </div>
+              )}
+              {outbound.length > 0 && (
+                <div>
+                  <div className="mb-1.5 text-[11px] font-extrabold text-[hsl(var(--muted-foreground))]">{t('partner.outbound')}</div>
+                  <div className="space-y-1.5">{outbound.map((row) => (
+                    <div key={row.id} className="flex items-center justify-between rounded-xl bg-[hsl(var(--muted))] px-3 py-2 text-xs">
+                      <span className="font-extrabold">{row.toName}</span>
+                      <button data-testid={`button-cancel-${row.id}`} disabled={decline.isPending} onClick={() => doDecline(row.id)} className="rounded-lg border border-[hsl(var(--border))] px-3 py-1 text-[11px] font-extrabold disabled:opacity-45">{t('partner.decline')}</button>
+                    </div>
+                  ))}</div>
+                </div>
+              )}
+            </div>
+          )}
+          {(inbound.length === 0 && outbound.length === 0) && <p className="text-[11px] text-[hsl(var(--muted-foreground))]">{t('partner.no_invites')}</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function ReferralCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {
   const qc = useQueryClient();
   const referralQuery = useGetReferralState();
@@ -629,6 +732,7 @@ function Profile() {
 <div className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-4">{[{ label: 'امتیاز', value: profile?.rating, icon: Trophy }, { label: 'بُردهای بازی', value: profile?.wins, icon: Swords }, { label: 'کوت', value: profile?.koots, icon: Target }, { label: 'زنجیره برد', value: profile?.streak, icon: Zap }].map(({ label, value, icon: Icon }) => <div key={label} className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4"><Icon size={17} className="mb-4 text-[hsl(var(--accent))]" /><div data-testid={`profile-stat-${label}`} className="text-xl font-extrabold">{query.isLoading ? <Skeleton className="h-6 w-14" /> : formatNumber(value)}</div><div className="mt-1 text-[11px] text-[hsl(var(--muted-foreground))]">{label}</div></div>)}</div>
       <div className="grid gap-7 lg:grid-cols-[1fr_1.3fr]">
         <ReferralCard onFeedback={(kind, message) => setFeedback({ kind, message })} />
+        <PartnerCard onFeedback={(kind, message) => setFeedback({ kind, message })} />
         <section>
           <SectionHeader eyebrow="پیشرفت" title="دستاوردها" />
           <div className="grid grid-cols-2 gap-3">
@@ -735,7 +839,9 @@ function MatchHistory({ result, room, score, time, matchId }: { result: string; 
 }
 
 function Rankings() {
+  const t = useT();
   const query = useListRankings();
+  const partnersQuery = useListPartnerRankings();
   const tournamentQuery = useGetWeeklyTournament();
   const joinTournament = useJoinWeeklyTournament();
   const clansQuery = useListClans();
@@ -795,6 +901,22 @@ function Rankings() {
             ))}
             {(tournament?.standings?.length ?? 0) === 0 && !tournamentQuery.isLoading && <div className="rounded-xl border border-dashed border-[hsl(var(--border))] p-5 text-center text-xs text-[hsl(var(--muted-foreground))]">هنوز کسی در جدول نیست؛ اولین نفر باش.</div>}
             {tournamentQuery.isLoading && <Skeleton className="h-12" />}
+          </div>
+        </section>
+        <section data-testid="section-partner-rankings" className="rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 sm:p-7">
+          <div className="mb-5">
+            <div className="mb-1 flex items-center gap-2 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]"><Handshake size={13} /> {t('rankings.partner_title')}</div>
+            <h2 className="font-display text-2xl">{t('rankings.partner_title')}</h2>
+          </div>
+          <div className="space-y-1.5">
+            {(partnersQuery.data ?? []).map((pair, index) => (
+              <div key={`${pair.playerA}-${pair.playerB}`} data-testid={`partner-ranking-${index}`} className="flex items-center justify-between rounded-xl bg-[hsl(var(--muted))] px-3 py-2 text-xs font-bold">
+                <span className="flex items-center gap-2">{index < 3 ? <Medal size={13} className="text-[hsl(var(--accent))]" /> : <span className="w-4 text-center text-[hsl(var(--muted-foreground))]">{formatNumber(index + 1)}</span>}{pair.playerA} <Handshake size={11} className="text-[hsl(var(--primary))]" /> {pair.playerB}</span>
+                <span className="flex items-center gap-3"><span>{formatNumber(pair.rating)} {t('rankings.partner_rating')}</span><span data-testid={`partner-win-rate-${index}`}>{formatNumber(Math.round(pair.winRate * 100))}٪ {t('rankings.partner_win_rate')}</span></span>
+              </div>
+            ))}
+            {(partnersQuery.data ?? []).length === 0 && !partnersQuery.isLoading && <div className="rounded-xl border border-dashed border-[hsl(var(--border))] p-5 text-center text-xs text-[hsl(var(--muted-foreground))]">{t('rankings.partner_empty')}</div>}
+            {partnersQuery.isLoading && <Skeleton className="h-12" />}
           </div>
         </section>
         <section className="rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 sm:p-7">
@@ -1071,7 +1193,7 @@ function Table() {
       {
         onSuccess: (updated) => {
           queryClient.setQueryData(getGetTableStateQueryKey(id), updated);
-          setFeedback({ kind: 'success', message: body.pass ? t('shelem.pass') : t('shelem.highest_bid', { n: body.amount }) });
+          setFeedback({ kind: 'success', message: body.pass ? t('shelem.pass') : t('shelem.highest_bid', { n: body.amount ?? 0 }) });
         },
         onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
       },

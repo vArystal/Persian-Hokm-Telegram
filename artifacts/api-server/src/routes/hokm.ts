@@ -28,6 +28,19 @@ import {
   type AuditSnapshot,
 } from "../lib/persistence";
 import {
+  acceptPartnership,
+  activePartnershipFor,
+  declinePartnership,
+  dissolvePartnership,
+  hydratePartnerships,
+  invitePartnership,
+  listPartnerships,
+  partnerIdFor,
+  pendingInvitationsFor,
+  seatBatchForPartnerships,
+  settlePartnershipsForMatch,
+} from "../lib/partners";
+import {
   AuthenticateGuestBody,
   AuthenticateTelegramBody,
   ClaimDailyRewardResponse,
@@ -89,6 +102,13 @@ import {
   PlaceBidBody,
   AddFriendBody,
   AddFriendResponse,
+  GetMyPartnershipResponse,
+  InvitePartnerBody,
+  InvitePartnerResponse,
+  ListPartnerRankingsResponse,
+  RespondPartnerParams,
+  RespondPartnerResponse,
+  DissolvePartnershipResponse,
   ClaimDailyMissionParams,
   ClaimDailyMissionResponse,
   ListDailyMissionsResponse,
@@ -365,6 +385,7 @@ async function ownedItems(playerId: string): Promise<Set<string>> {
 
 export async function hydratePersistentState() {
   await initPersistence();
+  await hydratePartnerships();
   rooms = await hydrateRooms([]);
   await seedModerationState();
 
@@ -1444,6 +1465,7 @@ async function settleMatch(match: MatchState) {
     stakeCoins: match.stake,
     playLog: match.playLog,
   });
+  await settlePartnershipsForMatch(match);
   pushActivity(
     `بازی «${match.roomName}» تمام شد؛ تیم ${winnerTeam === "blue" ? "آبی" : "قرمز"} قهرمان شد (${match.handsWon.blue} - ${match.handsWon.red})`,
   );
@@ -1660,12 +1682,14 @@ async function tryQuickMatch() {
       maxPlayers: 4,
       status: "در حال بازی",
       createdAt: new Date().toISOString(),
-      members: batch.map((entry, index) => ({
-        playerId: entry.playerId,
-        displayName: entry.playerName,
-        seat: index,
+      // Phase 23: partnered players in the same batch are seated across
+      // from each other (seats 0+2 blue / 1+3 red) so "یار" pairs share a team.
+      members: seatBatchForPartnerships(batch.map((entry) => entry.playerId)).map((playerId, seat) => ({
+        playerId,
+        displayName: batch.find((entry) => entry.playerId === playerId)!.playerName,
+        seat,
         ready: true,
-        connected: isOnline(entry.playerId),
+        connected: isOnline(playerId),
       })),
     };
     rooms.unshift(room);
@@ -1870,6 +1894,162 @@ router.delete("/friends/:playerId", requireAuth, async (req, res) => {
   const params = RemoveFriendParams.parse(req.params);
   await removeFriendFor(me.id, params.playerId);
   res.json({ ok: true });
+});
+
+// --- Partnerships ("Yar", Phase 23) ----------------------------------------
+
+/** Resolve a player's display name for partner views (live store first, then DB). */
+async function partnerNameFor(id: string): Promise<string> {
+  const live = await playerStore.get(id);
+  if (live) return live.displayName;
+  const persisted = (await listPersistedProfiles()).find((profile) => profile.id === id);
+  return persisted?.displayName ?? id;
+}
+
+function partnerWinRate(wins: number, losses: number): number {
+  const total = wins + losses;
+  return total === 0 ? 0 : Number((wins / total).toFixed(3));
+}
+
+async function partnershipView(playerId: string) {
+  const row = activePartnershipFor(playerId);
+  if (!row) return null;
+  const partnerId = row.playerAId === playerId ? row.playerBId : row.playerAId;
+  return {
+    id: row.id,
+    partnerId,
+    partnerName: await partnerNameFor(partnerId),
+    partnerRating: row.partnerRating,
+    wins: row.wins,
+    losses: row.losses,
+    winRate: partnerWinRate(row.wins, row.losses),
+    invitedById: row.invitedById,
+  };
+}
+
+function addresseeOf(row: { playerAId: string; playerBId: string; invitedById: string }): string {
+  return row.invitedById === row.playerAId ? row.playerBId : row.playerAId;
+}
+
+async function invitationView(row: { id: string; playerAId: string; playerBId: string; invitedById: string }) {
+  const toId = addresseeOf(row);
+  return {
+    id: row.id,
+    fromId: row.invitedById,
+    fromName: await partnerNameFor(row.invitedById),
+    toId,
+    toName: await partnerNameFor(toId),
+  };
+}
+
+router.get("/partners", requireAuth, async (req, res) => {
+  const me = (req as AuthedRequest).player!;
+  const { inbound, outbound } = pendingInvitationsFor(me.id);
+  res.json(GetMyPartnershipResponse.parse({
+    partnership: await partnershipView(me.id),
+    invitations: {
+      inbound: await Promise.all(inbound.map((row) => invitationView(row))),
+      outbound: await Promise.all(outbound.map((row) => invitationView(row))),
+    },
+  }));
+});
+
+router.post(
+  "/partners/invitations",
+  requireAuth,
+  rateLimit({ name: "partners.invite", message: "برای دعوت یار چند لحظه صبر کن." }),
+  async (req, res) => {
+    const me = (req as AuthedRequest).player!;
+    const parsed = InvitePartnerBody.safeParse(req.body ?? {});
+    const query = ((parsed.success ? parsed.data.query : "") ?? "").trim();
+    if (!query) {
+      res.status(400).json({ error: "نام یا شناسه بازیکن را بنویس." });
+      return;
+    }
+    if (query === me.displayName || query === me.id) {
+      res.status(400).json({ error: "خودت را نمی‌توانی یار خودت انتخاب کنی." });
+      return;
+    }
+    let target = playerStore.list().find((candidate) => candidate.id === query)
+      ?? playerStore.list().find((candidate) => candidate.displayName === query)
+      ?? null;
+    if (!target) {
+      const persisted = (await listPersistedProfiles()).find(
+        (candidate) => candidate.id === query || candidate.displayName === query,
+      );
+      target = persisted ? { ...persisted, isGuest: persisted.id.startsWith("guest-"), createdAt: "" } : null;
+    }
+    if (!target) {
+      res.status(400).json({ error: "بازیکنی با این نام پیدا نشد." });
+      return;
+    }
+    const result = await invitePartnership(me.id, target.id);
+    if (!result.ok) {
+      const errors: Record<string, string> = {
+        self: "خودت را نمی‌توانی یار خودت انتخاب کنی.",
+        active: "تو یا این بازیکن از قبل یار دیگری دارید.",
+        pending: "یک دعوت یاری برای این بازیکن از قبل باز است.",
+      };
+      res.status(400).json({ error: errors[result.code] });
+      return;
+    }
+    await notify(target.id, "social", `${me.displayName} تو را به یاری دعوت کرد.`, "برای پذیرفتن به بخش «یار من» در نمایه برو.");
+    res.json(InvitePartnerResponse.parse({ id: result.partnership.id, toId: target.id, toName: target.displayName }));
+  },
+);
+
+router.post("/partners/invitations/:id/accept", requireAuth, async (req, res) => {
+  const me = (req as AuthedRequest).player!;
+  const { id } = RespondPartnerParams.parse(req.params);
+  const result = await acceptPartnership(id, me.id);
+  if (!result.ok) {
+    const errors: Record<string, string> = {
+      missing: "چنین دعوتی پیدا نشد.",
+      forbidden: "این دعوت برای تو نیست.",
+      stale: "یاری از قبل تشکیل شده؛ دعوت باطل شد.",
+    };
+    res.status(400).json({ error: errors[result.code] });
+    return;
+  }
+  await notify(result.partnership.invitedById, "social", "دعوت یاری‌ات پذیرفته شد!", `${me.displayName} یار تو شد.`);
+  res.json(RespondPartnerResponse.parse({ ok: true }));
+});
+
+router.post("/partners/invitations/:id/decline", requireAuth, async (req, res) => {
+  const me = (req as AuthedRequest).player!;
+  const { id } = RespondPartnerParams.parse(req.params);
+  const dismissed = await declinePartnership(id, me.id);
+  if (!dismissed) {
+    res.status(400).json({ error: "چنین دعوتی پیدا نشد." });
+    return;
+  }
+  res.json(RespondPartnerResponse.parse({ ok: true }));
+});
+
+router.delete("/partners", requireAuth, async (req, res) => {
+  const me = (req as AuthedRequest).player!;
+  const freed = await dissolvePartnership(me.id);
+  if (!freed) {
+    res.status(400).json({ error: "یار فعالی نداری." });
+    return;
+  }
+  await notify(freed, "social", `${me.displayName} یاری‌اش را پایان داد.`, "می‌توانی یار تازه‌ای انتخاب کنی.");
+  res.json(DissolvePartnershipResponse.parse({ ok: true }));
+});
+
+router.get("/rankings/partners", requireAuth, async (_req, res) => {
+  const rows = listPartnerships()
+    .filter((row) => row.status === "active")
+    .sort((a, b) => b.partnerRating - a.partnerRating || b.wins - a.wins)
+    .slice(0, 12);
+  res.json(ListPartnerRankingsResponse.parse(await Promise.all(rows.map(async (row) => ({
+    playerA: await partnerNameFor(row.playerAId),
+    playerB: await partnerNameFor(row.playerBId),
+    rating: row.partnerRating,
+    wins: row.wins,
+    losses: row.losses,
+    winRate: partnerWinRate(row.wins, row.losses),
+  })))));
 });
 
 // --- Transactions ledger (Phase 6) -----------------------------------------

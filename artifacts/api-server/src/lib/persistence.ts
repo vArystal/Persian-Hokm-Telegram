@@ -105,6 +105,7 @@ export const EXPECTED_TABLES = [
   "player_achievements",
   "player_notifications",
   "player_friends",
+  "player_partnerships",
   "clans",
   "clan_members",
   "tournament_entries",
@@ -1041,6 +1042,77 @@ export async function deleteFriend(playerId: string, friendId: string) {
       .where(and(eq(database.playerFriends.playerId, playerId), eq(database.playerFriends.friendId, friendId)));
   } catch (error) {
     logger.warn({ err: error }, "Friend delete failed");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Partnerships ("Yar", Phase 23)
+// ---------------------------------------------------------------------------
+
+export type PartnershipRow = {
+  id: string;
+  playerAId: string;
+  playerBId: string;
+  status: "pending" | "active";
+  invitedById: string;
+  partnerRating: number;
+  wins: number;
+  losses: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export async function listPartnershipRows(): Promise<PartnershipRow[]> {
+  if (!database) return [];
+  try {
+    const rows = await database.db.select().from(database.playerPartnerships);
+    return rows.map((row) => ({
+      id: row.id,
+      playerAId: row.playerAId,
+      playerBId: row.playerBId,
+      status: row.status as "pending" | "active",
+      invitedById: row.invitedById,
+      partnerRating: row.partnerRating,
+      wins: row.wins,
+      losses: row.losses,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    }));
+  } catch (error) {
+    logger.warn({ err: error }, "Partnership listing failed");
+    return [];
+  }
+}
+
+export async function savePartnershipRow(row: Omit<PartnershipRow, "createdAt" | "updatedAt">): Promise<void> {
+  if (!database) return;
+  try {
+    const now = new Date();
+    await database.db
+      .insert(database.playerPartnerships)
+      .values({ ...row, createdAt: now, updatedAt: now })
+      .onConflictDoUpdate({
+        target: database.playerPartnerships.id,
+        set: {
+          status: row.status,
+          invitedById: row.invitedById,
+          partnerRating: row.partnerRating,
+          wins: row.wins,
+          losses: row.losses,
+          updatedAt: now,
+        },
+      });
+  } catch (error) {
+    logger.warn({ err: error }, "Partnership save failed");
+  }
+}
+
+export async function deletePartnershipRow(id: string): Promise<void> {
+  if (!database) return;
+  try {
+    await database.db.delete(database.playerPartnerships).where(eq(database.playerPartnerships.id, id));
+  } catch (error) {
+    logger.warn({ err: error }, "Partnership delete failed");
   }
 }
 

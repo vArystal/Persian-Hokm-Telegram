@@ -18,7 +18,8 @@ export type LimitName =
   | "tournament.join"
   | "reports.create"
   | "profile.equip"
-  | "profile.update";
+  | "profile.update"
+  | "partners.invite";
 
 export type RateLimitProfile = "production" | "test";
 
@@ -32,6 +33,7 @@ const PRODUCTION_BUDGETS: Record<LimitName, { windowMs: number; max: number }> =
   "reports.create": { windowMs: 60_000, max: 10 },
   "profile.equip": { windowMs: 60_000, max: 30 },
   "profile.update": { windowMs: 60_000, max: 30 },
+  "partners.invite": { windowMs: 60_000, max: 10 },
 };
 
 /**
@@ -50,6 +52,7 @@ const TEST_BUDGETS: Record<LimitName, { windowMs: number; max: number }> = {
   "reports.create": { windowMs: 60_000, max: 10 },
   "profile.equip": { windowMs: 60_000, max: 400 },
   "profile.update": { windowMs: 60_000, max: 400 },
+  "partners.invite": { windowMs: 60_000, max: 400 },
 };
 
 /** The active profile (production unless RATE_LIMIT_PROFILE=test). */
