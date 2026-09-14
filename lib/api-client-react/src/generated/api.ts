@@ -54,6 +54,7 @@ import type {
   MatchHistoryResponse,
   MissionEntry,
   NotificationEntry,
+  PlaceBidBody,
   PlayCardInput,
   PlayerIdempotentAction,
   PlayerProfile,
@@ -2850,6 +2851,78 @@ export const useChooseTrump = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getChooseTrumpMutationOptions(options));
+    }
+
+export const getPlaceBidUrl = (tableId: string,) => {
+
+
+
+
+  return `/api/tables/${tableId}/bid`
+}
+
+/**
+ * @summary Shelem only: bid or pass during the open auction
+ */
+export const placeBid = async (tableId: string,
+    placeBidBody: PlaceBidBody, options?: Parameters<typeof customFetch>[1]): Promise<GameTableState> => {
+
+  return customFetch<GameTableState>(getPlaceBidUrl(tableId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(placeBidBody)
+  }
+);}
+
+
+
+
+
+export const getPlaceBidMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof placeBid>>, TError,{tableId: string;data: BodyType<PlaceBidBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof placeBid>>, TError,{tableId: string;data: BodyType<PlaceBidBody>}, TContext> => {
+
+const mutationKey = ['placeBid'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof placeBid>>, {tableId: string;data: BodyType<PlaceBidBody>}> = (props) => {
+          const {tableId,data} = props ?? {};
+
+          return  placeBid(tableId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PlaceBidMutationResult = NonNullable<Awaited<ReturnType<typeof placeBid>>>
+    export type PlaceBidMutationBody = BodyType<PlaceBidBody>
+    export type PlaceBidMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Shelem only: bid or pass during the open auction
+ */
+export const usePlaceBid = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof placeBid>>, TError,{tableId: string;data: BodyType<PlaceBidBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof placeBid>>,
+        TError,
+        {tableId: string;data: BodyType<PlaceBidBody>},
+        TContext
+      > => {
+      return useMutation(getPlaceBidMutationOptions(options));
     }
 
 export const getHealthCheckUrl = () => {

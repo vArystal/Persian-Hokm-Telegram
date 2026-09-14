@@ -203,6 +203,44 @@ export interface TrumpInput {
   suit: string;
 }
 
+export interface PlaceBidBody {
+  /** Pass this turn instead of bidding */
+  pass?: boolean;
+  /**
+     * Number of tricks the bidder contracts to win (Shelem)
+     * @minimum 7
+     * @maximum 13
+     */
+  amount?: number;
+}
+
+export type ShelemBiddingStatus = typeof ShelemBiddingStatus[keyof typeof ShelemBiddingStatus];
+
+
+export const ShelemBiddingStatus = {
+  open: 'open',
+  concluded: 'concluded',
+} as const;
+
+export type ShelemBiddingContractTeam = typeof ShelemBiddingContractTeam[keyof typeof ShelemBiddingContractTeam] | null;
+
+
+export const ShelemBiddingContractTeam = {
+  blue: 'blue',
+  red: 'red',
+} as const;
+
+export interface ShelemBidding {
+  status: ShelemBiddingStatus;
+  currentBidderId: string | null;
+  highestBid: number | null;
+  highestBidderId: string | null;
+  spokenIds: string[];
+  allPassedRedeals: number;
+  target: number | null;
+  contractTeam: ShelemBiddingContractTeam;
+}
+
 export type UpdateProfileBodyLocale = typeof UpdateProfileBodyLocale[keyof typeof UpdateProfileBodyLocale];
 
 
@@ -660,6 +698,7 @@ export interface GameTableState {
   ranked: number;
   stake: number;
   isSpectator: boolean;
+  bidding?: ShelemBidding;
   chatMessages: TableChatMessage[];
   handNumber: number;
   handsWon: GameTableStateHandsWon;

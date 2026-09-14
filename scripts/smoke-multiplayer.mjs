@@ -1520,6 +1520,258 @@ checkpoint("Phase 20: profile locale");
   else fail("unauthenticated PATCH must be 401", JSON.stringify(anon.data).slice(0, 120));
 }
 
+// --- Phase 22: Shelem (bidding-based variant) --------------------------------
+checkpoint("Phase 22: Shelem mode");
+{
+  // fresh seats so heartbeats + presence never tangle with earlier tables
+  const shelemSeats = [];
+  for (const name of ["شلم‌الف", "شلم‌ب", "شلم‌ج", "شلم‌د"].map((base) => `${base}${RUN}`)) {
+    shelemSeats.push(await loginGuest(name));
+  }
+  const byId = Object.fromEntries(shelemSeats.map((entry) => [entry.player.id, entry]));
+
+  const createRes = await api("/rooms", {
+    method: "POST",
+    token: shelemSeats[0].token,
+    body: { name: `میز شلم ${RUN}`, mode: "shelem", stake: 0 },
+  });
+  const shelemRoomId = createRes.data?.id;
+  if (createRes.status === 201 && shelemRoomId) ok("shelem room created (mode selectable at creation)");
+  else fail("shelem room creation", JSON.stringify(createRes.data).slice(0, 160));
+  for (const seat of shelemSeats) {
+    await api(`/rooms/${shelemRoomId}/join`, { method: "POST", token: seat.token });
+  }
+  for (const seat of shelemSeats) {
+    await api(`/rooms/${shelemRoomId}/ready`, { method: "POST", token: seat.token, body: { ready: true } });
+  }
+  const startedRes = await api(`/rooms/${shelemRoomId}/start`, { method: "POST", token: shelemSeats[0].token });
+  if (startedRes.status === 200) ok("shelem table started");
+  else fail("shelem table start", JSON.stringify(startedRes.data).slice(0, 160));
+
+  // auction opens instead of classic trump-await
+  let state = await stateOf(shelemRoomId, shelemSeats[0]);
+  if (state.status === "در مزایده" && state.bidding?.status === "open") {
+    ok("shelem opens an auction (status در مزایده, bidding open)");
+  } else {
+    fail("shelem auction should be open", JSON.stringify({ status: state.status, bidding: state.bidding }));
+  }
+  if (state.bidding?.highestBid === null && state.bidding?.highestBidderId === null) {
+    ok("auction starts with no contract on the table");
+  } else {
+    fail("auction initial state", JSON.stringify(state.bidding));
+  }
+
+  // bidding starts left of the dealer
+  const ordered = [...state.players].sort((a, b) => a.seat - b.seat);
+  const dealer = ordered.find((p) => p.isHakem);
+  const expectedFirst = ordered[(ordered.findIndex((p) => p.playerId === dealer.playerId) + 1) % ordered.length];
+  if (state.bidding.currentBidderId === expectedFirst.playerId) {
+    ok("bidding starts with the seat left of the dealer");
+  } else {
+    fail("first bidder rotation", JSON.stringify({ expected: expectedFirst.playerId, got: state.bidding.currentBidderId }));
+  }
+
+  // hidden-hand privacy: every seat sees only its own 13 cards
+  {
+    let privacyOk = true;
+    for (const seat of shelemSeats) {
+      const view = await stateOf(shelemRoomId, seat);
+      if ((view.hand ?? []).length !== 13) privacyOk = false;
+      if (view.hands) privacyOk = false;
+      const others = view.players.filter((x) => x.playerId !== seat.player.id);
+      if (others.some((x) => x.cardCount !== 13)) privacyOk = false;
+    }
+    if (privacyOk) ok("hidden-hand privacy: each seat sees only its own 13 cards");
+    else fail("shelem privacy check", "hand lengths / other-seat counts wrong");
+  }
+
+  // illegal bids
+  const bidder1 = byId[state.bidding.currentBidderId];
+  const notBidder = shelemSeats.find((p) => p.player.id !== state.bidding.currentBidderId);
+  {
+    const wrongTurn = await api(`/tables/${shelemRoomId}/bid`, { method: "POST", token: notBidder.token, body: { amount: 8 } });
+    if (wrongTurn.status === 400) ok("out-of-turn bid rejected (400)");
+    else fail("out-of-turn bid must 400", `got ${wrongTurn.status}`);
+
+    const tooLow = await api(`/tables/${shelemRoomId}/bid`, { method: "POST", token: bidder1.token, body: { amount: 6 } });
+    if (tooLow.status === 400) ok("bid below the 7 minimum rejected (400)");
+    else fail("bid below 7 must 400", `got ${tooLow.status}`);
+
+    const tooHigh = await api(`/tables/${shelemRoomId}/bid`, { method: "POST", token: bidder1.token, body: { amount: 14 } });
+    if (tooHigh.status === 400) ok("bid above 13 rejected (400)");
+    else fail("bid above 13 must 400", `got ${tooHigh.status}`);
+
+    const fraction = await api(`/tables/${shelemRoomId}/bid`, { method: "POST", token: bidder1.token, body: { amount: 7.5 } });
+    if (fraction.status === 400) ok("fractional bid rejected (400)");
+    else fail("fractional bid must 400", `got ${fraction.status}`);
+
+    const spectator = await loginGuest(`تماشاچی‌شلم${RUN}`);
+    const specBid = await api(`/tables/${shelemRoomId}/bid`, { method: "POST", token: spectator.token, body: { pass: true } });
+    if (specBid.status === 403) ok("non-seated spectator bid rejected (403)");
+    else fail("spectator bid must 403", `got ${specBid.status}`);
+  }
+
+  // legal auction: 7 → pass → pass → pass concludes the contract
+  const bid7 = await api(`/tables/${shelemRoomId}/bid`, { method: "POST", token: bidder1.token, body: { amount: 7 } });
+  if (bid7.status === 200 && bid7.data.bidding.highestBid === 7 && bid7.data.bidding.highestBidderId === bidder1.player.id) {
+    ok("bid of 7 accepted and recorded");
+  } else {
+    fail("bid of 7", JSON.stringify(bid7.data?.bidding).slice(0, 160));
+  }
+  state = bid7.data;
+
+  const bidder2 = byId[state.bidding.currentBidderId];
+  const tieBid = await api(`/tables/${shelemRoomId}/bid`, { method: "POST", token: bidder2.token, body: { amount: 7 } });
+  if (tieBid.status === 400) ok("bid not beating the current highest rejected (400)");
+  else fail("tied bid must 400", `got ${tieBid.status}`);
+
+  for (const [i] of [1, 2, 3].entries()) {
+    const passer = byId[state.bidding.currentBidderId];
+    const passRes = await api(`/tables/${shelemRoomId}/bid`, { method: "POST", token: passer.token, body: { pass: true } });
+    if (passRes.status !== 200) {
+      fail(`pass #${i + 1} should be accepted`, `got ${passRes.status}`);
+      break;
+    }
+    state = passRes.data;
+    if (i === 2 && state.bidding.status !== "concluded") {
+      fail("auction should conclude after three passes over a live bid", JSON.stringify(state.bidding));
+    }
+  }
+  if (state.bidding.status === "concluded" && state.bidding.target === 7) ok("auction concludes with a contract of 7");
+  else fail("auction conclusion", JSON.stringify(state.bidding));
+  if (state.hakemId === bidder1.player.id) ok("highest bidder becomes the hakem");
+  else fail("hakem should be the auction winner", JSON.stringify({ hakemId: state.hakemId }));
+  const contractTeam = state.players.find((p) => p.playerId === bidder1.player.id)?.team;
+  if (state.bidding.contractTeam === contractTeam) ok(`contract team recorded (${contractTeam})`);
+  else fail("contract team", JSON.stringify(state.bidding));
+  if (state.status === "در انتظار حکم" && state.awaitingTrump) ok("table awaits the hakem's trump after the auction");
+  else fail("post-auction status", JSON.stringify({ status: state.status, awaitingTrump: state.awaitingTrump }));
+
+  // trump discipline carries over
+  {
+    const wrongTrump = await api(`/tables/${shelemRoomId}/trump`, { method: "POST", token: bidder2.token, body: { suit: "خشت" } });
+    if (wrongTrump.status === 403) ok("non-hakem trump rejected (403)");
+    else fail("non-hakem trump must 403", `got ${wrongTrump.status}`);
+    const trumpRes = await api(`/tables/${shelemRoomId}/trump`, { method: "POST", token: bidder1.token, body: { suit: "خشت" } });
+    if (trumpRes.status === 200 && trumpRes.data.status === "در جریان" && trumpRes.data.trumpSuit === "خشت") {
+      ok("hakem declares trump; shelem play begins");
+    } else {
+      fail("shelem trump declaration", JSON.stringify(trumpRes.data?.status));
+    }
+    state = trumpRes.data;
+  }
+
+  // legal-move enforcement on the shelem code path
+  {
+    // out-of-turn play
+    const outOfTurn = await api(`/tables/${shelemRoomId}/play`, { method: "POST", token: bidder2.token, body: { cardId: "خشت-2" } });
+    if (outOfTurn.status === 400) ok("out-of-turn play rejected (400)");
+    else fail("out-of-turn play must 400", `got ${outOfTurn.status}`);
+
+    // card not in hand
+    const leaderState = await stateOf(shelemRoomId, bidder1);
+    const bogus = await api(`/tables/${shelemRoomId}/play`, { method: "POST", token: bidder1.token, body: { cardId: "دل-1" } });
+    if (bogus.status === 400) ok("playing a card not in hand rejected (400)");
+    else fail("bogus card must 400", `got ${bogus.status}`);
+
+    // leader plays a legal card; follow-suit is enforced for the next seat
+    const legal = legalPick(leaderState);
+    const leadRes = await api(`/tables/${shelemRoomId}/play`, { method: "POST", token: bidder1.token, body: { cardId: legal[0].id } });
+    if (leadRes.status === 200) ok("leader plays the first card of the hand");
+    else fail("leader's opening play", `got ${leadRes.status}`);
+    state = leadRes.data;
+
+    const followerId = state.currentTurn;
+    const follower = byId[followerId];
+    const followerState = await stateOf(shelemRoomId, follower);
+    const ledSuit = state.ledSuit ?? followerState.ledSuit;
+    const hasLedSuit = (followerState.hand ?? []).some((card) => card.suit === ledSuit);
+    if (hasLedSuit) {
+      const offSuit = (followerState.hand ?? []).find((card) => card.suit !== ledSuit);
+      if (offSuit) {
+        const mustFollow = await api(`/tables/${shelemRoomId}/play`, { method: "POST", token: follower.token, body: { cardId: offSuit.id } });
+        if (mustFollow.status === 400) ok(`follow-suit enforced (must follow ${ledSuit})`);
+        else fail("off-suit play must 400", `got ${mustFollow.status}`);
+      }
+    } else {
+      ok(`seat is void in ${ledSuit} — follow-suit not applicable this trick`);
+    }
+  }
+
+  // play the hand out to all 13 tricks and check contract settlement
+  const beforeCoins = (await api("/profile/me", { token: bidder1.token })).data;
+  state = await playHand(shelemRoomId, byId);
+  {
+    const tricks = state.teamScores.blue + state.teamScores.red;
+    if (tricks === 13 && state.trick === 13) ok("shelem hand plays all 13 tricks (no early 7-stop)");
+    else fail("shelem should play 13 tricks", JSON.stringify({ trick: state.trick, blue: state.teamScores.blue, red: state.teamScores.red }));
+
+    const defenders = contractTeam === "blue" ? "red" : "blue";
+    const expectedWinner = state.teamScores[contractTeam] >= 7 ? contractTeam : defenders;
+    if (state.status === "پایان دست" && state.winners === expectedWinner) {
+      ok(`contract settlement correct: ${contractTeam} bid 7, took ${state.teamScores[contractTeam]} → hand to ${state.winners}`);
+    } else {
+      fail("contract settlement", JSON.stringify({ status: state.status, winners: state.winners, expected: expectedWinner, contractTricks: state.teamScores[contractTeam] }));
+    }
+    if (state.handsWon[state.winners] === 1) ok("shelem hand recorded on the match scoreboard");
+    else fail("handsWon after shelem hand", JSON.stringify(state.handsWon));
+    if (state.handsWon.blue + state.handsWon.red === 1 && !state.matchWinner) ok("match continues after shelem hand 1");
+    else fail("shelem match should not end after one hand", JSON.stringify({ matchWinner: state.matchWinner }));
+    if (state.turnStartedAt === null) ok("turn clock cleared at shelem hand end");
+    else fail("turnStartedAt must clear at hand end", String(state.turnStartedAt));
+
+    // hand settlement hooks fire on the shelem path too (economy)
+    const afterCoins = (await api("/profile/me", { token: bidder1.token })).data;
+    if (afterCoins.xp > beforeCoins.xp) ok("per-hand progression applies on the shelem path");
+    else fail("shelem hand progression", JSON.stringify({ before: beforeCoins.xp, after: afterCoins.xp }));
+  }
+
+  // --- all-pass redeal ------------------------------------------------------
+  {
+    const redealSeats = [];
+    for (const name of ["ردیل‌الف", "ردیل‌ب", "ردیل‌ج", "ردیل‌د"].map((base) => `${base}${RUN}`)) {
+      redealSeats.push(await loginGuest(name));
+    }
+    const redealById = Object.fromEntries(redealSeats.map((entry) => [entry.player.id, entry]));
+    const roomRes = await api("/rooms", {
+      method: "POST",
+      token: redealSeats[0].token,
+      body: { name: `شلم همه پاس ${RUN}`, mode: "shelem", stake: 0 },
+    });
+    const redealRoomId = roomRes.data?.id;
+    if (roomRes.status !== 201 || !redealRoomId) fail("redeal room creation", JSON.stringify(roomRes.data).slice(0, 120));
+    for (const seat of redealSeats) {
+      await api(`/rooms/${redealRoomId}/join`, { method: "POST", token: seat.token });
+    }
+    for (const seat of redealSeats) {
+      await api(`/rooms/${redealRoomId}/ready`, { method: "POST", token: seat.token, body: { ready: true } });
+    }
+    await api(`/rooms/${redealRoomId}/start`, { method: "POST", token: redealSeats[0].token });
+    let redealState = await stateOf(redealRoomId, redealSeats[0]);
+    for (let i = 0; i < 4; i += 1) {
+      const passer = redealById[redealState.bidding.currentBidderId];
+      const passRes = await api(`/tables/${redealRoomId}/bid`, { method: "POST", token: passer.token, body: { pass: true } });
+      if (passRes.status !== 200) {
+        fail(`all-pass redeal: pass #${i + 1} failed`, `status ${passRes.status}`);
+        break;
+      }
+      redealState = passRes.data;
+    }
+    if (redealState.status === "در مزایده" && redealState.bidding?.allPassedRedeals === 1 && redealState.bidding?.highestBid === null) {
+      ok("all-pass: deal thrown in, fresh auction opens on the same deal");
+    } else {
+      fail("all-pass redeal", JSON.stringify({ status: redealState.status, bidding: redealState.bidding }));
+    }
+    if (redealState.bidding?.spokenIds?.length === 0) ok("spoken list reset on redeal");
+    else fail("spoken list must reset", JSON.stringify(redealState.bidding?.spokenIds));
+    const freshCounts = redealState.players.every((p) => p.cardCount === 13);
+    if (freshCounts) ok("redeal deals 13 fresh cards per seat");
+    else fail("redeal hand counts", JSON.stringify(redealState.players.map((p) => p.cardCount)));
+    if (redealState.handNumber === 1) ok("all-pass redeal does not consume the hand");
+    else fail("redeal must not bump handNumber", String(redealState.handNumber));
+  }
+}
+
 }
 
 

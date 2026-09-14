@@ -597,3 +597,36 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
   text-align: center;
   box-shadow: 0 0 60px rgba(224, 167, 46, .35);
 }
+
+/* --- Phase 21: colorblind-safe suit badges (shape + pattern, not color) --- */
+.cb-suit-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid rgba(41, 48, 75, 0.35);
+  background-color: rgba(255, 255, 255, 0.55);
+  font-size: 9px;
+  line-height: 1;
+  color: #29304b;
+  flex: none;
+}
+/* hearts: 45° stripes */
+.cb-suit-badge[data-cb-suit='دل'] {
+  background-image: repeating-linear-gradient(45deg, rgba(180, 77, 94, 0.55) 0 2px, transparent 2px 5px);
+}
+/* diamonds: −45° stripes */
+.cb-suit-badge[data-cb-suit='خشت'] {
+  background-image: repeating-linear-gradient(-45deg, rgba(41, 48, 75, 0.45) 0 2px, transparent 2px 5px);
+}
+/* spades: dot grid */
+.cb-suit-badge[data-cb-suit='پیک'] {
+  background-image: radial-gradient(rgba(41, 48, 75, 0.6) 1.2px, transparent 1.3px);
+  background-size: 5px 5px;
+}
+/* clubs: vertical stripes */
+.cb-suit-badge[data-cb-suit='گشنیز'] {
+  background-image: repeating-linear-gradient(90deg, rgba(180, 77, 94, 0.5) 0 2px, transparent 2px 5px);
+}

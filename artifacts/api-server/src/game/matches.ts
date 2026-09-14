@@ -1,5 +1,12 @@
 import { randomInt } from "node:crypto";
 import { saveMatch } from "../lib/persistence";
+import {
+  isShelemMode,
+  nextHandShelem,
+  placeShelemCard,
+  startShelemBidding,
+} from "./shelem";
+import type { BiddingState } from "./shelem";
 
 /**
  * Server-authoritative Hokm match engine.
@@ -98,6 +105,8 @@ export type MatchState = {
   hakemRun?: number;
   /** Teams that trailed 0-3 at some point and are eligible for a comeback. */
   comebackTrail?: { blue?: boolean; red?: boolean };
+  /** Phase 22: Shelem auction state. Present only on mode="shelem" tables. */
+  bidding?: BiddingState;
 };
 
 export type PlayLogEntry = {
@@ -124,6 +133,7 @@ export type MatchView = Omit<MatchState, "hands" | "chat" | "playLog"> & {
       cardCount: number;
     }
   >;
+  bidding?: BiddingState;
 };
 
 export class PlayError extends Error {
@@ -243,6 +253,9 @@ export function createMatch(input: {
  * (`handsWon`, `matchWinner`) are preserved.
  */
 export function nextHand(match: MatchState): MatchState {
+  if (isShelemMode(match.mode)) {
+    return nextHandShelem(match);
+  }
   if (match.status !== "پایان دست" || match.matchWinner) {
     throw new PlayError("The next hand can only be dealt after a finished hand", 400);
   }
@@ -336,6 +349,9 @@ function trickStrength(played: PlayedCard, ledSuit: string, trumpSuit: string | 
 
 /** Play one legal card on behalf of a seated player. */
 export function playCard(match: MatchState, playerId: string, cardId: string): MatchState {
+  if (isShelemMode(match.mode)) {
+    return placeShelemCard(match, playerId, cardId);
+  }
   if (match.awaitingTrump) {
     throw new PlayError("Trump has not been declared yet", 400);
   }
@@ -454,6 +470,9 @@ export function rematch(match: MatchState): MatchState {
     ranked: match.ranked,
     playLog: [],
   });
+  if (isShelemMode(match.mode)) {
+    startShelemBidding(match);
+  }
   void saveMatch(match);
   return match;
 }
@@ -496,6 +515,7 @@ export function viewFor(
     lastPlayed: match.lastPlayed.map((played) => ({ ...played })),
     status: match.status,
     handNumber: match.handNumber,
+    bidding: match.bidding,
     handsWon: { ...match.handsWon },
     matchWinner: match.matchWinner,
     turnStartedAt: match.turnStartedAt,

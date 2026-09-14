@@ -31,6 +31,7 @@ import {
   type MatchState,
 } from "./matches";
 import { bestLegalCardId, bestTrumpSuit, BOT_MOVE_DELAY_MS } from "./bot";
+import { autoPassBid, isShelemMode, placeBid, SHELEM_MIN_BID } from "./shelem";
 
 export const TURN_TIMEOUT_MS = Number(process.env.TURN_TIMEOUT_MS ?? 30000);
 export const HAND_BREAK_MS = Number(process.env.HAND_BREAK_MS ?? 5000);
@@ -93,7 +94,17 @@ export function armTurnTimer(match: MatchState) {
     const live = getMatch(match.id);
     if (!live || turnToken(live) !== token || !hooks) return;
     try {
-      if (live.awaitingTrump) {
+      if (isShelemMode(live.mode) && live.bidding?.status === "open" && live.bidding.currentBidderId) {
+        if (botControlled) {
+          // Bot bidding: keep tables flowing — if everyone before it passed,
+          // claim the minimum contract instead of burning endless redeals.
+          const allOthersPassed =
+            live.bidding.highestBid === null && live.bidding.spokenIds.length >= 3;
+          placeBid(live, live.bidding.currentBidderId, allOthersPassed ? { amount: SHELEM_MIN_BID } : { pass: true });
+        } else {
+          autoPassBid(live);
+        }
+      } else if (live.awaitingTrump) {
         if (botControlled) {
           botChooseTrump(live);
         } else {

@@ -10,6 +10,7 @@ import type { GameTableStateHandCountsItem } from './gameTableStateHandCountsIte
 import type { GameTableStateHandsWon } from './gameTableStateHandsWon';
 import type { GameTableStateTeamScores } from './gameTableStateTeamScores';
 import type { PlayedCard } from './playedCard';
+import type { ShelemBidding } from './shelemBidding';
 import type { TableChatMessage } from './tableChatMessage';
 import type { TablePlayer } from './tablePlayer';
 
@@ -21,6 +22,7 @@ export interface GameTableState {
   ranked: number;
   stake: number;
   isSpectator: boolean;
+  bidding?: ShelemBidding;
   chatMessages: TableChatMessage[];
   handNumber: number;
   handsWon: GameTableStateHandsWon;

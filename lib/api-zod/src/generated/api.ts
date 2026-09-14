@@ -167,6 +167,16 @@ export const SendTableChatResponse = zod.object({
   "ranked": zod.number().int(),
   "stake": zod.number().int(),
   "isSpectator": zod.boolean(),
+  "bidding": zod.object({
+  "status": zod.enum(['open', 'concluded']),
+  "currentBidderId": zod.string().nullable(),
+  "highestBid": zod.number().int().nullable(),
+  "highestBidderId": zod.string().nullable(),
+  "spokenIds": zod.array(zod.string()),
+  "allPassedRedeals": zod.number().int(),
+  "target": zod.number().int().nullable(),
+  "contractTeam": zod.union([zod.literal('blue'),zod.literal('red'),zod.literal(null)]).nullable()
+}).optional(),
   "chatMessages": zod.array(zod.object({
   "playerId": zod.string(),
   "playerName": zod.string(),
@@ -778,6 +788,125 @@ export const ChooseTrumpResponse = zod.object({
   "ranked": zod.number().int(),
   "stake": zod.number().int(),
   "isSpectator": zod.boolean(),
+  "bidding": zod.object({
+  "status": zod.enum(['open', 'concluded']),
+  "currentBidderId": zod.string().nullable(),
+  "highestBid": zod.number().int().nullable(),
+  "highestBidderId": zod.string().nullable(),
+  "spokenIds": zod.array(zod.string()),
+  "allPassedRedeals": zod.number().int(),
+  "target": zod.number().int().nullable(),
+  "contractTeam": zod.union([zod.literal('blue'),zod.literal('red'),zod.literal(null)]).nullable()
+}).optional(),
+  "chatMessages": zod.array(zod.object({
+  "playerId": zod.string(),
+  "playerName": zod.string(),
+  "text": zod.string(),
+  "at": zod.string()
+})),
+  "handNumber": zod.number().int(),
+  "handsWon": zod.object({
+  "blue": zod.number().int(),
+  "red": zod.number().int()
+}),
+  "matchWinner": zod.string().nullable(),
+  "turnStartedAt": zod.string().nullable(),
+  "roomId": zod.string(),
+  "hakemId": zod.string().nullable(),
+  "awaitingTrump": zod.boolean(),
+  "handCounts": zod.array(zod.object({
+  "playerId": zod.string(),
+  "seat": zod.number().int(),
+  "count": zod.number().int()
+})),
+  "winners": zod.string().nullable(),
+  "hand": zod.array(zod.object({
+  "id": zod.string(),
+  "rank": zod.string(),
+  "suit": zod.string(),
+  "color": zod.string()
+})),
+  "players": zod.array(zod.object({
+  "playerId": zod.string(),
+  "name": zod.string(),
+  "seat": zod.number().int(),
+  "team": zod.string(),
+  "connected": zod.boolean(),
+  "isHakem": zod.boolean(),
+  "isBot": zod.boolean().describe('Seat played by the server bot (unranked only)'),
+  "disconnectedAt": zod.string().nullable().describe('Since when this seat\'s human is offline inside the grace window'),
+  "cardCount": zod.number().int(),
+  "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)')
+})),
+  "trumpSuit": zod.string().nullable(),
+  "currentTurn": zod.string().nullable(),
+  "leaderId": zod.string().nullable(),
+  "ledSuit": zod.string().nullable(),
+  "trick": zod.number().int(),
+  "totalTricks": zod.number().int(),
+  "teamScores": zod.object({
+  "blue": zod.number().int(),
+  "red": zod.number().int()
+}),
+  "lastPlayed": zod.array(zod.object({
+  "card": zod.object({
+  "id": zod.string(),
+  "rank": zod.string(),
+  "suit": zod.string(),
+  "color": zod.string()
+}),
+  "playerId": zod.string(),
+  "playerName": zod.string()
+})),
+  "currentTrick": zod.array(zod.object({
+  "card": zod.object({
+  "id": zod.string(),
+  "rank": zod.string(),
+  "suit": zod.string(),
+  "color": zod.string()
+}),
+  "playerId": zod.string(),
+  "playerName": zod.string()
+})),
+  "status": zod.string()
+})
+
+
+/**
+ * @summary Shelem only: bid or pass during the open auction
+ */
+export const PlaceBidParams = zod.object({
+  "tableId": zod.coerce.string()
+})
+
+export const placeBidBodyAmountMin = 7;
+export const placeBidBodyAmountMax = 13;
+
+
+
+export const PlaceBidBody = zod.object({
+  "pass": zod.boolean().optional().describe('Pass this turn instead of bidding'),
+  "amount": zod.number().int().min(placeBidBodyAmountMin).max(placeBidBodyAmountMax).optional().describe('Number of tricks the bidder contracts to win (Shelem)')
+})
+
+export const PlaceBidResponse = zod.object({
+  "id": zod.string(),
+  "roomName": zod.string(),
+  "code": zod.string(),
+  "you": zod.string(),
+  "ranked": zod.number().int(),
+  "stake": zod.number().int(),
+  "isSpectator": zod.boolean(),
+  "bidding": zod.object({
+  "status": zod.enum(['open', 'concluded']),
+  "currentBidderId": zod.string().nullable(),
+  "highestBid": zod.number().int().nullable(),
+  "highestBidderId": zod.string().nullable(),
+  "spokenIds": zod.array(zod.string()),
+  "allPassedRedeals": zod.number().int(),
+  "target": zod.number().int().nullable(),
+  "contractTeam": zod.union([zod.literal('blue'),zod.literal('red'),zod.literal(null)]).nullable()
+}).optional(),
   "chatMessages": zod.array(zod.object({
   "playerId": zod.string(),
   "playerName": zod.string(),
@@ -1346,6 +1475,16 @@ export const GetTableStateResponse = zod.object({
   "ranked": zod.number().int(),
   "stake": zod.number().int(),
   "isSpectator": zod.boolean(),
+  "bidding": zod.object({
+  "status": zod.enum(['open', 'concluded']),
+  "currentBidderId": zod.string().nullable(),
+  "highestBid": zod.number().int().nullable(),
+  "highestBidderId": zod.string().nullable(),
+  "spokenIds": zod.array(zod.string()),
+  "allPassedRedeals": zod.number().int(),
+  "target": zod.number().int().nullable(),
+  "contractTeam": zod.union([zod.literal('blue'),zod.literal('red'),zod.literal(null)]).nullable()
+}).optional(),
   "chatMessages": zod.array(zod.object({
   "playerId": zod.string(),
   "playerName": zod.string(),
@@ -1445,6 +1584,16 @@ export const RematchTableResponse = zod.object({
   "ranked": zod.number().int(),
   "stake": zod.number().int(),
   "isSpectator": zod.boolean(),
+  "bidding": zod.object({
+  "status": zod.enum(['open', 'concluded']),
+  "currentBidderId": zod.string().nullable(),
+  "highestBid": zod.number().int().nullable(),
+  "highestBidderId": zod.string().nullable(),
+  "spokenIds": zod.array(zod.string()),
+  "allPassedRedeals": zod.number().int(),
+  "target": zod.number().int().nullable(),
+  "contractTeam": zod.union([zod.literal('blue'),zod.literal('red'),zod.literal(null)]).nullable()
+}).optional(),
   "chatMessages": zod.array(zod.object({
   "playerId": zod.string(),
   "playerName": zod.string(),
@@ -1541,6 +1690,16 @@ export const PlayCardResponse = zod.object({
   "ranked": zod.number().int(),
   "stake": zod.number().int(),
   "isSpectator": zod.boolean(),
+  "bidding": zod.object({
+  "status": zod.enum(['open', 'concluded']),
+  "currentBidderId": zod.string().nullable(),
+  "highestBid": zod.number().int().nullable(),
+  "highestBidderId": zod.string().nullable(),
+  "spokenIds": zod.array(zod.string()),
+  "allPassedRedeals": zod.number().int(),
+  "target": zod.number().int().nullable(),
+  "contractTeam": zod.union([zod.literal('blue'),zod.literal('red'),zod.literal(null)]).nullable()
+}).optional(),
   "chatMessages": zod.array(zod.object({
   "playerId": zod.string(),
   "playerName": zod.string(),

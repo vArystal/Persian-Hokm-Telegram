@@ -86,6 +86,7 @@ import {
   LeaveRoomParams,
   ChooseTrumpBody,
   ChooseTrumpParams,
+  PlaceBidBody,
   AddFriendBody,
   AddFriendResponse,
   ClaimDailyMissionParams,
@@ -161,6 +162,11 @@ import { snapshot as statsSnapshot } from "../lib/stats";
 import { playerStore, referralCodeFor, type Player } from "../auth/players";
 import { createSessionToken } from "../auth/tokens";
 import { validateTelegramInitData } from "../auth/telegram";
+import {
+  isShelemMode,
+  placeBid,
+  startShelemBidding,
+} from "../game/shelem";
 import {
   chooseTrump,
   createMatch,
@@ -734,6 +740,9 @@ async function startRoomMatch(room: Room): Promise<void> {
       })),
     ),
   });
+  if (isShelemMode(room.mode)) {
+    startShelemBidding(match);
+  }
   putMatch(match);
   armTurnTimer(match);
   room.status = "در حال بازی";
@@ -1236,6 +1245,29 @@ router.post("/tables/:tableId/trump", requireAuth, (req, res) => {
   }
   try {
     chooseTrump(match, request.player!.id, body.suit);
+  } catch (error) {
+    if (error instanceof PlayError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    throw error;
+  }
+  armTurnTimer(match);
+  broadcastMatch(match);
+  res.json(GetTableStateResponse.parse(viewFor(match, request.player!.id, isOnline)));
+});
+
+router.post("/tables/:tableId/bid", requireAuth, (req, res) => {
+  const request = req as AuthedRequest;
+  const params = GetTableStateParams.parse(req.params);
+  const body = PlaceBidBody.parse(req.body);
+  const match = getMatch(params.tableId);
+  if (!match) {
+    res.status(404).json({ error: "Table not found" });
+    return;
+  }
+  try {
+    placeBid(match, request.player!.id, body);
   } catch (error) {
     if (error instanceof PlayError) {
       res.status(error.status).json({ error: error.message });

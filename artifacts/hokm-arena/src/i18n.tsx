@@ -186,9 +186,45 @@ const EN: Record<string, string> = {
   'table.your_hand': 'Your hand',
   'wheel.added': 'coins added to your wallet',
   'wheel.done_today': 'Today\u2019s spin is done —',
+  'settings.accessibility': 'Accessibility',
+  'settings.colorblind': 'Colorblind-safe mode',
+  'settings.colorblind_hint': 'Adds suit shapes and patterns in addition to red/black',
+  'settings.left_handed': 'Left-handed mode',
+  'settings.left_handed_hint': 'Mirrors the hand layout on the table',
+  'room.mode_shelem': 'Shelem',
+  'status.در مزایده': 'Bidding',
+  'shelem.auction_title': 'Shelem auction',
+  'shelem.no_bid_yet': 'no bid yet',
+  'shelem.highest_bid': 'highest: {n}',
+  'shelem.your_call': 'Your call — how many tricks do you take?',
+  'shelem.pass': 'Pass',
+  'shelem.waiting_bid': 'Waiting for {name} to bid…',
+  'shelem.contract_line': 'Shelem contract: {n} tricks — team {team}',
 };
 
-const DICTS: Record<Locale, Record<string, string>> = { fa: FA_STRINGS, en: EN };
+/** Phase 21: hand-written fa strings for keys added after the fa catalog was
+ * generated. Merged over the generated file so we never edit generated code. */
+const FA_EXTRA: Record<string, string> = {
+  'room.mode_shelem': 'شلم',
+  'status.در مزایده': 'در مزایده',
+  'shelem.auction_title': 'مزایده شلم',
+  'shelem.no_bid_yet': 'هنوز پیشنهادی نیست',
+  'shelem.highest_bid': 'بالاترین: {n}',
+  'shelem.your_call': 'نوبت توئه — چند دست می‌گیری؟',
+  'shelem.pass': 'پاس',
+  'shelem.waiting_bid': 'در انتظار پیشنهاد {name}…',
+  'shelem.contract_line': 'قرارداد شلم: {n} دست — تیم {team}',
+  'settings.accessibility': 'دسترسی‌پذیری',
+  'settings.colorblind': 'حالت مناسب کوررنگی',
+  'settings.colorblind_hint': 'نمایش شکل و الگوی خال‌ها در کنار رنگ قرمز/سیاه',
+  'settings.left_handed': 'حالت چپ‌دست',
+  'settings.left_handed_hint': 'آینه‌ای شدن چیدمان دست روی میز بازی',
+};
+
+const DICTS: Record<Locale, Record<string, string>> = {
+  fa: { ...FA_STRINGS, ...FA_EXTRA },
+  en: EN,
+};
 
 export const LocaleContext = createContext<Locale>('fa');
 

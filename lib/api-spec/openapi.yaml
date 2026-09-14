@@ -731,6 +731,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /tables/{tableId}/bid:
+    post:
+      operationId: placeBid
+      tags: [gameplay]
+      summary: "Shelem only: bid or pass during the open auction"
+      parameters:
+        - $ref: "#/components/parameters/TableId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaceBidBody"
+      responses:
+        "200":
+          description: Updated table state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameTableState"
+        "400":
+          description: Bid rejected (not your turn, illegal amount, auction closed)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /healthz:
     get:
       operationId: healthCheck
@@ -1498,6 +1524,54 @@ components:
       required: [suit]
       properties:
         suit: { type: string, minLength: 1 }
+    PlaceBidBody:
+      type: object
+      properties:
+        pass:
+          type: boolean
+          description: Pass this turn instead of bidding
+        amount:
+          type: integer
+          minimum: 7
+          maximum: 13
+          description: Number of tricks the bidder contracts to win (Shelem)
+    ShelemBidding:
+      type: object
+      required:
+        - status
+        - currentBidderId
+        - highestBid
+        - highestBidderId
+        - spokenIds
+        - allPassedRedeals
+        - target
+        - contractTeam
+      properties:
+        status:
+          type: string
+          enum: [open, concluded]
+        currentBidderId:
+          type: string
+          nullable: true
+        highestBid:
+          type: integer
+          nullable: true
+        highestBidderId:
+          type: string
+          nullable: true
+        spokenIds:
+          type: array
+          items:
+            type: string
+        allPassedRedeals:
+          type: integer
+        target:
+          type: integer
+          nullable: true
+        contractTeam:
+          type: string
+          nullable: true
+          enum: [blue, red, null]
     UpdateProfileBody:
       type: object
       required: [locale]
@@ -2132,6 +2206,8 @@ components:
         ranked: { type: integer }
         stake: { type: integer }
         isSpectator: { type: boolean }
+        bidding:
+          $ref: "#/components/schemas/ShelemBidding"
         chatMessages:
           type: array
           items:

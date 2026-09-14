@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Link, Route, Switch, useLocation, useParams, Router as WouterRouter } from 'wouter';
 import {
-  ArrowLeft, ArrowUpLeft, BarChart3, Bell, CalendarDays, Check, ChevronRight, Clock3, UserPlus,
+  Accessibility, ArrowLeft, ArrowRight, ArrowUpLeft, BarChart3, Bell, CalendarDays, Check, ChevronRight, Clock3, UserPlus,
   CircleHelp, Coins, Copy, Dices, Gift, Share2, Crown, Eye, Flag, Gem, Home as HomeIcon, Info, LayoutGrid, Medal,
   MessageCircle, MoreHorizontal, Play, Plus, RefreshCw, Search, Settings, ShieldCheck,
   ShoppingBag, Spade, Sparkles, Star, Swords, Target, TrendingUp, Trophy, Users, X, Zap,
@@ -17,6 +17,7 @@ import {
   useGetMyInventory, useEquipItem, getGetMyInventoryQueryKey,
   useLeaveRoom, usePlayCard, usePurchaseShopItem, useRematchTable, useSetRoomReady, useStartRoom, useVoteRoomBotFill,
   useChooseTrump,
+  usePlaceBid,
   useGetQuickMatchStatus, useJoinQuickMatch, useLeaveQuickMatch, useListLiveTables, useSendTableChat,
   getGetQuickMatchStatusQueryKey,
   useListMyMatchHistory, useListMyAchievements, useListDailyMissions, useClaimDailyMission,
@@ -32,6 +33,8 @@ import {
 } from '@workspace/api-client-react';
 import { AuthProvider, LoginGate, readStoredToken, useAuth } from '@/auth';
 import { LocaleProvider, useT } from '@/i18n';
+import { AccessibilitySettingsProvider, SUIT_SYMBOLS, useAccessibilitySettings, useUpdateAccessibilitySettings } from '@/settings';
+import { Switch as UiSwitch } from '@/components/ui/switch';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -486,7 +489,7 @@ function RoomRow({ room, onFeedback }: { room: any; onFeedback: (kind: 'success'
   const myVote = botFill?.votes?.[myId as string];
   const approvals = botFill ? Object.keys(botFill.votes ?? {}).filter((id) => botFill.votes[id]).length : 0;
   const castBotVote = (approve: boolean) => botVote.mutate({ roomId: room.id, data: { approve } }, { onSuccess: (updated) => { updateRoom(updated); onFeedback('success', approve ? t('room.vote_recorded') : t('room.bot_declined')); }, onError: (error) => onFeedback('error', errorText(error)) });
-  return <div data-testid={`card-room-${room.id}`} className="flex flex-col gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3.5 shadow-sm transition-transform hover:-translate-y-0.5"><div className="flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[hsl(var(--muted))] text-[hsl(var(--accent))]"><Spade size={17} /></div><div className="min-w-0"><div className="truncate text-sm font-bold">{room.name}</div><div className="mt-1 flex items-center gap-2 text-[10px] text-[hsl(var(--muted-foreground))]"><span>{room.mode === 'classic' ? t('room.mode_classic') : room.mode}</span><span className="h-1 w-1 rounded-full bg-[hsl(var(--border))]" /><span>{formatNumber(room.stake)} {t('room.entry_fee')} </span></div></div></div><div className="text-left"><div className="text-[10px] text-[hsl(var(--muted-foreground))]">{t('status.' + room.status)}</div><div className="text-xs font-bold">{formatNumber(room.players)} / {formatNumber(room.maxPlayers)}</div></div></div>{botFill && room.status !== 'در حال بازی' && <div data-testid={`banner-bot-fill-${room.id}`} className='flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[hsl(var(--primary)/.4)] bg-[hsl(var(--primary)/.08)] px-3 py-2.5'><div className='text-[11px] font-bold text-[hsl(var(--primary))]'>{t('room.bot_fill_question', { approvals: formatNumber(approvals), total: formatNumber(room.members?.length ?? 0) })}</div>{myVote !== undefined ? <div className='text-[10px] text-[hsl(var(--muted-foreground))]'>{t('room.awaiting_votes')}</div> : <div className='flex items-center gap-2'><button data-testid={`button-bot-approve-${room.id}`} onClick={() => castBotVote(true)} disabled={botVote.isPending} className='rounded-lg bg-[hsl(var(--primary))] px-3 py-1.5 text-[11px] font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50'>{t('common.approve')}</button><button data-testid={`button-bot-decline-${room.id}`} onClick={() => castBotVote(false)} disabled={botVote.isPending} className='rounded-lg border border-[hsl(var(--border))] px-3 py-1.5 text-[11px] font-bold text-[hsl(var(--muted-foreground))] disabled:opacity-50'>{t('common.reject')}</button></div>}</div>}<div className="flex flex-wrap items-center justify-between gap-2 border-t border-[hsl(var(--border))] pt-3"><div className="flex -space-x-2 space-x-reverse">{(room.members ?? []).map((item: any) => <div key={item.playerId} title={`${item.displayName}${item.ready ? t('common.ready_dot') : ''}`} className={`flex h-7 w-7 items-center justify-center rounded-full border-2 border-[hsl(var(--card))] text-[9px] font-extrabold ${item.ready ? 'bg-emerald-100 text-emerald-700' : 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]'}`}>{item.displayName.slice(0, 1)}</div>)}</div><div className="flex flex-wrap items-center gap-2">{!member && <button data-testid={`button-join-room-${room.id}`} onClick={handleJoin} disabled={join.isPending || room.players >= room.maxPlayers || room.status === 'در حال بازی'} className="rounded-xl bg-[hsl(var(--primary))] px-3 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-45">{join.isPending ? '...' : t('room.join')}</button>}{member && room.status !== 'در حال بازی' && <><button data-testid={`button-ready-room-${room.id}`} onClick={toggleReady} disabled={ready.isPending} className={`rounded-xl px-3 py-2 text-xs font-extrabold ${member.ready ? 'border border-emerald-200 bg-emerald-50 text-emerald-700' : 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]'}`}>{ready.isPending ? '...' : member.ready ? t('room.cancel_ready') : t('common.im_ready')}</button>{member.playerId === room.hostPlayerId && <button data-testid={`button-start-room-${room.id}`} onClick={startRoom} disabled={start.isPending || !allReady} className="rounded-xl border border-[hsl(var(--accent)/.4)] px-3 py-2 text-xs font-extrabold text-[hsl(var(--accent))] disabled:opacity-40">{start.isPending ? '...' : t('room.start')}</button>}<button data-testid={`button-leave-room-${room.id}`} onClick={leaveRoom} disabled={leave.isPending} className="rounded-xl border border-[hsl(var(--border))] px-3 py-2 text-xs font-bold text-[hsl(var(--muted-foreground))]">{t('room.leave')}</button></>}{member && room.status === 'در حال بازی' && <Link href={`/table/${room.id}`} className="rounded-xl bg-[hsl(var(--primary))] px-3 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))]">{t('qm.enter_table')}</Link>}</div></div></div>;
+  return <div data-testid={`card-room-${room.id}`} className="flex flex-col gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3.5 shadow-sm transition-transform hover:-translate-y-0.5"><div className="flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[hsl(var(--muted))] text-[hsl(var(--accent))]"><Spade size={17} /></div><div className="min-w-0"><div className="truncate text-sm font-bold">{room.name}</div><div className="mt-1 flex items-center gap-2 text-[10px] text-[hsl(var(--muted-foreground))]"><span>{room.mode === 'classic' ? t('room.mode_classic') : room.mode === 'shelem' ? t('room.mode_shelem') : room.mode}</span><span className="h-1 w-1 rounded-full bg-[hsl(var(--border))]" /><span>{formatNumber(room.stake)} {t('room.entry_fee')} </span></div></div></div><div className="text-left"><div className="text-[10px] text-[hsl(var(--muted-foreground))]">{t('status.' + room.status)}</div><div className="text-xs font-bold">{formatNumber(room.players)} / {formatNumber(room.maxPlayers)}</div></div></div>{botFill && room.status !== 'در حال بازی' && <div data-testid={`banner-bot-fill-${room.id}`} className='flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[hsl(var(--primary)/.4)] bg-[hsl(var(--primary)/.08)] px-3 py-2.5'><div className='text-[11px] font-bold text-[hsl(var(--primary))]'>{t('room.bot_fill_question', { approvals: formatNumber(approvals), total: formatNumber(room.members?.length ?? 0) })}</div>{myVote !== undefined ? <div className='text-[10px] text-[hsl(var(--muted-foreground))]'>{t('room.awaiting_votes')}</div> : <div className='flex items-center gap-2'><button data-testid={`button-bot-approve-${room.id}`} onClick={() => castBotVote(true)} disabled={botVote.isPending} className='rounded-lg bg-[hsl(var(--primary))] px-3 py-1.5 text-[11px] font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50'>{t('common.approve')}</button><button data-testid={`button-bot-decline-${room.id}`} onClick={() => castBotVote(false)} disabled={botVote.isPending} className='rounded-lg border border-[hsl(var(--border))] px-3 py-1.5 text-[11px] font-bold text-[hsl(var(--muted-foreground))] disabled:opacity-50'>{t('common.reject')}</button></div>}</div>}<div className="flex flex-wrap items-center justify-between gap-2 border-t border-[hsl(var(--border))] pt-3"><div className="flex -space-x-2 space-x-reverse">{(room.members ?? []).map((item: any) => <div key={item.playerId} title={`${item.displayName}${item.ready ? t('common.ready_dot') : ''}`} className={`flex h-7 w-7 items-center justify-center rounded-full border-2 border-[hsl(var(--card))] text-[9px] font-extrabold ${item.ready ? 'bg-emerald-100 text-emerald-700' : 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]'}`}>{item.displayName.slice(0, 1)}</div>)}</div><div className="flex flex-wrap items-center gap-2">{!member && <button data-testid={`button-join-room-${room.id}`} onClick={handleJoin} disabled={join.isPending || room.players >= room.maxPlayers || room.status === 'در حال بازی'} className="rounded-xl bg-[hsl(var(--primary))] px-3 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-45">{join.isPending ? '...' : t('room.join')}</button>}{member && room.status !== 'در حال بازی' && <><button data-testid={`button-ready-room-${room.id}`} onClick={toggleReady} disabled={ready.isPending} className={`rounded-xl px-3 py-2 text-xs font-extrabold ${member.ready ? 'border border-emerald-200 bg-emerald-50 text-emerald-700' : 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]'}`}>{ready.isPending ? '...' : member.ready ? t('room.cancel_ready') : t('common.im_ready')}</button>{member.playerId === room.hostPlayerId && <button data-testid={`button-start-room-${room.id}`} onClick={startRoom} disabled={start.isPending || !allReady} className="rounded-xl border border-[hsl(var(--accent)/.4)] px-3 py-2 text-xs font-extrabold text-[hsl(var(--accent))] disabled:opacity-40">{start.isPending ? '...' : t('room.start')}</button>}<button data-testid={`button-leave-room-${room.id}`} onClick={leaveRoom} disabled={leave.isPending} className="rounded-xl border border-[hsl(var(--border))] px-3 py-2 text-xs font-bold text-[hsl(var(--muted-foreground))]">{t('room.leave')}</button></>}{member && room.status === 'در حال بازی' && <Link href={`/table/${room.id}`} className="rounded-xl bg-[hsl(var(--primary))] px-3 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))]">{t('qm.enter_table')}</Link>}</div></div></div>;
 }
 
 function EmptyState({ icon: Icon, title, detail, href, action }: { icon: typeof LayoutGrid; title: string; detail: string; href: string; action: string }) {
@@ -509,7 +512,7 @@ function Rooms() {
   const rooms = roomsQuery.data ?? [];
   const submit = () => { if (!name.trim()) { setFeedback({ kind: 'error', message: 'نام اتاق را وارد کنید.' }); return; } create.mutate({ data: { name: name.trim(), mode, stake: Number(stake) } }, { onSuccess: (room) => { qc.invalidateQueries({ queryKey: getListRoomsQueryKey() }); setOpenCreate(false); setName(''); setFeedback({ kind: 'success', message: `اتاق «${room.name}» ساخته شد.` }); }, onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }) }); };
   return <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}><div className="reveal mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><div className="mb-2 text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]">اتاق‌های بازی</div><h1 className="font-display text-4xl">جای خودت را پیدا کن</h1><p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">از بین میزهای باز انتخاب کن، یا رفقایت را دعوت کن.</p></div><button data-testid="button-open-create-room" onClick={() => setOpenCreate(true)} className="flex items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 text-sm font-extrabold text-[hsl(var(--primary-foreground))]"><Plus size={18} /> ساخت اتاق جدید</button></div>
-      <div className="mb-6"><QuickMatch onFeedback={(kind, message) => setFeedback({ kind, message })} /></div><div className="mb-6 flex flex-wrap items-center gap-2"><div className="relative flex-1 sm:max-w-xs"><Search size={16} className="absolute right-3 top-3 text-[hsl(var(--muted-foreground))]" /><input data-testid="input-search-rooms" placeholder="جست‌وجوی اتاق یا کد..." className="h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] pr-9 pl-3 text-sm outline-none ring-[hsl(var(--primary))] focus:ring-2" /></div><button data-testid="button-filter-classic" className="rounded-xl border border-[hsl(var(--primary)/.45)] bg-[hsl(var(--primary)/.1)] px-4 py-2.5 text-xs font-bold text-[hsl(var(--primary-foreground))]">کلاسیک</button><button data-testid="button-filter-all" className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-2.5 text-xs font-bold text-[hsl(var(--muted-foreground))]">همه میزها</button></div><div className="grid gap-3 lg:grid-cols-2">{roomsQuery.isLoading ? [1, 2, 3, 4].map((n) => <Skeleton key={n} className="h-[105px]" />) : rooms.map((room) => <RoomRow key={room.id} room={room} onFeedback={(kind, message) => setFeedback({ kind, message })} />)}</div>{!roomsQuery.isLoading && rooms.length === 0 && <div className="mt-3"><EmptyState icon={Spade} title="هنوز میزی باز نیست" detail="یک اتاق بساز و اولین دست را شروع کن." href="/rooms" action="ساخت اتاق" /></div>}{openCreate && <div className="fixed inset-0 z-40 flex items-center justify-center bg-[hsl(var(--sidebar)/.55)] p-5 backdrop-blur-sm"><div className="w-full max-w-md rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 shadow-2xl"><div className="mb-6 flex items-start justify-between"><div><div className="mb-1 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">میز تازه</div><h2 className="font-display text-2xl">اتاقت را بچین</h2></div><button data-testid="button-close-create-room" onClick={() => setOpenCreate(false)}><X size={19} /></button></div><label className="mb-4 block text-xs font-bold">نام اتاق<input data-testid="input-room-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="مثلاً دورهمی پنجشنبه" className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" /></label><div className="mb-4 grid grid-cols-2 gap-3"><label className="text-xs font-bold">نوع بازی<select data-testid="select-room-mode" value={mode} onChange={(event) => setMode(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm"><option value="classic">کلاسیک</option><option value="quick">سریع</option></select></label><label className="text-xs font-bold">ورودی<select data-testid="select-room-stake" value={stake} onChange={(event) => setStake(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm"><option value="0">رایگان</option><option value="50">۵۰ سکه</option><option value="100">۱۰۰ سکه</option></select></label></div><button data-testid="button-submit-create-room" disabled={create.isPending} onClick={submit} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] text-sm font-extrabold text-[hsl(var(--primary-foreground))]">{create.isPending ? 'در حال ساخت...' : <><Plus size={17} /> ساخت اتاق</>}</button></div></div>}{feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}</Shell>;
+      <div className="mb-6"><QuickMatch onFeedback={(kind, message) => setFeedback({ kind, message })} /></div><div className="mb-6 flex flex-wrap items-center gap-2"><div className="relative flex-1 sm:max-w-xs"><Search size={16} className="absolute right-3 top-3 text-[hsl(var(--muted-foreground))]" /><input data-testid="input-search-rooms" placeholder="جست‌وجوی اتاق یا کد..." className="h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] pr-9 pl-3 text-sm outline-none ring-[hsl(var(--primary))] focus:ring-2" /></div><button data-testid="button-filter-classic" className="rounded-xl border border-[hsl(var(--primary)/.45)] bg-[hsl(var(--primary)/.1)] px-4 py-2.5 text-xs font-bold text-[hsl(var(--primary-foreground))]">کلاسیک</button><button data-testid="button-filter-all" className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-2.5 text-xs font-bold text-[hsl(var(--muted-foreground))]">همه میزها</button></div><div className="grid gap-3 lg:grid-cols-2">{roomsQuery.isLoading ? [1, 2, 3, 4].map((n) => <Skeleton key={n} className="h-[105px]" />) : rooms.map((room) => <RoomRow key={room.id} room={room} onFeedback={(kind, message) => setFeedback({ kind, message })} />)}</div>{!roomsQuery.isLoading && rooms.length === 0 && <div className="mt-3"><EmptyState icon={Spade} title="هنوز میزی باز نیست" detail="یک اتاق بساز و اولین دست را شروع کن." href="/rooms" action="ساخت اتاق" /></div>}{openCreate && <div className="fixed inset-0 z-40 flex items-center justify-center bg-[hsl(var(--sidebar)/.55)] p-5 backdrop-blur-sm"><div className="w-full max-w-md rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 shadow-2xl"><div className="mb-6 flex items-start justify-between"><div><div className="mb-1 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">میز تازه</div><h2 className="font-display text-2xl">اتاقت را بچین</h2></div><button data-testid="button-close-create-room" onClick={() => setOpenCreate(false)}><X size={19} /></button></div><label className="mb-4 block text-xs font-bold">نام اتاق<input data-testid="input-room-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="مثلاً دورهمی پنجشنبه" className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" /></label><div className="mb-4 grid grid-cols-2 gap-3"><label className="text-xs font-bold">نوع بازی<select data-testid="select-room-mode" value={mode} onChange={(event) => setMode(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm"><option value="classic">کلاسیک</option><option value="quick">سریع</option><option value="shelem">شلم</option></select></label><label className="text-xs font-bold">ورودی<select data-testid="select-room-stake" value={stake} onChange={(event) => setStake(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm"><option value="0">رایگان</option><option value="50">۵۰ سکه</option><option value="100">۱۰۰ سکه</option></select></label></div><button data-testid="button-submit-create-room" disabled={create.isPending} onClick={submit} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] text-sm font-extrabold text-[hsl(var(--primary-foreground))]">{create.isPending ? 'در حال ساخت...' : <><Plus size={17} /> ساخت اتاق</>}</button></div></div>}{feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}</Shell>;
 }
 
 function LocaleToggle() {
@@ -617,6 +620,11 @@ function Profile() {
 
   return <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}><div className="reveal mb-7 flex flex-col gap-5 rounded-[26px] bg-[hsl(var(--sidebar))] p-6 text-[hsl(var(--sidebar-foreground))] sm:flex-row sm:items-center sm:p-8"><Avatar name={profile?.displayName ?? 'بازیکن میدان'} size="lg" online /><div className="flex-1"><div className="mb-1 text-[10px] font-bold tracking-[.2em] text-[hsl(var(--primary))]">پروفایل بازیکن</div><h1 data-testid="text-profile-name" className="font-display text-3xl">{profile?.displayName ?? 'بازیکن میدان'}</h1><div className="mt-1 text-xs text-[hsl(var(--sidebar-foreground)/.6)]">{profile?.handle ?? '@arena_player'} · {profile?.levelTitle ?? 'تازه‌وارد میدان'}</div><div className="mt-5 max-w-md"><div className="mb-1.5 flex justify-between text-[10px] text-[hsl(var(--sidebar-foreground)/.6)]"><span>سطح {formatNumber(profile?.level)}</span><span>{formatNumber(profile?.xp)} / {formatNumber((profile?.xp ?? 0) + (profile?.xpToNext ?? 0))} تجربه</span></div><div className="h-2 overflow-hidden rounded-full bg-[hsl(var(--sidebar-foreground)/.14)]"><div className="h-full rounded-full bg-[hsl(var(--primary))] transition-all" style={{ width: `${progress}%` }} /></div></div></div><div className="flex gap-2"><div className="rounded-2xl border border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar-accent)/.8)] px-4 py-3 text-center"><Coins size={17} className="mx-auto mb-1 text-[hsl(var(--primary))]" /><div className="text-sm font-extrabold">{formatNumber(profile?.coins)}</div><div className="text-[9px] text-[hsl(var(--sidebar-foreground)/.55)]">سکه</div></div><div className="rounded-2xl border border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar-accent)/.8)] px-4 py-3 text-center"><Gem size={17} className="mx-auto mb-1 text-[hsl(var(--accent))]" /><div className="text-sm font-extrabold">{formatNumber(profile?.gems)}</div><div className="text-[9px] text-[hsl(var(--sidebar-foreground)/.55)]">الماس</div></div></div></div>
       <section data-testid="section-settings" className="reveal mb-7 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5"><div className="flex items-center gap-2.5 text-sm font-extrabold"><Settings size={17} className="text-[hsl(var(--accent))]" /><span>{t('settings.language')}</span></div><LocaleToggle /></section>
+      <section data-testid="section-accessibility" className="reveal mb-7 flex flex-col gap-4 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5">
+        <div className="flex items-center gap-2.5 text-sm font-extrabold"><Accessibility size={17} className="text-[hsl(var(--accent))]" /><span>{t('settings.accessibility')}</span></div>
+        <AccessibilityToggleRow setting="colorblind" testid="switch-colorblind" label={t('settings.colorblind')} hint={t('settings.colorblind_hint')} />
+        <AccessibilityToggleRow setting="leftHanded" testid="switch-left-handed" label={t('settings.left_handed')} hint={t('settings.left_handed_hint')} />
+      </section>
 <div className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-4">{[{ label: 'امتیاز', value: profile?.rating, icon: Trophy }, { label: 'بُردهای بازی', value: profile?.wins, icon: Swords }, { label: 'کوت', value: profile?.koots, icon: Target }, { label: 'زنجیره برد', value: profile?.streak, icon: Zap }].map(({ label, value, icon: Icon }) => <div key={label} className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4"><Icon size={17} className="mb-4 text-[hsl(var(--accent))]" /><div data-testid={`profile-stat-${label}`} className="text-xl font-extrabold">{query.isLoading ? <Skeleton className="h-6 w-14" /> : formatNumber(value)}</div><div className="mt-1 text-[11px] text-[hsl(var(--muted-foreground))]">{label}</div></div>)}</div>
       <div className="grid gap-7 lg:grid-cols-[1fr_1.3fr]">
         <ReferralCard onFeedback={(kind, message) => setFeedback({ kind, message })} />
@@ -912,8 +920,29 @@ type SeatView = {
   disconnectedAt: string | null;
 };
 
+/** Phase 21: shape + pattern suit badge, rendered in colorblind-safe mode. */
+function SuitBadge({ suit, className = '' }: { suit: string; className?: string }) {
+  return <span className={`cb-suit-badge ${className}`} data-cb-suit={suit}>{SUIT_SYMBOLS[suit] ?? suit}</span>;
+}
+
+/** Phase 21: one accessibility toggle row (persisted to localStorage). */
+function AccessibilityToggleRow({ setting, label, hint, testid }: { setting: 'colorblind' | 'leftHanded'; label: string; hint: string; testid: string }) {
+  const settings = useAccessibilitySettings();
+  const update = useUpdateAccessibilitySettings();
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div className="min-w-0">
+        <div className="text-xs font-bold">{label}</div>
+        <div className="mt-0.5 text-[10px] text-[hsl(var(--muted-foreground))]">{hint}</div>
+      </div>
+      <UiSwitch data-testid={testid} checked={settings[setting]} onCheckedChange={(checked) => update({ [setting]: !!checked })} />
+    </div>
+  );
+}
+
 function Table() {
   const t = useT();
+  const access = useAccessibilitySettings();
   const params = useParams<{ id: string }>();
   const id = params.id ?? '';
   const { player } = useAuth();
@@ -924,6 +953,7 @@ function Table() {
   const equipped = inventoryQuery.data?.equipped;
   const playCard = usePlayCard();
   const chooseTrump = useChooseTrump();
+  const placeBid = usePlaceBid();
   const rematchMutation = useRematchTable();
   const sendChat = useSendTableChat();
   const [selected, setSelected] = useState<string | null>(null);
@@ -1034,6 +1064,19 @@ function Table() {
     );
   };
 
+  const submitBid = (body: { amount?: number; pass?: boolean }) => {
+    placeBid.mutate(
+      { tableId: id, data: body },
+      {
+        onSuccess: (updated) => {
+          queryClient.setQueryData(getGetTableStateQueryKey(id), updated);
+          setFeedback({ kind: 'success', message: body.pass ? t('shelem.pass') : t('shelem.highest_bid', { n: body.amount }) });
+        },
+        onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
+      },
+    );
+  };
+
   const declareTrump = (suit: string) => {
     chooseTrump.mutate(
       { tableId: id, data: { suit } },
@@ -1115,7 +1158,7 @@ function Table() {
           return (
             <div key={`${played.playerId}-${played.card.id}`} className={`flex flex-col items-center gap-1 ${offsets[rel < 0 ? 2 : rel] ?? ''}`}>
               <div className={`trick-card-pop flex h-14 w-10 items-center justify-center rounded-lg border bg-[#fbf7ed] text-[10px] font-extrabold shadow-lg ${played.card.color === 'red' ? 'text-[#b44d5e]' : 'text-[#29304b]'}`}>
-                {played.card.rank}<span className="mx-0.5 text-[9px]">{played.card.suit}</span>
+                {played.card.rank}<span className="mx-0.5 inline-flex items-center text-[9px]">{access.colorblind && <SuitBadge suit={played.card.suit} className="mr-0.5 scale-[.7]" />}{played.card.suit}</span>
               </div>
               <span className="max-w-12 truncate text-[8px] text-[hsl(var(--sidebar-foreground)/.6)]">{seat?.playerId === myId ? t('common.you') : played.playerName}</span>
             </div>
@@ -1123,6 +1166,33 @@ function Table() {
         })}
       </div>
     : <div className="absolute bottom-20 left-1/2 -translate-x-1/2 whitespace-nowrap text-[9px] text-[hsl(var(--sidebar-foreground)/.45)]">{finished ? t('table.hand_over') : t('table.hand_started_by') + (seats.find((seat) => seat.id === table?.leaderId)?.name ?? t('table.hakem'))}</div>;
+
+  const bidding = table?.bidding;
+  const currentBidderSeat = seats.find((seat) => seat.id === bidding?.currentBidderId);
+  const isMyBid = !!bidding && bidding.status === 'open' && bidding.currentBidderId === myId && !isSpectator;
+  const biddingPanel = !bidding ? null : bidding.status === 'open' ? (
+    <div data-testid="panel-shelem-bid" className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4">
+      <div className="mb-3 flex items-center justify-between">
+        <div className="flex items-center gap-2 text-sm font-extrabold"><Sparkles size={16} className="text-[hsl(var(--primary))]" />{t('shelem.auction_title')}</div>
+        <span className="rounded-lg bg-[hsl(var(--muted))] px-2 py-1 text-[10px] font-bold">{bidding.highestBid != null ? t('shelem.highest_bid', { n: formatNumber(bidding.highestBid) }) : t('shelem.no_bid_yet')}</span>
+      </div>
+      {isMyBid ? (
+        <>
+          <div className="mb-2 text-xs font-bold">{t('shelem.your_call')}</div>
+          <div className="grid grid-cols-4 gap-2" data-testid="shelem-bid-buttons">
+            {[7, 8, 9, 10, 11, 12, 13].map((n) => (
+              <button key={n} data-testid={`button-bid-${n}`} disabled={placeBid.isPending || (bidding.highestBid != null && n <= (bidding.highestBid ?? 0))} onClick={() => submitBid({ amount: n })} className="rounded-xl bg-[hsl(var(--primary))] px-2 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-35">{formatNumber(n)}</button>
+            ))}
+            <button data-testid="button-bid-pass" disabled={placeBid.isPending} onClick={() => submitBid({ pass: true })} className="rounded-xl border border-[hsl(var(--border))] px-3 py-2 text-xs font-bold text-[hsl(var(--muted-foreground))] disabled:opacity-50">{t('shelem.pass')}</button>
+          </div>
+        </>
+      ) : (
+        <div className="rounded-xl bg-[hsl(var(--muted))] p-3 text-xs">{t('shelem.waiting_bid', { name: currentBidderSeat?.name ?? '—' })}</div>
+      )}
+    </div>
+  ) : (
+    <div data-testid="panel-shelem-contract" className="flex items-center gap-2 rounded-2xl border border-[hsl(var(--primary)/.4)] bg-[hsl(var(--primary)/.08)] px-4 py-2.5 text-[11px] font-extrabold text-[hsl(var(--primary))]"><Sparkles size={14} />{t('shelem.contract_line', { n: formatNumber(bidding.target ?? 0), team: t(bidding.contractTeam === 'blue' ? 'common.blue' : 'common.red') })}</div>
+  );
 
   const trumpPanel = (
     <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4">
@@ -1143,7 +1213,7 @@ function Table() {
           )}
         </div>
       ) : (
-        <div className="flex items-center gap-3 rounded-xl bg-[hsl(var(--sidebar))] p-3 text-[hsl(var(--sidebar-foreground))]"><div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[hsl(var(--accent)/.45)] bg-[hsl(var(--accent)/.15)] text-lg font-bold text-[hsl(var(--accent))]">{table?.trumpSuit ? t('suit.' + table.trumpSuit) : '—'}</div><div><div className="text-sm font-bold">{t('table.trump_word')} {table?.trumpSuit ? t('suit.' + table.trumpSuit) : '—'}</div><div className="mt-1 text-[10px] text-[hsl(var(--sidebar-foreground)/.55)]">{t('table.hakem_colon')} {hakemSeat?.name ?? '—'}</div></div></div>
+        <div className="flex items-center gap-3 rounded-xl bg-[hsl(var(--sidebar))] p-3 text-[hsl(var(--sidebar-foreground))]"><div className="flex h-11 w-11 items-center justify-center gap-1 rounded-xl border border-[hsl(var(--accent)/.45)] bg-[hsl(var(--accent)/.15)] text-lg font-bold text-[hsl(var(--accent))]">{access.colorblind && table?.trumpSuit ? <SuitBadge suit={table.trumpSuit} /> : null}{table?.trumpSuit ? t('suit.' + table.trumpSuit) : '—'}</div><div><div className="text-sm font-bold">{t('table.trump_word')} {table?.trumpSuit ? t('suit.' + table.trumpSuit) : '—'}</div><div className="mt-1 text-[10px] text-[hsl(var(--sidebar-foreground)/.55)]">{t('table.hakem_colon')} {hakemSeat?.name ?? '—'}</div></div></div>
       )}
     </div>
   );
@@ -1215,7 +1285,7 @@ function Table() {
           <AnimatePresence>
             {flyingCard && !prefersReducedMotion && (
               <motion.div key={`fly-${flyingCard.id}`} className="pointer-events-none absolute bottom-28 left-1/2 z-20" initial={{ x: '-50%', y: 0, scale: 1, opacity: 1 }} animate={{ x: '-50%', y: -190, scale: 0.72, opacity: 0.85 }} exit={{ opacity: 0 }} transition={{ duration: 0.4, ease: 'easeOut' }} onAnimationComplete={() => setFlyingCard(null)}>
-                <div className={`flex h-[116px] w-[48px] flex-col items-center justify-between rounded-xl border-2 border-[hsl(var(--sidebar)/.18)] bg-[#fbf7ed] p-1.5 text-[#29304b] shadow-2xl ${flyingCard.color === 'red' ? 'text-[#b44d5e]' : ''}`}><span className="self-start text-[10px] font-extrabold">{flyingCard.rank}</span><span className="font-display text-base">{flyingCard.suit}</span><span className="self-end rotate-180 text-[9px] font-extrabold">{flyingCard.rank}</span></div>
+                <div className={`flex h-[116px] w-[48px] flex-col items-center justify-between rounded-xl border-2 border-[hsl(var(--sidebar)/.18)] bg-[#fbf7ed] p-1.5 text-[#29304b] shadow-2xl ${flyingCard.color === 'red' ? 'text-[#b44d5e]' : ''}`}><span className="self-start text-[10px] font-extrabold">{flyingCard.rank}</span><span className="flex flex-col items-center gap-0.5">{access.colorblind && <SuitBadge suit={flyingCard.suit} />}<span className="font-display text-base">{flyingCard.suit}</span></span><span className="self-end rotate-180 text-[9px] font-extrabold">{flyingCard.rank}</span></div>
               </motion.div>
             )}
           </AnimatePresence>
@@ -1237,24 +1307,25 @@ function Table() {
               <div className="text-center"><div className="mb-2 text-[9px] font-bold text-[hsl(var(--sidebar-foreground)/.55)]">{t('table.team_red')}</div><div data-testid="score-red-team" className="font-display text-4xl text-[hsl(var(--accent))]">{formatNumber(table?.teamScores?.red ?? 0)}</div></div>
             </div>
             {!isSpectator && <div className="relative z-10 mt-auto w-full max-w-[570px]">
-              <div className="mb-3 flex items-center justify-between">
+              <div className={`mb-3 flex items-center justify-between ${access.leftHanded ? 'flex-row-reverse' : ''}`}>
                 <div data-frame-skin={equipped?.frame ?? undefined} className="flex items-center gap-2 text-xs font-bold"><Avatar name={player?.displayName ?? t('common.you')} size="sm" online /><span>{t('table.your_hand')} · {t('table.team_side', { team: seats.find((seat) => seat.isMe)?.team === 'blue' ? t('common.blue') : t('common.red') })}</span></div>
                 <div className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold ${isMyTurn ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'bg-[hsl(var(--sidebar-foreground)/.15)] text-[hsl(var(--sidebar-foreground)/.6)]'}`} data-testid="text-turn-indicator">{finished ? t('table.hand_over') : isMyTurn ? t('table.your_turn') : t('table.turn_of', { name: currentPlayerName ?? '…' })}</div>
               </div>
-              <div className="scrollbar-thin flex max-w-full justify-start gap-1 overflow-x-auto px-1 pb-2 sm:gap-2">
+              <div data-testid="hand-fan" data-left-handed={access.leftHanded ? 'true' : undefined} className={`scrollbar-thin flex max-w-full justify-start gap-1 overflow-x-auto px-1 pb-2 sm:gap-2 ${access.leftHanded ? 'flex-row-reverse' : ''}`}>
                 {hand.map((card, index) => (
                   <button key={card.id} data-testid={`button-card-${index}`} disabled={finished || !isMyTurn || playCard.isPending || !!table?.awaitingTrump} onClick={() => setSelected(card.id)} style={{ animationDelay: `${index * 45}ms` }} className={`card-deal playing-card flex h-[116px] min-w-[48px] w-[48px] flex-col items-center justify-between rounded-xl border-2 border-[hsl(var(--sidebar)/.18)] bg-[#fbf7ed] p-1.5 text-[#29304b] sm:h-[142px] sm:min-w-[68px] sm:w-[68px] sm:p-2 ${card.color === 'red' ? 'text-[#b44d5e]' : ''} ${selected === card.id ? 'selected' : ''} disabled:cursor-not-allowed disabled:opacity-55`}>
-                    <span className="self-start text-[10px] font-extrabold sm:text-sm">{card.rank}</span><span className="font-display text-base sm:text-xl">{card.suit}</span><span className="self-end rotate-180 text-[9px] font-extrabold">{card.rank}</span>
+                    <span className="self-start text-[10px] font-extrabold sm:text-sm">{card.rank}</span><span className="flex flex-col items-center gap-0.5">{access.colorblind && <SuitBadge suit={card.suit} />}<span className="font-display text-base sm:text-xl">{card.suit}</span></span><span className="self-end rotate-180 text-[9px] font-extrabold">{card.rank}</span>
                   </button>
                 ))}
                 {hand.length === 0 && <div className="p-3 text-[10px] text-[hsl(var(--sidebar-foreground)/.55)]">{t('table.no_cards')}</div>}
               </div>
-              <button data-testid="button-play-card" disabled={playCard.isPending || finished || !isMyTurn} onClick={play} className="mx-auto mt-4 flex items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-5 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] shadow-lg disabled:cursor-not-allowed disabled:opacity-50">{playCard.isPending ? t('home.reward_claiming') : t('common.play')} <ArrowLeft size={14} /></button>
+              <button data-testid="button-play-card" disabled={playCard.isPending || finished || !isMyTurn} onClick={play} className="mx-auto mt-4 flex items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-5 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] shadow-lg disabled:cursor-not-allowed disabled:opacity-50">{playCard.isPending ? t('home.reward_claiming') : t('common.play')} {access.leftHanded ? <ArrowRight size={14} /> : <ArrowLeft size={14} />}</button>
             </div>}
             {isSpectator && <div className="relative z-10 mt-auto w-full max-w-[570px] rounded-2xl border border-[hsl(var(--sidebar-foreground)/.15)] bg-[hsl(var(--sidebar-foreground)/.08)] p-4 text-center text-xs font-bold text-[hsl(var(--sidebar-foreground)/.7)]">{t('table.spectator_note')}</div>}
           </div>
         </section>
         <aside className="space-y-4">
+          {biddingPanel}
           {trumpPanel}
           <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4">
             <div className="mb-3 flex items-center justify-between"><div className="flex items-center gap-2 text-sm font-extrabold"><MessageCircle size={16} className="text-[hsl(var(--accent))]" />{t('table.chat_title')}</div><span className="text-[10px] text-[hsl(var(--muted-foreground))]">{t('table.live_badge')}</span></div>
@@ -1357,7 +1428,7 @@ function Gate() {
 }
 
 function App() {
-  return <QueryClientProvider client={queryClient}><TooltipProvider><AuthProvider><WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}><LocaleProvider><Gate /></LocaleProvider></WouterRouter></AuthProvider><Toaster /></TooltipProvider></QueryClientProvider>;
+  return <QueryClientProvider client={queryClient}><TooltipProvider><AuthProvider><WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}><AccessibilitySettingsProvider><LocaleProvider><Gate /></LocaleProvider></AccessibilitySettingsProvider></WouterRouter></AuthProvider><Toaster /></TooltipProvider></QueryClientProvider>;
 }
 
 export default App;
