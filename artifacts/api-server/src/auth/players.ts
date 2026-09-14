@@ -44,6 +44,23 @@ function freshProfile(id: string, displayName: string, handle: string): Player {
     banned: false,
     isGuest: false,
     createdAt: new Date().toISOString(),
+    // Phase 18 achievement counters
+    handsPlayed: 0,
+    matchesPlayed: 0,
+    hakemCount: 0,
+    bestHakemStreak: 0,
+    perfectHands: 0,
+    perfectHakemHands: 0,
+    comebackWins: 0,
+    kootLosses: 0,
+    chatMessages: 0,
+    quickJoins: 0,
+    nightHands: 0,
+    morningHands: 0,
+    roomsCreated: 0,
+    stakeWins: 0,
+    rankedMatches: 0,
+    partnerHandWins: {},
   };
 }
 
@@ -54,6 +71,13 @@ function freshProfile(id: string, displayName: string, handle: string): Player {
  */
 export class PlayerStore {
   private players = new Map<string, Player>();
+
+  /** Phase 18: counter fields are newer than some DB rows — never let a
+   * missing/null value reach game logic. */
+  private normalizeCounters<T extends { partnerHandWins?: Record<string, number> | null }>(profile: T): T {
+    profile.partnerHandWins = profile.partnerHandWins ?? {};
+    return profile;
+  }
 
   /** Create a memory-only bot profile (never persisted, never rewarded). */
   createBot(displayName: string): Player {
@@ -69,7 +93,7 @@ export class PlayerStore {
     if (cached) return cached;
     const persisted = await findProfile(playerId);
     if (!persisted) return null;
-    const player: Player = { ...persisted, isGuest: playerId.startsWith("guest-"), createdAt: "" };
+    const player: Player = { ...this.normalizeCounters(persisted), isGuest: playerId.startsWith("guest-"), createdAt: "" };
     this.players.set(playerId, player);
     return player;
   }
@@ -159,7 +183,7 @@ export class PlayerStore {
   registerPersisted(profile: ProfileSnapshot) {
     if (this.players.has(profile.id)) return;
     const player: Player = {
-      ...profile,
+      ...this.normalizeCounters(profile),
       isGuest: profile.id.startsWith("guest-"),
       createdAt: "",
     };

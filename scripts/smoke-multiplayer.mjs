@@ -494,6 +494,81 @@ let matchChampion = null;
   else fail("remove friend", JSON.stringify(friendList2.data));
 }
 
+// --- 11b-2. Phase 18: expanded achievements catalog + new-angle unlocks ------------
+checkpoint("11b-2. Phase 18 achievements catalog + new-angle unlocks");
+{
+  if (!matchChampion) throw new Error("11b must settle before the Phase 18 catalog check");
+  const champion = matchChampion;
+  const seatTeams = Object.fromEntries((matchState.players ?? []).map((seat) => [seat.playerId, seat.team]));
+  const winnerEntries = players.filter((entry) => seatTeams[entry.player.id] === matchState.matchWinner);
+  const partnerEntry = winnerEntries.find((entry) => entry.player.id !== champion.player.id) ?? winnerEntries[0];
+  const championList = await api("/profile/achievements", { token: champion.token });
+  const catalog = championList.data ?? [];
+
+  // catalog check — the Phase 18 expansion: 8 original + 42 new definitions
+  if (championList.status === 200 && catalog.length === 50) ok(`achievements catalog expanded to ${catalog.length} definitions`);
+  else fail("achievements catalog count", `expected 50 definitions, got ${catalog.length}`);
+  const expectedNew = [
+    "hakem-first", "hakem-10", "hakem-25", "hakem-50",
+    "partner-5", "partner-15", "partner-40",
+    "yalda", "nowruz",
+    "perfect-hand", "perfect-5", "perfect-hakem-hand", "comeback", "kooted",
+    "hands-50", "hands-250", "hands-1000", "matches-1", "matches-25", "matches-100",
+    "wins-50", "wins-100", "streak-5", "streak-10", "koot-5", "koot-10",
+    "level-10", "level-25", "rating-1200", "rating-1500",
+    "chat-50", "chat-250", "friends-3", "friends-10",
+    "coins-5000", "collector-10", "quick-10", "night-owl", "early-bird",
+    "host-10", "stake-5", "ranked-10",
+  ];
+  const missing = expectedNew.filter((id) => !catalog.some((item) => item.id === id));
+  if (missing.length === 0) ok(`all 42 new-angle definitions present (hakem/partner/seasonal/rare-hand/grind/tier/social/economy)`);
+  else fail("new achievement definitions missing", missing.join(", "));
+  const badShape = catalog.find((item) => typeof item.target !== "number" || typeof item.progress !== "number" || typeof item.rewardCoins !== "number");
+  if (!badShape) ok("every catalog entry carries target/progress/rewardCoins shape");
+  else fail("catalog entry shape", JSON.stringify(badShape));
+
+  // matches-1 unlocks for every seated human after the completed match
+  const everyone = players.slice();
+  const matchLists = await Promise.all(everyone.map(async (entry) => ({ entry, list: await api("/profile/achievements", { token: entry.token }) })));
+  const allMatchFirst = matchLists.every(({ list }) => (list.data ?? []).find((item) => item.id === "matches-1")?.unlocked === true);
+  if (allMatchFirst) ok("matches-1 (grind angle) unlocked for every seated player");
+  else fail("matches-1 unlock", JSON.stringify(matchLists.map(({ entry, list }) => ({ who: entry.name, unlocked: (list.data ?? []).find((i) => i.id === "matches-1")?.unlocked }))));
+
+  // partner-5 unlocks for both members of the winning team (7 hands won together)
+  const partnerList = await api("/profile/achievements", { token: partnerEntry.token });
+  const championPartner = (catalog.find((item) => item.id === "partner-5") ?? {});
+  const theirPartner = (partnerList.data ?? []).find((item) => item.id === "partner-5") ?? {};
+  if (championPartner.unlocked === true && theirPartner.unlocked === true) ok("partner-5 (partner angle) unlocked for both winning teammates");
+  else fail("partner-5 unlock", `champion=${championPartner.unlocked} partner=${theirPartner.unlocked}`);
+
+  // exact counter invariant: hakem-10/hands-50 progress is unclamped here, so
+  // Σ hakem assignments must equal the settled hands and hands-50 is 4× that
+  const settledHands = (matchState.handsWon?.blue ?? 0) + (matchState.handsWon?.red ?? 0);
+  const hakemProgress = matchLists.map(({ list }) => (list.data ?? []).find((item) => item.id === "hakem-10")?.progress ?? 0);
+  const handsProgress = matchLists.map(({ list }) => (list.data ?? []).find((item) => item.id === "hands-50")?.progress ?? 0);
+  const hakemTotal = hakemProgress.reduce((sum, value) => sum + value, 0);
+  const handsTotal = handsProgress.reduce((sum, value) => sum + value, 0);
+  if (settledHands >= 7 && hakemTotal === settledHands) ok(`hakem counters exact across the table (${hakemTotal} assignments over ${settledHands} settled hands)`);
+  else fail("hakem counter totals", `settled=${settledHands} counted=${hakemTotal} per-seat=${JSON.stringify(hakemProgress)}`);
+  if (settledHands >= 7 && handsTotal === settledHands * 4) ok(`hands-50 counters exact (${handsTotal} hand-plays = ${settledHands} × 4 seats)`);
+  else fail("handsPlayed totals", `settled=${settledHands} total=${handsTotal} per-seat=${JSON.stringify(handsProgress)}`);
+  const hakemSeats = hakemProgress.filter((value) => value >= 1).length;
+  if (hakemSeats >= 2) ok(`hakem duty reached both teams (${hakemSeats} seats rotated through)`);
+  else fail("hakem rotation coverage", JSON.stringify(hakemProgress));
+
+  // partner counter visible through the next tier too (champion won ≥7 hands with one partner)
+  if ((catalog.find((item) => item.id === "partner-15")?.progress ?? 0) >= 7) ok("partner-15 progress reflects 7+ hands won together");
+  else fail("partner hand-win counter", JSON.stringify(catalog.find((item) => item.id === "partner-15")));
+
+  // rare-hand + seasonal entries are served with sane unlock state (night-owl
+  // and the seasonal windows CAN legitimately unlock if the suite runs inside them)
+  const conditionalIds = ["perfect-hand", "comeback", "kooted", "yalda", "nowruz", "night-owl", "early-bird"];
+  const conditional = conditionalIds.map((id) => catalog.find((item) => item.id === id));
+  const sane = conditional.every((item) => item && typeof item.unlocked === "boolean" && item.progress <= item.target && item.unlocked === item.progress >= item.target);
+  if (sane) ok(`rare-hand/seasonal entries served with consistent unlock state (${conditional.filter((i) => i.unlocked).length} unlocked)`);
+  else fail("conditional entries catalog", JSON.stringify(conditional.map((i) => ({ id: i?.id, unlocked: i?.unlocked, progress: i?.progress, target: i?.target }))));
+}
+
 // --- 11c. leave + room cleanup at پایان بازی ---------------------------------------
 checkpoint("11c. leave + room cleanup at پایان بازی");
 {

@@ -188,6 +188,7 @@ import {
   recordMatch,
   removeFriendFor,
   trackMission,
+  tehranNow,
 } from "../lib/progression";
 import {
   hasFullBatch,
@@ -585,6 +586,8 @@ router.post("/rooms", requireAuth, rateLimit({ name: "rooms.create", message: "�
   };
   rooms.unshift(room);
   await persistRoom(room);
+  player.roomsCreated = (player.roomsCreated ?? 0) + 1;
+  await playerStore.persist(player);
   pushActivity(`میز «${room.name}» ساخته شد`);
   res.status(201).json(CreateRoomResponse.parse(roomSnapshot(room)));
 });
@@ -1182,6 +1185,20 @@ router.post("/tables/:tableId/rematch", requireAuth, (req, res) => {
 async function settleHand(match: MatchState) {
   const winnerTeam = match.winners;
   if (!winnerTeam) return;
+  // Phase 18: consecutive-hakem run across the hands of this match
+  const hakemSeat = match.hakemId ? match.players.find((seat) => seat.playerId === match.hakemId) : undefined;
+  if (hakemSeat) {
+    match.hakemRun = match.previousHakemSeat === hakemSeat.seat ? (match.hakemRun ?? 0) + 1 : 1;
+    match.previousHakemSeat = hakemSeat.seat;
+  }
+  // Phase 18: teams trailing 0-3+ become comeback-eligible
+  const trail = match.comebackTrail ?? {};
+  if ((match.handsWon.red ?? 0) === 0 && match.handsWon.blue >= 3) trail.red = true;
+  if ((match.handsWon.blue ?? 0) === 0 && match.handsWon.red >= 3) trail.blue = true;
+  match.comebackTrail = trail;
+  const loserTeam = winnerTeam === "blue" ? "red" : "blue";
+  const perfectHand = match.teamScores[loserTeam] === 0;
+  const clock = tehranNow();
   for (const seat of match.players) {
     const player = await playerStore.get(seat.playerId);
     if (!player || player.isBot || seat.isBot) continue;
@@ -1191,6 +1208,30 @@ async function settleHand(match: MatchState) {
     await recordTransaction(player, "coins", handCoins, "پاداش پایان دست");
     await playerStore.awardXp(player, won ? 50 : 15);
     if (won) await trackMission(player.id, "handWon");
+    // --- Phase 18 achievement counters ---------------------------------------
+    player.handsPlayed = (player.handsPlayed ?? 0) + 1;
+    if (clock.hour < 5) player.nightHands = (player.nightHands ?? 0) + 1;
+    else if (clock.hour < 8) player.morningHands = (player.morningHands ?? 0) + 1;
+    const wasHakem = seat.playerId === hakemSeat?.playerId;
+    if (wasHakem) {
+      player.hakemCount = (player.hakemCount ?? 0) + 1;
+      player.bestHakemStreak = Math.max(player.bestHakemStreak ?? 0, match.hakemRun ?? 1);
+    }
+    if (won && perfectHand) {
+      player.perfectHands = (player.perfectHands ?? 0) + 1;
+      if (wasHakem && hakemSeat?.team === winnerTeam) {
+        player.perfectHakemHands = (player.perfectHakemHands ?? 0) + 1;
+      }
+    }
+    if (won) {
+      const partner = match.players.find((other) => other.team === seat.team && other.seat !== seat.seat);
+      if (partner && !partner.isBot) {
+        const partnerWins = { ...(player.partnerHandWins ?? {}) };
+        partnerWins[partner.playerId] = (partnerWins[partner.playerId] ?? 0) + 1;
+        player.partnerHandWins = partnerWins;
+      }
+    }
+    await evaluateAchievements(player);
   }
   pushActivity(
     `دست ${match.handNumber} از بازی «${match.roomName}» به تیم ${winnerTeam === "blue" ? "آبی" : "قرمز"} رسید`,
@@ -1233,6 +1274,17 @@ async function settleMatch(match: MatchState) {
       await playerStore.persist(player);
     }
     if (won) await trackMission(player.id, "matchWon");
+    if (!player.isBot) {
+      // --- Phase 18 achievement counters -------------------------------------
+      player.matchesPlayed = (player.matchesPlayed ?? 0) + 1;
+      if (won && (match.comebackTrail?.[winnerTeam] ?? false)) {
+        player.comebackWins = (player.comebackWins ?? 0) + 1;
+      }
+      if (!won && isKoot) player.kootLosses = (player.kootLosses ?? 0) + 1;
+      if (won && match.stake > 0) player.stakeWins = (player.stakeWins ?? 0) + 1;
+      if (match.ranked === 1) player.rankedMatches = (player.rankedMatches ?? 0) + 1;
+      await playerStore.persist(player);
+    }
     await evaluateAchievements(player, { matchWon: won });
     await notify(
       player.id,
@@ -1444,6 +1496,8 @@ router.post("/tables/:tableId/chat", requireAuth, async (req, res) => {
   }
   pushChat(match, player.id, player.displayName, moderated.text);
   putMatch(match);
+  player.chatMessages = (player.chatMessages ?? 0) + 1;
+  await playerStore.persist(player);
   await trackMission(player.id, "chatSent");
   broadcastMatch(match);
   res.json(SendTableChatResponse.parse(viewFor(match, player.id, isOnline)));
@@ -1519,6 +1573,8 @@ router.post("/quick-match/join", requireAuth, rateLimit({ name: "quickMatch.join
   const body = JoinQuickMatchBody.safeParse(req.body ?? {});
   const ranked = body.success ? !!body.data.ranked : false;
   joinQueue(player.id, player.displayName, ranked);
+  player.quickJoins = (player.quickJoins ?? 0) + 1;
+  await playerStore.persist(player);
   await tryQuickMatch();
   await trackMission(player.id, "quickJoined");
   await evaluateAchievements(player, { quickJoined: true });

@@ -90,6 +90,14 @@ export type MatchState = {
   chat: TableChatMessage[];
   ranked: number; // 1 = ranked quick-match, 0 = casual
   playLog: PlayLogEntry[];
+  // --- Phase 18 achievement tracking (transient; safe to be absent on
+  // restored pre-Phase-18 snapshots) -----------------------------------------
+  /** Seat that was hakem on the previous settled hand (hakem-streak run). */
+  previousHakemSeat?: number;
+  /** Length of the current consecutive-hakem run by one seat. */
+  hakemRun?: number;
+  /** Teams that trailed 0-3 at some point and are eligible for a comeback. */
+  comebackTrail?: { blue?: boolean; red?: boolean };
 };
 
 export type PlayLogEntry = {

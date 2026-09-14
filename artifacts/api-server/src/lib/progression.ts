@@ -39,7 +39,17 @@ export type AchievementDef = {
   description: string;
   rewardCoins: number;
   target: number;
-  metric: "wins" | "koots" | "streak" | "level" | "matchWon" | "quickJoined" | "collector";
+  metric:
+    | "wins" | "koots" | "streak" | "level" | "matchWon" | "quickJoined" | "collector"
+    // Phase 18 expansion
+    | "handsPlayed" | "matchesPlayed"
+    | "hakemCount" | "bestHakemStreak"
+    | "perfectHands" | "perfectHakemHands" | "comebackWins" | "kootLosses"
+    | "chatMessages" | "quickJoins" | "friends"
+    | "nightHands" | "morningHands"
+    | "roomsCreated" | "stakeWins" | "rankedMatches"
+    | "partnerHandWins" | "coins" | "rating"
+    | "seasonalYalda" | "seasonalNowruz";
 };
 
 export const ACHIEVEMENTS: AchievementDef[] = [
@@ -51,6 +61,57 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: "level-5", title: "پنج به بالا", description: "به سطح ۵ برس", rewardCoins: 300, target: 5, metric: "level" },
   { id: "quick-start", title: "جان‌سفار", description: "برای اولین‌بار وارد صف بازی سریع شو", rewardCoins: 150, target: 1, metric: "quickJoined" },
   { id: "collector", title: "کلکسیونر", description: "۳ آیتم از فروشگاه بخر", rewardCoins: 250, target: 3, metric: "collector" },
+  // --- Phase 18: Hakem-specific -----------------------------------------------
+  { id: "hakem-first", title: "تاج‌گذاری", description: "برای اولین‌بار حاکم شو", rewardCoins: 150, target: 1, metric: "hakemCount" },
+  { id: "hakem-10", title: "حاکم‌نشین", description: "مجموعاً ۱۰ دست حاکم باش", rewardCoins: 350, target: 10, metric: "hakemCount" },
+  { id: "hakem-25", title: "آقای حکم", description: "مجموعاً ۲۵ دست حاکم باش", rewardCoins: 900, target: 25, metric: "hakemCount" },
+  { id: "hakem-50", title: "سلطانِ حکم", description: "مجموعاً ۵۰ دست حاکم باش", rewardCoins: 2000, target: 50, metric: "hakemCount" },
+  // --- Phase 18: Partner-specific ---------------------------------------------
+  { id: "partner-5", title: "هم‌بازیِ ثابت", description: "با یک هم‌بازی ۵ دست ببر", rewardCoins: 300, target: 5, metric: "partnerHandWins" },
+  { id: "partner-15", title: "زوجِ هماهنگ", description: "با یک هم‌بازی ۱۵ دست ببر", rewardCoins: 700, target: 15, metric: "partnerHandWins" },
+  { id: "partner-40", title: "قرابتِ همیشگی", description: "با یک هم‌بازی ۴۰ دست ببر", rewardCoins: 1500, target: 40, metric: "partnerHandWins" },
+  // --- Phase 18: Seasonal ------------------------------------------------------
+  { id: "yalda", title: "شب‌نشینِ یلدا", description: "در هفته‌ی شب یلدا بازی کن", rewardCoins: 600, target: 1, metric: "seasonalYalda" },
+  { id: "nowruz", title: "نوروزخوان", description: "در هفته‌ی نوروز بازی کن", rewardCoins: 600, target: 1, metric: "seasonalNowruz" },
+  // --- Phase 18: Rare hands ----------------------------------------------------
+  { id: "perfect-hand", title: "دستِ بی‌نقص", description: "یک دست را ۷–۰ ببر", rewardCoins: 700, target: 1, metric: "perfectHands" },
+  { id: "perfect-5", title: "هفت‌سنگ", description: "۵ دست را ۷–۰ ببر", rewardCoins: 1800, target: 5, metric: "perfectHands" },
+  { id: "perfect-hakem-hand", title: "حکمِ بی‌نقص", description: "به‌عنوان حاکم، دستی را ۷–۰ ببر", rewardCoins: 1000, target: 1, metric: "perfectHakemHands" },
+  { id: "comeback", title: "شیرِ برگشت", description: "بازی را ببر آن‌گاه که ۳–۰ عقب بودی", rewardCoins: 1200, target: 1, metric: "comebackWins" },
+  { id: "kooted", title: "تلخ‌کوت", description: "یک بار کوت شو — سوغاتش سکه است", rewardCoins: 150, target: 1, metric: "kootLosses" },
+  // --- Phase 18: Grind ---------------------------------------------------------
+  { id: "hands-50", title: "پنجاه‌دستی", description: "مجموعاً ۵۰ دست بازی کن", rewardCoins: 250, target: 50, metric: "handsPlayed" },
+  { id: "hands-250", title: "کارِ حکم", description: "مجموعاً ۲۵۰ دست بازی کن", rewardCoins: 700, target: 250, metric: "handsPlayed" },
+  { id: "hands-1000", title: "هزاردست", description: "مجموعاً ۱۰۰۰ دست بازی کن", rewardCoins: 2500, target: 1000, metric: "handsPlayed" },
+  { id: "matches-1", title: "بازیِ کامل", description: "اولین بازی کامل را تا آخر بازی کن", rewardCoins: 150, target: 1, metric: "matchesPlayed" },
+  { id: "matches-25", title: "خوش‌عادت", description: "۲۵ بازی کامل انجام بده", rewardCoins: 900, target: 25, metric: "matchesPlayed" },
+  { id: "matches-100", title: "کهنه‌کارِ میز", description: "۱۰۰ بازی کامل انجام بده", rewardCoins: 2500, target: 100, metric: "matchesPlayed" },
+  // --- Phase 18: Wins / streak / koot tiers ------------------------------------
+  { id: "wins-50", title: "نیم‌قرنِ برد", description: "مجموعاً ۵۰ بازی کامل ببر", rewardCoins: 2000, target: 50, metric: "wins" },
+  { id: "wins-100", title: "صدبردی", description: "مجموعاً ۱۰۰ بازی کامل ببر", rewardCoins: 5000, target: 100, metric: "wins" },
+  { id: "streak-5", title: "پنج‌پیاپی", description: "۵ برد پشت سر هم", rewardCoins: 500, target: 5, metric: "streak" },
+  { id: "streak-10", title: "ده‌پیاپی", description: "۱۰ برد پشت سر هم", rewardCoins: 1200, target: 10, metric: "streak" },
+  { id: "koot-5", title: "کوت‌کارِ حرفه‌ای", description: "۵ بار حریف را کوت کن", rewardCoins: 1500, target: 5, metric: "koots" },
+  { id: "koot-10", title: "پادشاهِ کوت", description: "۱۰ بار حریف را کوت کن", rewardCoins: 3000, target: 10, metric: "koots" },
+  // --- Phase 18: Level / rating ------------------------------------------------
+  { id: "level-10", title: "ده‌به‌بالا", description: "به سطح ۱۰ برس", rewardCoins: 400, target: 10, metric: "level" },
+  { id: "level-25", title: "بیست‌وپنج‌به‌بالا", description: "به سطح ۲۵ برس", rewardCoins: 1500, target: 25, metric: "level" },
+  { id: "rating-1200", title: "ستاره‌ی صعود", description: "به امتیاز ۱۲۰۰ برس", rewardCoins: 400, target: 1200, metric: "rating" },
+  { id: "rating-1500", title: "قدرتمندِ میز", description: "به امتیاز ۱۵۰۰ برس", rewardCoins: 1000, target: 1500, metric: "rating" },
+  // --- Phase 18: Social --------------------------------------------------------
+  { id: "chat-50", title: "چله‌زبان", description: "مجموعاً ۵۰ پیام در چت میز بفرست", rewardCoins: 300, target: 50, metric: "chatMessages" },
+  { id: "chat-250", title: "حکم‌گفتگو", description: "مجموعاً ۲۵۰ پیام در چت میز بفرست", rewardCoins: 800, target: 250, metric: "chatMessages" },
+  { id: "friends-3", title: "رفیق‌بابا", description: "۳ دوست اضافه کن", rewardCoins: 400, target: 3, metric: "friends" },
+  { id: "friends-10", title: "محفل‌دار", description: "۱۰ دوست اضافه کن", rewardCoins: 1200, target: 10, metric: "friends" },
+  // --- Phase 18: Economy / modes ----------------------------------------------
+  { id: "coins-5000", title: "انبارِ سکه", description: "یک‌جا ۵۰۰۰ سکه داشته باش", rewardCoins: 500, target: 5000, metric: "coins" },
+  { id: "collector-10", title: "کلکسیونرِ بزرگ", description: "۱۰ آیتم از فروشگاه بخر", rewardCoins: 800, target: 10, metric: "collector" },
+  { id: "quick-10", title: "صف‌شکن", description: "۱۰ بار وارد صف بازی سریع شو", rewardCoins: 600, target: 10, metric: "quickJoins" },
+  { id: "night-owl", title: "جغدِ شب", description: "بین نیمه‌شب تا ۵ صبح دستی بازی کن", rewardCoins: 300, target: 1, metric: "nightHands" },
+  { id: "early-bird", title: "سحربلد", description: "بین ۵ تا ۸ صبح دستی بازی کن", rewardCoins: 300, target: 1, metric: "morningHands" },
+  { id: "host-10", title: "میزدار", description: "مجموعاً ۱۰ میز بچین", rewardCoins: 400, target: 10, metric: "roomsCreated" },
+  { id: "stake-5", title: "شرط‌باز", description: "۵ بازی شرط‌دار ببر", rewardCoins: 700, target: 5, metric: "stakeWins" },
+  { id: "ranked-10", title: "رقابتی‌کار", description: "۱۰ بازی رتبه‌دار بازی کن", rewardCoins: 700, target: 10, metric: "rankedMatches" },
 ];
 
 const unlockedCache = new Map<string, Map<string, string>>();
@@ -79,12 +140,38 @@ export async function achievementsFor(player: Player): Promise<Array<Achievement
   });
 }
 
+/** Tehran wall-clock helpers (Phase 18 seasonal & time-of-day achievements). */
+export function tehranNow(): { month: number; day: number; hour: number } {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Tehran",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    hour12: false,
+  }).formatToParts(new Date());
+  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
+  return { month: get("month"), day: get("day"), hour: get("hour") % 24 };
+}
+
+/** Yalda week: the seven days around شب یلدا (Dec 20–21). */
+export function isYaldaWeek(now = tehranNow()): boolean {
+  return now.month === 12 && now.day >= 17 && now.day <= 23;
+}
+
+/** Nowruz week: the seven days around the vernal equinox (Mar 20–21). */
+export function isNowruzWeek(now = tehranNow()): boolean {
+  return now.month === 3 && now.day >= 18 && now.day <= 24;
+}
+
 async function currentMetrics(
   player: Player,
   flags: { matchWon?: boolean; quickJoined?: boolean; inventoryCount?: number } = {},
 ): Promise<Record<string, number>> {
   const inventory = await listInventory(player.id);
   const owned = flags.inventoryCount ?? inventory.length;
+  const friendIds = await listFriendIds(player.id);
+  const partnerWins = Object.values(player.partnerHandWins ?? {});
+  const clock = tehranNow();
   return {
     wins: player.wins,
     koots: player.koots,
@@ -93,6 +180,29 @@ async function currentMetrics(
     matchWon: flags.matchWon ? 1 : 0,
     quickJoined: flags.quickJoined ? 1 : 0,
     collector: Math.max(0, owned - 1), // welcome gift frame does not count
+    // Phase 18
+    handsPlayed: player.handsPlayed ?? 0,
+    matchesPlayed: player.matchesPlayed ?? 0,
+    hakemCount: player.hakemCount ?? 0,
+    bestHakemStreak: player.bestHakemStreak ?? 0,
+    perfectHands: player.perfectHands ?? 0,
+    perfectHakemHands: player.perfectHakemHands ?? 0,
+    comebackWins: player.comebackWins ?? 0,
+    kootLosses: player.kootLosses ?? 0,
+    chatMessages: player.chatMessages ?? 0,
+    quickJoins: player.quickJoins ?? 0,
+    friends: friendIds.length,
+    nightHands: player.nightHands ?? 0,
+    morningHands: player.morningHands ?? 0,
+    roomsCreated: player.roomsCreated ?? 0,
+    stakeWins: player.stakeWins ?? 0,
+    rankedMatches: player.rankedMatches ?? 0,
+    partnerHandWins: partnerWins.length ? Math.max(...partnerWins) : 0,
+    coins: player.coins,
+    rating: player.rating,
+    // Seasonal progress is only visible during the window itself
+    seasonalYalda: isYaldaWeek(clock) ? 1 : 0,
+    seasonalNowruz: isNowruzWeek(clock) ? 1 : 0,
   };
 }
 
