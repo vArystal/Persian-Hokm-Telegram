@@ -5,12 +5,19 @@
  * State lives in memory and is mirrored to PostgreSQL when DATABASE_URL is
  * configured, following the same pattern as the rest of the persistence layer.
  */
-import type { Player } from "../auth/players";
+import { randomInt } from "node:crypto";
+import { referralCodeFor, type Player } from "../auth/players";
 import {
+  countReferralsByReferrer,
+  findReferralByInvitee,
+  findWheelSpin,
   listTournamentEntries,
   listTransactions,
+  saveProfile,
+  saveReferral,
   saveTournamentEntry,
   saveTransaction,
+  saveWheelSpin,
   type TournamentEntrySnapshot,
   type TransactionSnapshot,
 } from "./persistence";
@@ -233,4 +240,220 @@ export async function settleSeasonPrizes(
     }
     await notify(playerId, "tournament", title, body);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Lucky wheel (Phase 19)
+// ---------------------------------------------------------------------------
+
+/** Weighted prize table — weights are percentage points and must sum to 100. */
+export const WHEEL_PRIZES = [
+  { coins: 50, weight: 30 },
+  { coins: 100, weight: 25 },
+  { coins: 150, weight: 20 },
+  { coins: 200, weight: 12 },
+  { coins: 300, weight: 8 },
+  { coins: 500, weight: 4 },
+  { coins: 1000, weight: 1 },
+] as const;
+
+const WHEEL_TOTAL_WEIGHT = WHEEL_PRIZES.reduce((sum, prize) => sum + prize.weight, 0);
+
+/** Tehran wall-clock day key (YYYY-MM-DD) — the wheel resets at local midnight. */
+export function tehranDayKey(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Tehran",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+function dayAfter(dayKey: string): string {
+  const [year, month, day] = dayKey.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+}
+
+const wheelSpins = new Map<string, string>(); // playerId -> spinDate of last spin
+const wheelHydrated = new Set<string>();
+
+export type WheelView = {
+  canSpin: boolean;
+  lastSpinDate: string;
+  nextSpinDate: string;
+  prizes: Array<{ coins: number; weight: number }>;
+};
+
+export async function wheelStateFor(player: Player): Promise<WheelView> {
+  if (!wheelHydrated.has(player.id)) {
+    const persisted = await findWheelSpin(player.id);
+    if (persisted) wheelSpins.set(player.id, persisted.spinDate);
+    wheelHydrated.add(player.id);
+  }
+  const today = tehranDayKey();
+  const last = wheelSpins.get(player.id) ?? "";
+  return {
+    canSpin: last !== today,
+    lastSpinDate: last,
+    nextSpinDate: last === today ? dayAfter(today) : today,
+    prizes: WHEEL_PRIZES.map((prize) => ({ coins: prize.coins, weight: prize.weight })),
+  };
+}
+
+export async function spinWheel(
+  player: Player,
+): Promise<{ prizeCoins: number; coins: number; spinDate: string }> {
+  // Hydrate any persisted claim before the synchronous check below.
+  if (!wheelHydrated.has(player.id)) {
+    const persisted = await findWheelSpin(player.id);
+    if (persisted) wheelSpins.set(player.id, persisted.spinDate);
+    wheelHydrated.add(player.id);
+  }
+  const today = tehranDayKey();
+  // Synchronous check → claim: no await in between, so concurrent requests
+  // can never both pass the once-per-day guard.
+  if (wheelSpins.get(player.id) === today) {
+    throw new Error("امروز چرخ شانس را چرخانده‌ای؛ فردا دوباره سراغش بیا.");
+  }
+  wheelSpins.set(player.id, today);
+
+  let roll = randomInt(1, WHEEL_TOTAL_WEIGHT + 1);
+  let prize = WHEEL_PRIZES[WHEEL_PRIZES.length - 1];
+  for (const candidate of WHEEL_PRIZES) {
+    roll -= candidate.weight;
+    if (roll <= 0) {
+      prize = candidate;
+      break;
+    }
+  }
+  player.coins += prize.coins;
+  await recordTransaction(player, "coins", prize.coins, "چرخ شانس روزانه");
+  await saveWheelSpin({ playerId: player.id, spinDate: today, prizeCoins: prize.coins });
+  await saveProfile(player);
+  return { prizeCoins: prize.coins, coins: player.coins, spinDate: today };
+}
+
+// ---------------------------------------------------------------------------
+// Referral program (Phase 19)
+// ---------------------------------------------------------------------------
+
+export const REFERRAL_INVITEE_COINS = 250;
+export const REFERRAL_REFERRER_COINS = 500;
+export const REFERRAL_MILESTONES: Array<{ count: number; bonusCoins: number }> = [
+  { count: 5, bonusCoins: 1000 },
+  { count: 10, bonusCoins: 2500 },
+  { count: 50, bonusCoins: 10000 },
+];
+
+type ReferralRow = { id: string; referrerId: string; inviteeId: string; createdAt: string };
+
+const referralsCache = new Map<string, ReferralRow>(); // inviteeId -> row
+
+export type ReferralView = {
+  code: string;
+  referralCount: number;
+  alreadyReferred: boolean;
+  inviteeCoins: number;
+  inviterCoins: number;
+  milestones: Array<{ count: number; bonusCoins: number }>;
+};
+
+export async function referralStateFor(player: Player): Promise<ReferralView> {
+  const persisted = await findReferralByInvitee(player.id);
+  const alreadyReferred = referralsCache.has(player.id) || Boolean(persisted);
+  return {
+    code: player.referralCode || referralCodeFor(player.id),
+    referralCount: await countReferralsOf(player.id),
+    alreadyReferred,
+    inviteeCoins: REFERRAL_INVITEE_COINS,
+    inviterCoins: REFERRAL_REFERRER_COINS,
+    milestones: REFERRAL_MILESTONES,
+  };
+}
+
+async function countReferralsOf(referrerId: string): Promise<number> {
+  const persisted = await countReferralsByReferrer(referrerId);
+  let local = 0;
+  for (const row of referralsCache.values()) if (row.referrerId === referrerId) local += 1;
+  return Math.max(persisted, local);
+}
+
+export type ReferralRedemptionResult = {
+  myCoins: number;
+  inviterDisplayName: string;
+  referralCount: number;
+  milestoneBonusCoins: number;
+};
+
+export async function redeemReferral(
+  player: Player,
+  rawCode: string,
+  /** Looks up the code owner, hydrating their profile if needed. */
+  findReferrer: (code: string) => Promise<Player | null>,
+  players: Player[],
+): Promise<ReferralRedemptionResult> {
+  const code = rawCode.trim().toUpperCase();
+  if (!code) throw new Error("کد معرفی را وارد کن.");
+  if (code === (player.referralCode || referralCodeFor(player.id))) {
+    throw new Error("کد خودت را نمی‌توانی وارد کنی — کدت را برای دوستانت بفرست.");
+  }
+  // Synchronous claim → no await between check and insert, so concurrent
+  // requests can never double-redeem the same invitee.
+  if (referralsCache.has(player.id)) {
+    throw new Error("هر بازیکن فقط یک بار می‌تواند کد معرفی بخورد.");
+  }
+  const draft: ReferralRow = {
+    id: `ref-${Date.now()}-${randomInt(1, 1_000_000).toString(36)}`,
+    referrerId: "",
+    inviteeId: player.id,
+    createdAt: new Date().toISOString(),
+  };
+  referralsCache.set(player.id, draft);
+  const persisted = await findReferralByInvitee(player.id);
+  if (persisted) {
+    throw new Error("هر بازیکن فقط یک بار می‌تواند کد معرفی بخورد.");
+  }
+
+  let referrer: Player | null = null;
+  const inMemory = players.find((candidate) => !candidate.isBot && candidate.referralCode === code);
+  if (inMemory) referrer = inMemory;
+  else referrer = await findReferrer(code);
+  if (!referrer || referrer.isBot) {
+    throw new Error("چنین کد معرفی‌ای پیدا نشد.");
+  }
+
+  draft.referrerId = referrer.id;
+  player.coins += REFERRAL_INVITEE_COINS;
+  await recordTransaction(player, "coins", REFERRAL_INVITEE_COINS, "پاداش کد معرفی دوست");
+  referrer.coins += REFERRAL_REFERRER_COINS;
+  await recordTransaction(referrer, "coins", REFERRAL_REFERRER_COINS, "معرفی بازیکن جدید");
+  await saveReferral({ ...draft });
+
+  const referralCount = await countReferralsOf(referrer.id);
+  const milestone = REFERRAL_MILESTONES.find((entry) => entry.count === referralCount);
+  let milestoneBonusCoins = 0;
+  if (milestone) {
+    milestoneBonusCoins = milestone.bonusCoins;
+    referrer.coins += milestone.bonusCoins;
+    await recordTransaction(
+      referrer,
+      "coins",
+      milestone.bonusCoins,
+      `پاداش ${referralCount} معرفی موفق`,
+    );
+  }
+  await saveProfile(player);
+  await saveProfile(referrer);
+  await notify(
+    referrer.id,
+    "referral",
+    "معرفی موفق!",
+    `${player.displayName} با کد تو به بازی پیوست — ${REFERRAL_REFERRER_COINS} سکه گرفتی.`,
+  );
+  return {
+    myCoins: player.coins,
+    inviterDisplayName: referrer.displayName,
+    referralCount,
+    milestoneBonusCoins,
+  };
 }

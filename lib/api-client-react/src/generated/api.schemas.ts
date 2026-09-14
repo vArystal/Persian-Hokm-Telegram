@@ -287,6 +287,53 @@ export interface DailyReward {
   nextReward: number;
 }
 
+export interface WheelPrize {
+  coins: number;
+  weight: number;
+}
+
+export interface WheelState {
+  canSpin: boolean;
+  lastSpinDate: string;
+  nextSpinDate: string;
+  prizes: WheelPrize[];
+}
+
+export interface WheelSpinResult {
+  prizeCoins: number;
+  coins: number;
+  spinDate: string;
+}
+
+export interface ReferralMilestone {
+  count: number;
+  bonusCoins: number;
+}
+
+export interface ReferralState {
+  code: string;
+  referralCount: number;
+  alreadyReferred: boolean;
+  inviteeCoins: number;
+  inviterCoins: number;
+  milestones: ReferralMilestone[];
+}
+
+export interface ReferralRedeemBody {
+  /**
+     * @minLength 3
+     * @maxLength 32
+     */
+  code: string;
+}
+
+export interface ReferralRedemption {
+  myCoins: number;
+  inviterDisplayName: string;
+  referralCount: number;
+  milestoneBonusCoins: number;
+}
+
 export interface Card {
   id: string;
   rank: string;

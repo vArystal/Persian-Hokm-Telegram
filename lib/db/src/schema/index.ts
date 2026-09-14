@@ -1,4 +1,4 @@
-import { index, jsonb, integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { uniqueIndex, index, jsonb, integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 
 export const playerProfiles = pgTable("player_profiles", {
   id: text("id").primaryKey(),
@@ -39,6 +39,8 @@ export const playerProfiles = pgTable("player_profiles", {
   rankedMatches: integer("ranked_matches").notNull().default(0),
   /** playerId -> hands won together as teammates. */
   partnerHandWins: jsonb("partner_hand_wins"),
+  /** Phase 19: stable referral code derived from the player id. */
+  referralCode: text("referral_code").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -196,6 +198,29 @@ export const playerRewards = pgTable("player_rewards", {
   claimedDate: text("claimed_date").notNull().default(""),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Phase 19: lucky-wheel claims — one free spin per Tehran calendar day. */
+export const wheelSpins = pgTable("wheel_spins", {
+  playerId: text("player_id").primaryKey(),
+  spinDate: text("spin_date").notNull(), // YYYY-MM-DD (Asia/Tehran)
+  prizeCoins: integer("prize_coins").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Phase 19: successful referral redemptions — one row per invitee, ever. */
+export const referrals = pgTable(
+  "referrals",
+  {
+    id: text("id").primaryKey(),
+    referrerId: text("referrer_id").notNull(),
+    inviteeId: text("invitee_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    inviteeUnique: uniqueIndex("referrals_invitee_idx").on(table.inviteeId),
+    referrerIdx: index("referrals_referrer_idx").on(table.referrerId),
+  }),
+);
 
 export const playerTransactions = pgTable(
   "player_transactions",

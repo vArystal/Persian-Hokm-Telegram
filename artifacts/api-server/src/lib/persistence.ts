@@ -41,6 +41,8 @@ export type ProfileSnapshot = {
   rankedMatches?: number;
   /** playerId -> hands won together as teammates (null on old rows). */
   partnerHandWins?: Record<string, number> | null;
+  /** Phase 19: stable referral code derived from the player id. */
+  referralCode?: string;
 };
 
 export type SessionSnapshot = {
@@ -260,6 +262,7 @@ export async function findProfile(playerId: string): Promise<ProfileSnapshot | n
       stakeWins: row.stakeWins ?? 0,
       rankedMatches: row.rankedMatches ?? 0,
       partnerHandWins: (row.partnerHandWins as Record<string, number> | null) ?? {},
+      referralCode: row.referralCode ?? "",
     };
   } catch (error) {
     logger.warn({ err: error }, "Profile lookup failed");
@@ -333,6 +336,7 @@ export async function saveProfile(profile: ProfileSnapshot) {
           stakeWins: profile.stakeWins ?? 0,
           rankedMatches: profile.rankedMatches ?? 0,
           partnerHandWins: profile.partnerHandWins ?? {},
+          referralCode: profile.referralCode ?? "",
           updatedAt: new Date(),
         },
       });
@@ -647,6 +651,124 @@ export async function saveRewardState(state: RewardStateSnapshot) {
       });
   } catch (error) {
     logger.warn({ err: error }, "Reward state save failed");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Lucky wheel & referrals (Phase 19)
+// ---------------------------------------------------------------------------
+
+export type WheelSpinSnapshot = {
+  playerId: string;
+  spinDate: string; // YYYY-MM-DD (Asia/Tehran)
+  prizeCoins: number;
+};
+
+/** Load the persisted lucky-wheel claim for a player (may be stale/absent). */
+export async function findWheelSpin(playerId: string): Promise<WheelSpinSnapshot | null> {
+  if (!database) return null;
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.wheelSpins)
+      .where(eq(database.wheelSpins.playerId, playerId))
+      .limit(1);
+    if (!rows[0]) return null;
+    return {
+      playerId: rows[0].playerId,
+      spinDate: rows[0].spinDate,
+      prizeCoins: rows[0].prizeCoins,
+    };
+  } catch (error) {
+    logger.warn({ err: error }, "Wheel spin lookup failed");
+    return null;
+  }
+}
+
+/** Persist the lucky-wheel claim so the once-per-day rule survives restarts. */
+export async function saveWheelSpin(spin: WheelSpinSnapshot) {
+  if (!database) return;
+  try {
+    await database.db
+      .insert(database.wheelSpins)
+      .values({ ...spin, updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: database.wheelSpins.playerId,
+        set: { spinDate: spin.spinDate, prizeCoins: spin.prizeCoins, updatedAt: new Date() },
+      });
+  } catch (error) {
+    logger.warn({ err: error }, "Wheel spin save failed");
+  }
+}
+
+export type ReferralSnapshot = {
+  id: string;
+  referrerId: string;
+  inviteeId: string;
+  createdAt: string;
+};
+
+/** A referral redemption is unique per invitee — the DB enforces it too. */
+export async function findReferralByInvitee(inviteeId: string): Promise<ReferralSnapshot | null> {
+  if (!database) return null;
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.referrals)
+      .where(eq(database.referrals.inviteeId, inviteeId))
+      .limit(1);
+    if (!rows[0]) return null;
+    return {
+      id: rows[0].id,
+      referrerId: rows[0].referrerId,
+      inviteeId: rows[0].inviteeId,
+      createdAt: rows[0].createdAt.toISOString(),
+    };
+  } catch (error) {
+    logger.warn({ err: error }, "Referral lookup failed");
+    return null;
+  }
+}
+
+export async function countReferralsByReferrer(referrerId: string): Promise<number> {
+  if (!database) return 0;
+  try {
+    const rows = await database.db
+      .select({ id: database.referrals.id })
+      .from(database.referrals)
+      .where(eq(database.referrals.referrerId, referrerId));
+    return rows.length;
+  } catch (error) {
+    logger.warn({ err: error }, "Referral count failed");
+    return 0;
+  }
+}
+
+export async function saveReferral(referral: ReferralSnapshot) {
+  if (!database) return;
+  try {
+    await database.db.insert(database.referrals).values({
+      ...referral,
+      createdAt: new Date(referral.createdAt),
+    });
+  } catch (error) {
+    logger.warn({ err: error }, "Referral save failed");
+  }
+}
+
+/** Resolve a referral code back to its owner's profile (Phase 19 lookup). */
+export async function findProfileByReferralCode(code: string): Promise<ProfileSnapshot | null> {
+  if (!database) return null;
+  try {
+    const rows = await database.db
+      .select({ id: database.playerProfiles.id, displayName: database.playerProfiles.displayName })
+      .from(database.playerProfiles)
+      .where(eq(database.playerProfiles.referralCode, code))
+      .limit(1);
+    return rows[0] ? { id: rows[0].id, displayName: rows[0].displayName } as ProfileSnapshot : null;
+  } catch (error) {
+    logger.warn({ err: error }, "Referral code lookup failed");
+    return null;
   }
 }
 

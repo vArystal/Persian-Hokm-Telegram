@@ -1333,7 +1333,151 @@ checkpoint("16. bot fill + reconnect grace");
   }
 }
 
+// --- Phase 19: lucky wheel — spin pays once, second same-day spin rejected ------
+checkpoint("Phase 19: lucky wheel once-per-day spin");
+{
+  const spinner = await loginGuest("چرخ‌باز");
+  const state1 = await api("/rewards/wheel", { token: spinner.token });
+  const prizes = state1.data?.prizes ?? [];
+  const weightsOk = prizes.length >= 5 && prizes.reduce((sum, prize) => sum + prize.weight, 0) === 100;
+  if (state1.status === 200 && state1.data.canSpin === true && weightsOk) {
+    ok("wheel state: canSpin=true, weighted prize table sums to 100");
+  } else {
+    fail("wheel state", JSON.stringify(state1.data).slice(0, 200));
+  }
+
+  const before = (await api("/profile/me", { token: spinner.token })).data.coins;
+  const spin = await api("/rewards/wheel", { method: "POST", token: spinner.token });
+  const after = (await api("/profile/me", { token: spinner.token })).data.coins;
+  if (
+    spin.status === 200 &&
+    Number.isInteger(spin.data.prizeCoins) &&
+    spin.data.prizeCoins > 0 &&
+    after === before + spin.data.prizeCoins
+  ) {
+    ok(`wheel spin paid ${spin.data.prizeCoins} coins`);
+  } else {
+    fail("wheel spin should credit the drawn prize", JSON.stringify({ before, after, spin: spin.data }));
+  }
+
+  const ledger = await api("/profile/transactions", { token: spinner.token });
+  const wheelEntry = (ledger.data ?? []).find?.((entry) => entry.reason === "چرخ شانس روزانه");
+  if (wheelEntry && wheelEntry.delta === spin.data.prizeCoins) ok("wheel payout is in the transaction ledger");
+  else fail("wheel payout missing from ledger", JSON.stringify(ledger.data?.[0]));
+
+  const second = await api("/rewards/wheel", { method: "POST", token: spinner.token });
+  const unchanged = (await api("/profile/me", { token: spinner.token })).data.coins;
+  if (second.status === 400 && unchanged === after) {
+    ok("second same-day spin rejected (400) with no double pay");
+  } else {
+    fail("second same-day spin must be rejected", JSON.stringify({ status: second.status, data: second.data }));
+  }
+
+  const state2 = await api("/rewards/wheel", { token: spinner.token });
+  if (state2.data.canSpin === false && state2.data.lastSpinDate === spin.data.spinDate) {
+    ok("wheel state flips to canSpin=false after the spin");
+  } else {
+    fail("wheel state after spin", JSON.stringify(state2.data));
+  }
 }
+
+// --- Phase 19: referral — both sides paid once; self + double rejected ----------
+checkpoint("Phase 19: referral program");
+{
+  const referrer = await loginGuest("معرف");
+  const state = await api("/profile/referral", { token: referrer.token });
+  const stateAgain = await api("/profile/referral", { token: referrer.token });
+  if (
+    state.status === 200 &&
+    state.data.code?.length >= 3 &&
+    state.data.code === stateAgain.data.code &&
+    state.data.referralCount === 0 &&
+    state.data.alreadyReferred === false
+  ) {
+    ok(`stable referral code issued (${state.data.code})`);
+  } else {
+    fail("referral state", JSON.stringify(state.data).slice(0, 200));
+  }
+  const code = state.data.code;
+  const inviteeCoins = state.data.inviteeCoins;
+  const inviterCoins = state.data.inviterCoins;
+
+  const selfTry = await api("/profile/referral/redeem", { method: "POST", token: referrer.token, body: { code } });
+  if (selfTry.status === 400) ok("self-referral rejected");
+  else fail("self-referral must be rejected", JSON.stringify(selfTry.data));
+
+  const unknown = await api("/profile/referral/redeem", {
+    method: "POST",
+    token: referrer.token,
+    body: { code: "ZZZZZZZZ" },
+  });
+  if (unknown.status === 400) ok("unknown code rejected");
+  else fail("unknown code must be rejected", JSON.stringify(unknown.data));
+
+  const invitee = await loginGuest("دعوت‌شده");
+  const refBefore = (await api("/profile/me", { token: referrer.token })).data.coins;
+  const invBefore = (await api("/profile/me", { token: invitee.token })).data.coins;
+  const redeem = await api("/profile/referral/redeem", { method: "POST", token: invitee.token, body: { code } });
+  const refAfter = (await api("/profile/me", { token: referrer.token })).data.coins;
+  const invAfter = (await api("/profile/me", { token: invitee.token })).data.coins;
+  if (
+    redeem.status === 200 &&
+    redeem.data.inviterDisplayName &&
+    invAfter === invBefore + inviteeCoins &&
+    refAfter === refBefore + inviterCoins
+  ) {
+    ok(`referral paid both sides (+${inviteeCoins} invitee / +${inviterCoins} referrer)`);
+  } else {
+    fail("referral redemption", JSON.stringify({ redeem: redeem.data, invBefore, invAfter, refBefore, refAfter }));
+  }
+
+  const invCoinsNow = (await api("/profile/me", { token: invitee.token })).data.coins;
+  const again = await api("/profile/referral/redeem", { method: "POST", token: invitee.token, body: { code } });
+  const invCoinsAfter = (await api("/profile/me", { token: invitee.token })).data.coins;
+  if (again.status === 400 && invCoinsAfter === invCoinsNow) {
+    ok("double redemption rejected (400) with no double pay");
+  } else {
+    fail("double redemption must be rejected", JSON.stringify({ status: again.status, data: again.data }));
+  }
+
+  // Milestone: 5 successful referrals pay the referrer a one-time bonus.
+  let milestonePaid = false;
+  let lastCount = redeem.data?.referralCount ?? 0;
+  for (let extra = 2; extra <= 5; extra += 1) {
+    const guest = await loginGuest(`معرفی‌شده ${extra}`);
+    const before = (await api("/profile/me", { token: referrer.token })).data.coins;
+    const result = await api("/profile/referral/redeem", {
+      method: "POST",
+      token: guest.token,
+      body: { code },
+    });
+    const after = (await api("/profile/me", { token: referrer.token })).data.coins;
+    if (result.status !== 200) {
+      fail(`redemption #${extra}`, JSON.stringify(result.data));
+      break;
+    }
+    lastCount = result.data.referralCount;
+    if (result.data.milestoneBonusCoins > 0) {
+      milestonePaid = after === before + inviterCoins + result.data.milestoneBonusCoins;
+    }
+  }
+  if (lastCount === 5 && milestonePaid) ok("5th successful referral triggered the milestone bonus (+1000)");
+  else fail("milestone bonus at 5 referrals", JSON.stringify({ lastCount, milestonePaid }));
+
+  const refState = await api("/profile/referral", { token: referrer.token });
+  if (refState.data.referralCount === 5) ok("referrer state reports referralCount=5");
+  else fail("referral count after 5 redemptions", JSON.stringify(refState.data));
+
+  const inviteeState = await api("/profile/referral", { token: invitee.token });
+  if (inviteeState.data.alreadyReferred === true && inviteeState.data.code?.length >= 3) {
+    ok("redeemed invitee is flagged alreadyReferred with their own code");
+  } else {
+    fail("invitee referral state", JSON.stringify(inviteeState.data));
+  }
+}
+
+}
+
 
 // ---------------------------------------------------------------------------
 // Run the suite, then ALWAYS print a complete summary — a crash never skips

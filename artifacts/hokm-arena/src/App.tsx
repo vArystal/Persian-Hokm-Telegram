@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/reac
 import { Link, Route, Switch, useLocation, useParams, Router as WouterRouter } from 'wouter';
 import {
   ArrowLeft, ArrowUpLeft, BarChart3, Bell, CalendarDays, Check, ChevronRight, Clock3, UserPlus,
-  CircleHelp, Coins, Crown, Eye, Flag, Gem, Home as HomeIcon, Info, LayoutGrid, Medal,
+  CircleHelp, Coins, Copy, Dices, Gift, Share2, Crown, Eye, Flag, Gem, Home as HomeIcon, Info, LayoutGrid, Medal,
   MessageCircle, MoreHorizontal, Play, Plus, RefreshCw, Search, Settings, ShieldCheck,
   ShoppingBag, Spade, Sparkles, Star, Swords, Target, TrendingUp, Trophy, Users, X, Zap,
 } from 'lucide-react';
@@ -25,6 +25,8 @@ import {
   useGetMatchReplay, usePurchaseWithStars, getListClansQueryKey, getListMyTransactionsQueryKey,
   getGetWeeklyTournamentQueryKey,
   getListMyNotificationsQueryKey,
+  useGetWheelState, useSpinWheel, getGetWheelStateQueryKey,
+  useGetReferralState, useRedeemReferralCode, getGetReferralStateQueryKey,
   setBaseUrl, setAuthTokenGetter,
 } from '@workspace/api-client-react';
 import { AuthProvider, LoginGate, readStoredToken, useAuth } from '@/auth';
@@ -268,6 +270,140 @@ function SeasonBanner() {
   );
 }
 
+
+// --- Phase 19: lucky wheel & referral ------------------------------------------------
+
+function WheelCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {
+  const qc = useQueryClient();
+  const wheelQuery = useGetWheelState();
+  const spinWheel = useSpinWheel();
+  const [spinning, setSpinning] = useState(false);
+  const [result, setResult] = useState<number>();
+  const wheel = wheelQuery.data;
+  const prizes = wheel?.prizes ?? [];
+  const busy = spinning || spinWheel.isPending;
+  const canSpin = !!wheel?.canSpin && !busy;
+  const gradient = prizes.length > 0
+    ? `conic-gradient(${prizes.map((prize, i) => `hsl(var(--primary) / ${i % 2 === 0 ? '.52' : '.24'}) ${(i / prizes.length) * 360}deg ${((i + 1) / prizes.length) * 360}deg`).join(', ')})`
+    : undefined;
+  const doSpin = () => {
+    if (!canSpin) return;
+    setSpinning(true);
+    setResult(undefined);
+    spinWheel.mutate(undefined, {
+      onSuccess: (spinResult) => {
+        setTimeout(() => {
+          setSpinning(false);
+          setResult(spinResult.prizeCoins);
+          qc.invalidateQueries({ queryKey: getGetWheelStateQueryKey() });
+          qc.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
+          onFeedback('success', `چرخ شانس ${formatNumber(spinResult.prizeCoins)} سکه به کیف شما اضافه کرد.`);
+        }, 950);
+      },
+      onError: (error) => { setSpinning(false); onFeedback('error', errorText(error)); },
+    });
+  };
+  return (
+    <section className="reveal-4 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5">
+      <div className="mb-4 flex items-start justify-between">
+        <div>
+          <div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(var(--accent))]">یک بار در روز</div>
+          <h2 className="font-display text-2xl">چرخ شانس</h2>
+        </div>
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]"><Dices size={21} /></div>
+      </div>
+      {wheelQuery.isLoading ? <Skeleton className="h-44" /> : (
+        <div className="flex flex-col items-center gap-4">
+          <div className="relative h-36 w-36">
+            <div className="absolute left-1/2 top-0 z-20 -translate-x-1/2 -translate-y-1/2"><div className="h-0 w-0 border-x-[7px] border-t-[12px] border-x-transparent border-t-[hsl(var(--primary))]" /></div>
+            <motion.div animate={{ rotate: spinning ? 1080 : 0 }} transition={{ duration: 1, ease: 'easeOut' }} className="h-full w-full rounded-full border-4 border-[hsl(var(--primary)/.35)]" style={{ background: gradient }} />
+            <button data-testid="button-spin-wheel" onClick={doSpin} disabled={!canSpin} className="absolute left-1/2 top-1/2 z-10 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-4 border-[hsl(var(--card))] bg-[hsl(var(--primary))] text-[10px] font-extrabold text-[hsl(var(--primary-foreground))] shadow-lg disabled:cursor-not-allowed disabled:opacity-60">{busy ? '…' : 'بچرخان'}</button>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-1.5">{prizes.map((prize) => <span key={prize.coins} className="flex items-center gap-1 rounded-lg bg-[hsl(var(--muted))] px-2 py-1 text-[10px] font-bold"><Coins size={11} className="text-[hsl(var(--primary))]" /> {formatNumber(prize.coins)}</span>)}</div>
+          {result !== undefined ? (
+            <div className="flex w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary)/.12)] py-2.5 text-xs font-extrabold text-[hsl(var(--primary))]"><Sparkles size={14} /> {formatNumber(result)} سکه به کیف شما اضافه شد</div>
+          ) : !canSpin && !busy ? (
+            <div className="flex w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--muted))] py-2.5 text-[11px] font-bold text-[hsl(var(--muted-foreground))]"><Clock3 size={13} /> چرخ امروز کامل شد؛ {wheel?.nextSpinDate ? new Date(wheel.nextSpinDate).toLocaleDateString('fa-IR') : 'فردا'} دوباره سر بزن</div>
+          ) : (
+            <div className="text-[11px] text-[hsl(var(--muted-foreground))]">هر روز یک چرخ رایگان — شانس خودت را امتحان کن.</div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ReferralCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {
+  const qc = useQueryClient();
+  const referralQuery = useGetReferralState();
+  const redeem = useRedeemReferralCode();
+  const [code, setCode] = useState('');
+  const state = referralQuery.data;
+  const copyCode = async () => {
+    if (!state?.code) return;
+    try { await navigator.clipboard.writeText(state.code); onFeedback('success', 'کد معرف شما کپی شد.'); }
+    catch { onFeedback('error', `کپی نشد؛ دستی کپی کن: ${state.code}`); }
+  };
+  const share = async () => {
+    const text = `به حکم آرنا بپیوند! با کد معرف «${state?.code ?? ''}» وارد شو تا هر دو سکه بگیریم.`;
+    if (navigator.share) { try { await navigator.share({ text }); return; } catch { return; } }
+    try { await navigator.clipboard.writeText(text); onFeedback('success', 'پیام دعوت کپی شد؛ برای رفقت بفرست.'); }
+    catch { onFeedback('error', 'کپی کلیپ‌بورد در دسترس نیست.'); }
+  };
+  const doRedeem = () => {
+    const trimmed = code.trim();
+    if (trimmed.length < 3) return;
+    redeem.mutate({ data: { code: trimmed } }, {
+      onSuccess: (redemption) => {
+        qc.invalidateQueries({ queryKey: getGetReferralStateQueryKey() });
+        qc.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
+        setCode('');
+        onFeedback('success', `کد «${redemption.inviterDisplayName}» ثبت شد${redemption.milestoneBonusCoins > 0 ? ` و ${formatNumber(redemption.milestoneBonusCoins)} سکه پاداش پلکانی گرفتی` : ''}.`);
+      },
+      onError: (error) => onFeedback('error', errorText(error)),
+    });
+  };
+  return (
+    <section className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5">
+      <div className="mb-4 flex items-start justify-between">
+        <div>
+          <div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(var(--accent))]">رفیق بیار، سکه ببر</div>
+          <h2 className="font-display text-2xl">دعوت دوستان</h2>
+        </div>
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]"><Gift size={21} /></div>
+      </div>
+      {referralQuery.isLoading ? <Skeleton className="h-36" /> : (
+        <div className="space-y-4">
+          <div className="flex items-center gap-2 rounded-xl border border-dashed border-[hsl(var(--primary)/.45)] bg-[hsl(var(--primary)/.06)] p-3">
+            <div dir="ltr" className="flex-1 text-center font-mono text-lg font-extrabold tracking-[.2em] text-[hsl(var(--primary))]">{state?.code ?? '—'}</div>
+            <button data-testid="button-copy-referral" onClick={copyCode} className="flex items-center gap-1 rounded-lg bg-[hsl(var(--primary))] px-3 py-1.5 text-[11px] font-extrabold text-[hsl(var(--primary-foreground))]"><Copy size={13} /> کپی</button>
+            <button data-testid="button-share-referral" onClick={share} className="flex items-center gap-1 rounded-lg border border-[hsl(var(--border))] px-3 py-1.5 text-[11px] font-extrabold"><Share2 size={13} /> دعوت</button>
+          </div>
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-[hsl(var(--muted-foreground))]">دوستان دعوت‌شده</span>
+            <span className="flex items-center gap-1.5 font-extrabold"><UserPlus size={14} className="text-[hsl(var(--accent))]" /> {formatNumber(state?.referralCount)}</span>
+          </div>
+          <div className="space-y-1.5">{(state?.milestones ?? []).map((milestone) => (
+            <div key={milestone.count} className="flex items-center justify-between rounded-xl bg-[hsl(var(--muted))] px-3 py-2 text-[11px]">
+              <span className="text-[hsl(var(--muted-foreground))]">{formatNumber(milestone.count)} دعوت</span>
+              <span className={`flex items-center gap-1 font-extrabold ${(state?.referralCount ?? 0) >= milestone.count ? 'text-[hsl(var(--primary))]' : ''}`}><Coins size={12} /> {formatNumber(milestone.bonusCoins)} پاداش پلکانی</span>
+            </div>
+          ))}</div>
+          {!state?.alreadyReferred && (
+            <div className="border-t border-[hsl(var(--border))] pt-4">
+              <label className="mb-2 block text-[11px] font-bold text-[hsl(var(--muted-foreground))]">کد معرف رفقت را دارید؟ ثبتش کن و سکه بگیر.</label>
+              <div className="flex gap-2">
+                <input dir="ltr" data-testid="input-redeem-referral" value={code} onChange={(event) => setCode(event.target.value)} placeholder="CODE" maxLength={32} className="h-10 flex-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 font-mono text-sm uppercase outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" />
+                <button data-testid="button-redeem-referral" disabled={code.trim().length < 3 || redeem.isPending} onClick={doRedeem} className="rounded-xl bg-[hsl(var(--primary))] px-4 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:cursor-not-allowed disabled:opacity-45">{redeem.isPending ? 'در حال ثبت...' : 'ثبت کد'}</button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Home() {
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
   const profileQuery = useGetMyProfile();
@@ -315,7 +451,7 @@ function Home() {
         </div>
         <div className="space-y-7">
           <section className="reveal-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5"><div className="mb-5 flex items-start justify-between"><div><div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(var(--accent))]">پاداش روزانه</div><h2 className="font-display text-2xl">زنجیره‌ات را نگه دار</h2></div><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]"><Coins size={21} /></div></div>{rewardQuery.isLoading ? <Skeleton className="h-24" /> : <><div className="mb-4 grid grid-cols-7 gap-1.5">{Array.from({ length: reward?.totalDays ?? 7 }, (_, i) => <div key={i} className={`flex h-9 items-center justify-center rounded-lg text-[10px] font-bold ${i + 1 <= (reward?.day ?? 1) ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]'}`}>{i + 1 === reward?.day && !reward?.claimed ? <Target size={13} /> : formatNumber(i + 1)}</div>)}</div><div className="flex items-center justify-between border-t border-[hsl(var(--border))] pt-4"><div><div className="text-xs text-[hsl(var(--muted-foreground))]">{reward?.claimed ? 'پاداش امروز دریافت شد' : reward?.label ?? 'پاداش امروز'}</div><div className="mt-1 text-sm font-extrabold">{formatNumber(reward?.rewardCoins)} سکه</div></div><button data-testid="button-claim-reward" disabled={reward?.claimed || claimReward.isPending} onClick={claim} className="rounded-xl bg-[hsl(var(--primary))] px-3.5 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:cursor-not-allowed disabled:opacity-45">{reward?.claimed ? 'دریافت شد' : claimReward.isPending ? 'در حال ثبت...' : 'دریافت'}</button></div></>}</section>
-          <section className="reveal-4 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5"><SectionHeader eyebrow="این هفته" title="نردبان برتر" action={<Link href="/rankings" data-testid="link-view-rankings" className="text-xs font-bold text-[hsl(var(--accent))]">مشاهده کامل</Link>} /><div className="space-y-1">{rankings.slice(0, 4).map((entry, i) => <RankingRow key={`${entry.rank}-${entry.player}`} entry={entry} highlight={i === 0} />)}{rankingsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-12" />)}</div></section>
+          <WheelCard onFeedback={(kind, message) => setFeedback({ kind, message })} /><section className="reveal-4 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5"><SectionHeader eyebrow="این هفته" title="نردبان برتر" action={<Link href="/rankings" data-testid="link-view-rankings" className="text-xs font-bold text-[hsl(var(--accent))]">مشاهده کامل</Link>} /><div className="space-y-1">{rankings.slice(0, 4).map((entry, i) => <RankingRow key={`${entry.rank}-${entry.player}`} entry={entry} highlight={i === 0} />)}{rankingsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-12" />)}</div></section>
         </div>
       </div>
       {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
@@ -445,6 +581,7 @@ function Profile() {
   return <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}><div className="reveal mb-7 flex flex-col gap-5 rounded-[26px] bg-[hsl(var(--sidebar))] p-6 text-[hsl(var(--sidebar-foreground))] sm:flex-row sm:items-center sm:p-8"><Avatar name={profile?.displayName ?? 'بازیکن میدان'} size="lg" online /><div className="flex-1"><div className="mb-1 text-[10px] font-bold tracking-[.2em] text-[hsl(var(--primary))]">پروفایل بازیکن</div><h1 data-testid="text-profile-name" className="font-display text-3xl">{profile?.displayName ?? 'بازیکن میدان'}</h1><div className="mt-1 text-xs text-[hsl(var(--sidebar-foreground)/.6)]">{profile?.handle ?? '@arena_player'} · {profile?.levelTitle ?? 'تازه‌وارد میدان'}</div><div className="mt-5 max-w-md"><div className="mb-1.5 flex justify-between text-[10px] text-[hsl(var(--sidebar-foreground)/.6)]"><span>سطح {formatNumber(profile?.level)}</span><span>{formatNumber(profile?.xp)} / {formatNumber((profile?.xp ?? 0) + (profile?.xpToNext ?? 0))} تجربه</span></div><div className="h-2 overflow-hidden rounded-full bg-[hsl(var(--sidebar-foreground)/.14)]"><div className="h-full rounded-full bg-[hsl(var(--primary))] transition-all" style={{ width: `${progress}%` }} /></div></div></div><div className="flex gap-2"><div className="rounded-2xl border border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar-accent)/.8)] px-4 py-3 text-center"><Coins size={17} className="mx-auto mb-1 text-[hsl(var(--primary))]" /><div className="text-sm font-extrabold">{formatNumber(profile?.coins)}</div><div className="text-[9px] text-[hsl(var(--sidebar-foreground)/.55)]">سکه</div></div><div className="rounded-2xl border border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar-accent)/.8)] px-4 py-3 text-center"><Gem size={17} className="mx-auto mb-1 text-[hsl(var(--accent))]" /><div className="text-sm font-extrabold">{formatNumber(profile?.gems)}</div><div className="text-[9px] text-[hsl(var(--sidebar-foreground)/.55)]">الماس</div></div></div></div>
       <div className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-4">{[{ label: 'امتیاز', value: profile?.rating, icon: Trophy }, { label: 'بُردهای بازی', value: profile?.wins, icon: Swords }, { label: 'کوت', value: profile?.koots, icon: Target }, { label: 'زنجیره برد', value: profile?.streak, icon: Zap }].map(({ label, value, icon: Icon }) => <div key={label} className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4"><Icon size={17} className="mb-4 text-[hsl(var(--accent))]" /><div data-testid={`profile-stat-${label}`} className="text-xl font-extrabold">{query.isLoading ? <Skeleton className="h-6 w-14" /> : formatNumber(value)}</div><div className="mt-1 text-[11px] text-[hsl(var(--muted-foreground))]">{label}</div></div>)}</div>
       <div className="grid gap-7 lg:grid-cols-[1fr_1.3fr]">
+        <ReferralCard onFeedback={(kind, message) => setFeedback({ kind, message })} />
         <section>
           <SectionHeader eyebrow="پیشرفت" title="دستاوردها" />
           <div className="grid grid-cols-2 gap-3">

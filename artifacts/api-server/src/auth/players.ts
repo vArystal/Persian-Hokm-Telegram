@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
   findProfile,
   saveProfile,
@@ -24,6 +24,20 @@ const LEVEL_TITLES = [
 export function levelTitleFor(level: number): string {
   if (level >= 40) return "شاهنشاه";
   return LEVEL_TITLES[Math.min(level - 1, LEVEL_TITLES.length - 1)] ?? "تازه‌وارد";
+}
+
+/**
+ * Phase 19: stable referral code derived deterministically from the player id.
+ * Same id always yields the same code, so no extra storage is needed for it —
+ * the derived value is simply mirrored onto the profile row on persist.
+ */
+export function referralCodeFor(playerId: string): string {
+  return createHash("sha256")
+    .update(`hokm-ref:${playerId}`)
+    .digest("base64url")
+    .replace(/[-_]/g, "")
+    .slice(0, 8)
+    .toUpperCase();
 }
 
 function freshProfile(id: string, displayName: string, handle: string): Player {
@@ -61,6 +75,7 @@ function freshProfile(id: string, displayName: string, handle: string): Player {
     stakeWins: 0,
     rankedMatches: 0,
     partnerHandWins: {},
+    referralCode: referralCodeFor(id),
   };
 }
 
@@ -182,6 +197,9 @@ export class PlayerStore {
   /** Pre-warm the cache with a profile loaded from PostgreSQL at boot. */
   registerPersisted(profile: ProfileSnapshot) {
     if (this.players.has(profile.id)) return;
+    // Phase 19: pre-phase-19 rows carry an empty referral_code — derive the
+    // deterministic value so lookups work before the row is re-persisted.
+    profile.referralCode = profile.referralCode || referralCodeFor(profile.id);
     const player: Player = {
       ...this.normalizeCounters(profile),
       isGuest: profile.id.startsWith("guest-"),

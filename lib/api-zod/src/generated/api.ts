@@ -1237,6 +1237,66 @@ export const ClaimDailyRewardResponse = zod.object({
 
 
 /**
+ * @summary Get the lucky-wheel state (once-daily free spin)
+ */
+export const GetWheelStateResponse = zod.object({
+  "canSpin": zod.boolean(),
+  "lastSpinDate": zod.string(),
+  "nextSpinDate": zod.string(),
+  "prizes": zod.array(zod.object({
+  "coins": zod.number().int(),
+  "weight": zod.number().int()
+}))
+})
+
+
+/**
+ * @summary Spin the lucky wheel (once per calendar day)
+ */
+export const SpinWheelResponse = zod.object({
+  "prizeCoins": zod.number().int(),
+  "coins": zod.number().int(),
+  "spinDate": zod.string()
+})
+
+
+/**
+ * @summary Get my referral code and referral progress
+ */
+export const GetReferralStateResponse = zod.object({
+  "code": zod.string(),
+  "referralCount": zod.number().int(),
+  "alreadyReferred": zod.boolean(),
+  "inviteeCoins": zod.number().int(),
+  "inviterCoins": zod.number().int(),
+  "milestones": zod.array(zod.object({
+  "count": zod.number().int(),
+  "bonusCoins": zod.number().int()
+}))
+})
+
+
+/**
+ * @summary Redeem a friend's referral code (new players only, once)
+ */
+export const redeemReferralCodeBodyCodeMin = 3;
+export const redeemReferralCodeBodyCodeMax = 32;
+
+
+
+export const RedeemReferralCodeBody = zod.object({
+  "code": zod.string().min(redeemReferralCodeBodyCodeMin).max(redeemReferralCodeBodyCodeMax)
+})
+
+export const RedeemReferralCodeResponse = zod.object({
+  "myCoins": zod.number().int(),
+  "inviterDisplayName": zod.string(),
+  "referralCount": zod.number().int(),
+  "milestoneBonusCoins": zod.number().int()
+})
+
+
+/**
  * @summary Get the current server-authoritative table state
  */
 export const GetTableStateParams = zod.object({

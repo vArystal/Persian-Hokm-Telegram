@@ -1,6 +1,9 @@
 import { Router, type IRouter, type Response } from "express";
 import {
   deleteRoom,
+  countReferralsByReferrer,
+  findProfileByReferralCode,
+  findReferralByInvitee,
   findRewardState,
   hydrateAllMatches,
   hydrateRooms,
@@ -47,6 +50,8 @@ import {
   CreateRoomResponse,
   GetDailyRewardResponse,
   GetLobbySummaryResponse,
+  GetReferralStateResponse,
+  GetWheelStateResponse,
   GetMyProfileResponse,
   GetMySessionResponse,
   EquipItemBody,
@@ -113,11 +118,21 @@ import {
   ClaimWeeklyMissionResponse,
   PurchaseWithStarsBody,
   PurchaseWithStarsResponse,
+  RedeemReferralCodeBody,
+  RedeemReferralCodeResponse,
+  SpinWheelResponse,
 } from "@workspace/api-zod";
 import {
   awardTournamentPoints,
   currentSeason,
   joinTournament,
+  redeemReferral,
+  referralStateFor,
+  REFERRAL_INVITEE_COINS,
+  REFERRAL_MILESTONES,
+  REFERRAL_REFERRER_COINS,
+  spinWheel,
+  wheelStateFor,
   TOURNAMENT_ENTRY_COINS,
   recordTransaction,
   settleSeasonPrizes,
@@ -142,7 +157,7 @@ import { requireAuth, requireAdmin, type AuthedRequest } from "../middlewares/au
 import { rateLimit, activeRateLimitProfile } from "../middlewares/rate-limit";
 import { moderateText } from "../lib/moderation";
 import { snapshot as statsSnapshot } from "../lib/stats";
-import { playerStore, type Player } from "../auth/players";
+import { playerStore, referralCodeFor, type Player } from "../auth/players";
 import { createSessionToken } from "../auth/tokens";
 import { validateTelegramInitData } from "../auth/telegram";
 import {
@@ -1045,6 +1060,72 @@ router.post("/rewards/daily", requireAuth, async (req, res) => {
     pushActivity(`${player.displayName} پاداش روز ${formatDayNumber(reward.day)} را گرفت`);
   }
   res.json(ClaimDailyRewardResponse.parse(reward));
+});
+
+// --- Lucky wheel & referrals (Phase 19) -------------------------------------
+
+router.get("/rewards/wheel", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  res.json(GetWheelStateResponse.parse(await wheelStateFor(request.player!)));
+});
+
+router.post("/rewards/wheel", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  try {
+    const result = await spinWheel(request.player!);
+    res.json(SpinWheelResponse.parse(result));
+  } catch (error) {
+    res.status(400).json({ error: (error as Error).message });
+  }
+});
+
+/** Resolve a referral code to its owner, hydrating their profile if needed. */
+async function findReferrerByCode(code: string): Promise<Player | null> {
+  const persisted = await findProfileByReferralCode(code);
+  if (!persisted) return null;
+  try {
+    return await playerStore.touch(persisted.id);
+  } catch {
+    return null;
+  }
+}
+
+router.get("/profile/referral", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const player = request.player!;
+  // Pre-phase-19 rows hydrate with an empty code — derive and persist it.
+  if (!player.referralCode) {
+    player.referralCode = referralCodeFor(player.id);
+    await saveProfile(player);
+  }
+  const persisted = await findReferralByInvitee(player.id);
+  const alreadyReferred = Boolean(persisted);
+  res.json(
+    GetReferralStateResponse.parse({
+      code: player.referralCode,
+      referralCount: await countReferralsByReferrer(player.id),
+      alreadyReferred,
+      inviteeCoins: REFERRAL_INVITEE_COINS,
+      inviterCoins: REFERRAL_REFERRER_COINS,
+      milestones: REFERRAL_MILESTONES,
+    }),
+  );
+});
+
+router.post("/profile/referral/redeem", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const body = RedeemReferralCodeBody.parse(req.body ?? {});
+  try {
+    const result = await redeemReferral(
+      request.player!,
+      body.code,
+      findReferrerByCode,
+      playerStore.list(),
+    );
+    res.json(RedeemReferralCodeResponse.parse(result));
+  } catch (error) {
+    res.status(400).json({ error: (error as Error).message });
+  }
 });
 
 // --- Tables (real multiplayer matches) -------------------------------------

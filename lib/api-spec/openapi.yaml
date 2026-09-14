@@ -956,6 +956,71 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DailyReward"
+  /rewards/wheel:
+    get:
+      operationId: getWheelState
+      tags: [rewards]
+      summary: Get the lucky-wheel state (once-daily free spin)
+      responses:
+        "200":
+          description: Lucky wheel state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WheelState"
+    post:
+      operationId: spinWheel
+      tags: [rewards]
+      summary: Spin the lucky wheel (once per calendar day)
+      responses:
+        "200":
+          description: Spin result with the awarded prize
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WheelSpinResult"
+        "400":
+          description: Already spun today (or unknown error)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /profile/referral:
+    get:
+      operationId: getReferralState
+      tags: [profile]
+      summary: Get my referral code and referral progress
+      responses:
+        "200":
+          description: Referral state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferralState"
+  /profile/referral/redeem:
+    post:
+      operationId: redeemReferralCode
+      tags: [profile]
+      summary: Redeem a friend's referral code (new players only, once)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReferralRedeemBody"
+      responses:
+        "200":
+          description: Successful redemption (both sides paid)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferralRedemption"
+        "400":
+          description: Self-referral, double redemption, or unknown code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /tables/{tableId}/state:
     get:
       operationId: getTableState
@@ -1588,6 +1653,62 @@ components:
         rewardCoins: { type: integer }
         label: { type: string }
         nextReward: { type: integer }
+    WheelPrize:
+      type: object
+      required: [coins, weight]
+      properties:
+        coins: { type: integer }
+        weight: { type: integer }
+    WheelState:
+      type: object
+      required: [canSpin, lastSpinDate, nextSpinDate, prizes]
+      properties:
+        canSpin: { type: boolean }
+        lastSpinDate: { type: string }
+        nextSpinDate: { type: string }
+        prizes:
+          type: array
+          items:
+            $ref: "#/components/schemas/WheelPrize"
+    WheelSpinResult:
+      type: object
+      required: [prizeCoins, coins, spinDate]
+      properties:
+        prizeCoins: { type: integer }
+        coins: { type: integer }
+        spinDate: { type: string }
+    ReferralState:
+      type: object
+      required: [code, referralCount, alreadyReferred, inviteeCoins, inviterCoins, milestones]
+      properties:
+        code: { type: string }
+        referralCount: { type: integer }
+        alreadyReferred: { type: boolean }
+        inviteeCoins: { type: integer }
+        inviterCoins: { type: integer }
+        milestones:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReferralMilestone"
+    ReferralMilestone:
+      type: object
+      required: [count, bonusCoins]
+      properties:
+        count: { type: integer }
+        bonusCoins: { type: integer }
+    ReferralRedeemBody:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, minLength: 3, maxLength: 32 }
+    ReferralRedemption:
+      type: object
+      required: [myCoins, inviterDisplayName, referralCount, milestoneBonusCoins]
+      properties:
+        myCoins: { type: integer }
+        inviterDisplayName: { type: string }
+        referralCount: { type: integer }
+        milestoneBonusCoins: { type: integer }
     Card:
       type: object
       required: [id, rank, suit, color]

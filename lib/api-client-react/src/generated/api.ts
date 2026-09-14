@@ -59,6 +59,9 @@ import type {
   PlayerProfile,
   QuickMatchStatus,
   RankingEntry,
+  ReferralRedeemBody,
+  ReferralRedemption,
+  ReferralState,
   RemoveFriend200,
   ReplayResponse,
   ReportResolutionInput,
@@ -78,7 +81,9 @@ import type {
   TransactionEntry,
   TrumpInput,
   UnbanPlayer200,
-  WeeklyMissionsResponse
+  WeeklyMissionsResponse,
+  WheelSpinResult,
+  WheelState
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -3883,6 +3888,302 @@ export const useClaimDailyReward = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getClaimDailyRewardMutationOptions(options));
+    }
+
+export const getGetWheelStateUrl = () => {
+
+
+
+
+  return `/api/rewards/wheel`
+}
+
+/**
+ * @summary Get the lucky-wheel state (once-daily free spin)
+ */
+export const getWheelState = async ( options?: Parameters<typeof customFetch>[1]): Promise<WheelState> => {
+
+  return customFetch<WheelState>(getGetWheelStateUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWheelStateQueryKey = () => {
+    return [
+    `/api/rewards/wheel`
+    ] as const;
+    }
+
+
+export const getGetWheelStateQueryOptions = <TData = Awaited<ReturnType<typeof getWheelState>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWheelState>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWheelStateQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWheelState>>> = ({ signal }) => getWheelState({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWheelState>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWheelStateQueryResult = NonNullable<Awaited<ReturnType<typeof getWheelState>>>
+export type GetWheelStateQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get the lucky-wheel state (once-daily free spin)
+ */
+
+export function useGetWheelState<TData = Awaited<ReturnType<typeof getWheelState>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWheelState>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWheelStateQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSpinWheelUrl = () => {
+
+
+
+
+  return `/api/rewards/wheel`
+}
+
+/**
+ * @summary Spin the lucky wheel (once per calendar day)
+ */
+export const spinWheel = async ( options?: Parameters<typeof customFetch>[1]): Promise<WheelSpinResult> => {
+
+  return customFetch<WheelSpinResult>(getSpinWheelUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getSpinWheelMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof spinWheel>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof spinWheel>>, TError,void, TContext> => {
+
+const mutationKey = ['spinWheel'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof spinWheel>>, void> = () => {
+
+
+          return  spinWheel(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SpinWheelMutationResult = NonNullable<Awaited<ReturnType<typeof spinWheel>>>
+
+    export type SpinWheelMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Spin the lucky wheel (once per calendar day)
+ */
+export const useSpinWheel = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof spinWheel>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof spinWheel>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getSpinWheelMutationOptions(options));
+    }
+
+export const getGetReferralStateUrl = () => {
+
+
+
+
+  return `/api/profile/referral`
+}
+
+/**
+ * @summary Get my referral code and referral progress
+ */
+export const getReferralState = async ( options?: Parameters<typeof customFetch>[1]): Promise<ReferralState> => {
+
+  return customFetch<ReferralState>(getGetReferralStateUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetReferralStateQueryKey = () => {
+    return [
+    `/api/profile/referral`
+    ] as const;
+    }
+
+
+export const getGetReferralStateQueryOptions = <TData = Awaited<ReturnType<typeof getReferralState>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getReferralState>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReferralStateQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReferralState>>> = ({ signal }) => getReferralState({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReferralState>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetReferralStateQueryResult = NonNullable<Awaited<ReturnType<typeof getReferralState>>>
+export type GetReferralStateQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get my referral code and referral progress
+ */
+
+export function useGetReferralState<TData = Awaited<ReturnType<typeof getReferralState>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getReferralState>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetReferralStateQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRedeemReferralCodeUrl = () => {
+
+
+
+
+  return `/api/profile/referral/redeem`
+}
+
+/**
+ * @summary Redeem a friend's referral code (new players only, once)
+ */
+export const redeemReferralCode = async (referralRedeemBody: ReferralRedeemBody, options?: Parameters<typeof customFetch>[1]): Promise<ReferralRedemption> => {
+
+  return customFetch<ReferralRedemption>(getRedeemReferralCodeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(referralRedeemBody)
+  }
+);}
+
+
+
+
+
+export const getRedeemReferralCodeMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof redeemReferralCode>>, TError,{data: BodyType<ReferralRedeemBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof redeemReferralCode>>, TError,{data: BodyType<ReferralRedeemBody>}, TContext> => {
+
+const mutationKey = ['redeemReferralCode'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof redeemReferralCode>>, {data: BodyType<ReferralRedeemBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  redeemReferralCode(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RedeemReferralCodeMutationResult = NonNullable<Awaited<ReturnType<typeof redeemReferralCode>>>
+    export type RedeemReferralCodeMutationBody = BodyType<ReferralRedeemBody>
+    export type RedeemReferralCodeMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Redeem a friend's referral code (new players only, once)
+ */
+export const useRedeemReferralCode = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof redeemReferralCode>>, TError,{data: BodyType<ReferralRedeemBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof redeemReferralCode>>,
+        TError,
+        {data: BodyType<ReferralRedeemBody>},
+        TContext
+      > => {
+      return useMutation(getRedeemReferralCodeMutationOptions(options));
     }
 
 export const getGetTableStateUrl = (tableId: string,) => {
