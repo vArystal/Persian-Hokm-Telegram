@@ -200,6 +200,11 @@ const EN: Record<string, string> = {
   'shelem.pass': 'Pass',
   'shelem.waiting_bid': 'Waiting for {name} to bid…',
   'shelem.contract_line': 'Shelem contract: {n} tricks — team {team}',
+  'shelem.rules_title': 'How Shelem works',
+  'shelem.rules_bid': 'The table opens an auction instead of an instant trump: each player bids 7–13 tricks or passes.',
+  'shelem.rules_beat': 'Every bid must beat the current highest. If all four pass, the cards are thrown in and re-dealt.',
+  'shelem.rules_hakem': 'The auction winner becomes the hakem and declares trump.',
+  'shelem.rules_contract': 'The declaring team must win their bid across all 13 tricks — otherwise the hand goes to the defenders.',
 };
 
 /** Phase 21: hand-written fa strings for keys added after the fa catalog was
@@ -214,6 +219,11 @@ const FA_EXTRA: Record<string, string> = {
   'shelem.pass': 'پاس',
   'shelem.waiting_bid': 'در انتظار پیشنهاد {name}…',
   'shelem.contract_line': 'قرارداد شلم: {n} دست — تیم {team}',
+  'shelem.rules_title': 'شلم چطور بازی می‌شود؟',
+  'shelem.rules_bid': 'به‌جای حکم فوری، میز مزایده باز می‌کند: هر بازیکن ۷ تا ۱۳ دست پیشنهاد می‌دهد یا پاس می‌شود.',
+  'shelem.rules_beat': 'هر پیشنهاد باید از بالاترین پیشنهاد فعلی بیشتر باشد؛ اگر هر چهار نفر پاس شوند، برگه‌ها جمع و دوباره پخش می‌شود.',
+  'shelem.rules_hakem': 'برنده مزایده حاکم می‌شود و حکم را اعلام می‌کند.',
+  'shelem.rules_contract': 'تیم اعلام‌کننده باید همان تعداد دست را در هر ۱۳ دست ببرد؛ وگرنه دست به تیم مدافع می‌رسد.',
   'settings.accessibility': 'دسترسی‌پذیری',
   'settings.colorblind': 'حالت مناسب کوررنگی',
   'settings.colorblind_hint': 'نمایش شکل و الگوی خال‌ها در کنار رنگ قرمز/سیاه',
