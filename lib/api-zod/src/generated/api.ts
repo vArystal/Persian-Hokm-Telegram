@@ -35,6 +35,8 @@ export const AuthenticateTelegramResponse = zod.object({
   "koots": zod.number().int(),
   "streak": zod.number().int(),
   "locale": zod.enum(['fa', 'en']).describe('UI language preference (fa = Persian default, en = English)'),
+  "vipActive": zod.boolean().describe('True while the VIP subscription is active'),
+  "vipUntil": zod.string().nullish().describe('VIP subscription expiry (ISO instant; null = never subscribed)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
@@ -73,6 +75,8 @@ export const AuthenticateGuestResponse = zod.object({
   "koots": zod.number().int(),
   "streak": zod.number().int(),
   "locale": zod.enum(['fa', 'en']).describe('UI language preference (fa = Persian default, en = English)'),
+  "vipActive": zod.boolean().describe('True while the VIP subscription is active'),
+  "vipUntil": zod.string().nullish().describe('VIP subscription expiry (ISO instant; null = never subscribed)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
@@ -101,6 +105,8 @@ export const GetMySessionResponse = zod.object({
   "koots": zod.number().int(),
   "streak": zod.number().int(),
   "locale": zod.enum(['fa', 'en']).describe('UI language preference (fa = Persian default, en = English)'),
+  "vipActive": zod.boolean().describe('True while the VIP subscription is active'),
+  "vipUntil": zod.string().nullish().describe('VIP subscription expiry (ISO instant; null = never subscribed)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
@@ -329,6 +335,8 @@ export const EquipItemResponse = zod.object({
   "koots": zod.number().int(),
   "streak": zod.number().int(),
   "locale": zod.enum(['fa', 'en']).describe('UI language preference (fa = Persian default, en = English)'),
+  "vipActive": zod.boolean().describe('True while the VIP subscription is active'),
+  "vipUntil": zod.string().nullish().describe('VIP subscription expiry (ISO instant; null = never subscribed)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
@@ -351,7 +359,8 @@ export const GetMyInventoryResponse = zod.object({
   "owned": zod.boolean(),
   "featured": zod.boolean(),
   "description": zod.string().optional(),
-  "starsPrice": zod.number().int().optional()
+  "starsPrice": zod.number().int().optional(),
+  "vipOnly": zod.boolean().optional().describe('True for VIP-exclusive items (hidden from non-VIP catalogs)')
 })),
   "equipped": zod.object({
   "cardBack": zod.string().nullable(),
@@ -746,12 +755,11 @@ export const RemoveFriendResponse = zod.object({
 })
 
 
-// --- Phase 23: fixed-partner ("Yar") system ----------------------------------
-
 /**
- * @summary My active partnership with shared stats
+ * @summary My active partnership plus pending invitations
  */
-export const PartnerView = zod.object({
+export const GetMyPartnershipResponse = zod.object({
+  "partnership": zod.object({
   "id": zod.string(),
   "partnerId": zod.string(),
   "partnerName": zod.string(),
@@ -760,29 +768,33 @@ export const PartnerView = zod.object({
   "losses": zod.number().int(),
   "winRate": zod.number(),
   "invitedById": zod.string()
-})
-
-/**
- * @summary A pending partnership invitation
- */
-export const PartnerInvitationView = zod.object({
+}).nullable(),
+  "invitations": zod.object({
+  "inbound": zod.array(zod.object({
   "id": zod.string(),
   "fromId": zod.string(),
   "fromName": zod.string(),
   "toId": zod.string(),
   "toName": zod.string()
+})),
+  "outbound": zod.array(zod.object({
+  "id": zod.string(),
+  "fromId": zod.string(),
+  "fromName": zod.string(),
+  "toId": zod.string(),
+  "toName": zod.string()
+}))
+})
 })
 
+
 /**
- * @summary My partnership plus pending invitations
+ * @summary Dissolve my active partnership
  */
-export const GetMyPartnershipResponse = zod.object({
-  "partnership": PartnerView.nullable(),
-  "invitations": zod.object({
-    "inbound": zod.array(PartnerInvitationView),
-    "outbound": zod.array(PartnerInvitationView)
-  })
+export const DissolvePartnershipResponse = zod.object({
+  "ok": zod.boolean()
 })
+
 
 /**
  * @summary Invite a partner by player id or exact display name
@@ -797,25 +809,35 @@ export const InvitePartnerResponse = zod.object({
   "toName": zod.string()
 })
 
+
 /**
- * @summary Accept or decline a partnership invitation
+ * @summary Accept a pending partnership invitation
  */
-export const RespondPartnerParams = zod.object({
+export const AcceptPartnerInvitationParams = zod.object({
   "id": zod.coerce.string()
 })
 
-export const RespondPartnerResponse = zod.object({
+export const AcceptPartnerInvitationResponse = zod.object({
   "ok": zod.boolean()
 })
 
-export const DissolvePartnershipResponse = zod.object({
-  "ok": zod.boolean()
-})
 
 /**
- * @summary Top partnerships by shared rating
+ * @summary Dismiss a pending partnership invitation (either side)
  */
-export const PartnerRankingEntry = zod.object({
+export const DeclinePartnerInvitationParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const DeclinePartnerInvitationResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
+/**
+ * @summary Top active partnerships by shared rating
+ */
+export const ListPartnerRankingsResponseItem = zod.object({
   "playerA": zod.string(),
   "playerB": zod.string(),
   "rating": zod.number().int(),
@@ -823,8 +845,7 @@ export const PartnerRankingEntry = zod.object({
   "losses": zod.number().int(),
   "winRate": zod.number()
 })
-
-export const ListPartnerRankingsResponse = zod.array(PartnerRankingEntry)
+export const ListPartnerRankingsResponse = zod.array(ListPartnerRankingsResponseItem)
 
 
 /**
@@ -1089,6 +1110,8 @@ export const GetMyProfileResponse = zod.object({
   "koots": zod.number().int(),
   "streak": zod.number().int(),
   "locale": zod.enum(['fa', 'en']).describe('UI language preference (fa = Persian default, en = English)'),
+  "vipActive": zod.boolean().describe('True while the VIP subscription is active'),
+  "vipUntil": zod.string().nullish().describe('VIP subscription expiry (ISO instant; null = never subscribed)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
@@ -1119,6 +1142,8 @@ export const UpdateMyProfileResponse = zod.object({
   "koots": zod.number().int(),
   "streak": zod.number().int(),
   "locale": zod.enum(['fa', 'en']).describe('UI language preference (fa = Persian default, en = English)'),
+  "vipActive": zod.boolean().describe('True while the VIP subscription is active'),
+  "vipUntil": zod.string().nullish().describe('VIP subscription expiry (ISO instant; null = never subscribed)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
@@ -1491,7 +1516,8 @@ export const GetWheelStateResponse = zod.object({
   "prizes": zod.array(zod.object({
   "coins": zod.number().int(),
   "weight": zod.number().int()
-}))
+})),
+  "vipMultiplier": zod.number().int().describe('Prize multiplier for VIP players (2), 1 otherwise')
 })
 
 
@@ -1501,7 +1527,8 @@ export const GetWheelStateResponse = zod.object({
 export const SpinWheelResponse = zod.object({
   "prizeCoins": zod.number().int(),
   "coins": zod.number().int(),
-  "spinDate": zod.string()
+  "spinDate": zod.string(),
+  "vipMultiplier": zod.number().int()
 })
 
 
@@ -1538,6 +1565,114 @@ export const RedeemReferralCodeResponse = zod.object({
   "inviterDisplayName": zod.string(),
   "referralCount": zod.number().int(),
   "milestoneBonusCoins": zod.number().int()
+})
+
+
+/**
+ * @summary Get the current season pass state (tiers, points, VIP status)
+ */
+export const GetSeasonPassResponse = zod.object({
+  "seasonId": zod.string(),
+  "seasonTitle": zod.string(),
+  "endsAt": zod.string(),
+  "points": zod.number().int(),
+  "nextTierThreshold": zod.number().int().nullable().describe('Points needed for the next unreached tier (null = all reached)'),
+  "tiers": zod.array(zod.object({
+  "tier": zod.number().int(),
+  "threshold": zod.number().int(),
+  "free": zod.object({
+  "coins": zod.number().int().optional(),
+  "gems": zod.number().int().optional()
+}),
+  "premium": zod.object({
+  "coins": zod.number().int().optional(),
+  "gems": zod.number().int().optional()
+}),
+  "freeClaimed": zod.boolean(),
+  "premiumClaimed": zod.boolean()
+})),
+  "premiumUnlocked": zod.boolean(),
+  "premiumStarsPrice": zod.number().int(),
+  "vipActive": zod.boolean(),
+  "vipUntil": zod.string().nullable(),
+  "vipStarsPrice": zod.number().int()
+})
+
+
+/**
+ * @summary Claim one season-pass tier reward (free or premium track)
+ */
+
+
+
+export const ClaimSeasonPassTierBody = zod.object({
+  "tier": zod.number().int().min(1),
+  "track": zod.enum(['free', 'premium'])
+})
+
+export const ClaimSeasonPassTierResponse = zod.object({
+  "tier": zod.number().int(),
+  "track": zod.enum(['free', 'premium']),
+  "points": zod.number().int(),
+  "reward": zod.object({
+  "coins": zod.number().int().optional(),
+  "gems": zod.number().int().optional()
+}),
+  "coins": zod.number().int(),
+  "gems": zod.number().int(),
+  "message": zod.string()
+})
+
+
+/**
+ * @summary Create a Telegram Stars invoice link for the premium track unlock
+ */
+export const PurchaseSeasonPassPremiumResponse = zod.object({
+  "invoiceLink": zod.string(),
+  "itemId": zod.string()
+})
+
+
+/**
+ * @summary Create a Telegram Stars invoice link for one VIP month (30 days)
+ */
+export const SubscribeVipResponse = zod.object({
+  "invoiceLink": zod.string(),
+  "itemId": zod.string()
+})
+
+
+/**
+ * @summary Grant VIP days to a player (admin gift/support path)
+ */
+export const GrantVipParams = zod.object({
+  "playerId": zod.coerce.string()
+})
+
+export const grantVipBodyDaysMax = 365;
+
+
+
+export const GrantVipBody = zod.object({
+  "days": zod.number().int().min(1).max(grantVipBodyDaysMax)
+})
+
+export const GrantVipResponse = zod.object({
+  "vipActive": zod.boolean(),
+  "vipUntil": zod.string()
+})
+
+
+/**
+ * @summary Unlock the premium season-pass track for a player (admin gift/support path)
+ */
+export const GrantSeasonPassPremiumParams = zod.object({
+  "playerId": zod.coerce.string()
+})
+
+export const GrantSeasonPassPremiumResponse = zod.object({
+  "premiumUnlocked": zod.boolean(),
+  "seasonId": zod.string()
 })
 
 
@@ -1868,7 +2003,8 @@ export const GetShopCatalogResponseItem = zod.object({
   "owned": zod.boolean(),
   "featured": zod.boolean(),
   "description": zod.string().optional(),
-  "starsPrice": zod.number().int().optional()
+  "starsPrice": zod.number().int().optional(),
+  "vipOnly": zod.boolean().optional().describe('True for VIP-exclusive items (hidden from non-VIP catalogs)')
 })
 export const GetShopCatalogResponse = zod.array(GetShopCatalogResponseItem)
 
@@ -1895,7 +2031,8 @@ export const PurchaseShopItemResponse = zod.object({
   "owned": zod.boolean(),
   "featured": zod.boolean(),
   "description": zod.string().optional(),
-  "starsPrice": zod.number().int().optional()
+  "starsPrice": zod.number().int().optional(),
+  "vipOnly": zod.boolean().optional().describe('True for VIP-exclusive items (hidden from non-VIP catalogs)')
 }),
   "coins": zod.number().int(),
   "gems": zod.number().int(),

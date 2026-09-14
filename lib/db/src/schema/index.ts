@@ -43,6 +43,8 @@ export const playerProfiles = pgTable("player_profiles", {
   referralCode: text("referral_code").notNull().default(""),
   /** Phase 20: UI language preference (fa default, en). */
   locale: text("locale").notNull().default("fa"),
+  /** Phase 24: VIP subscription expiry (ISO instant; null = never subscribed). */
+  vipUntil: text("vip_until"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -194,6 +196,59 @@ export const playerPartnerships = pgTable(
   (table) => ({
     playerAIdx: index("player_partnerships_a_idx").on(table.playerAId),
     playerBIdx: index("player_partnerships_b_idx").on(table.playerBId),
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// Phase 24: VIP + Season Pass
+// ---------------------------------------------------------------------------
+
+/** Season Pass progress: pass points earned within one season (ISO week). */
+export const seasonPassProgress = pgTable(
+  "season_pass_progress",
+  {
+    playerId: text("player_id").notNull(),
+    seasonId: text("season_id").notNull(),
+    points: integer("points").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.playerId, table.seasonId] }),
+  }),
+);
+
+/** Claimed Season Pass tier rewards (track = "free" | "premium"). */
+export const seasonPassClaims = pgTable(
+  "season_pass_claims",
+  {
+    id: text("id").primaryKey(),
+    playerId: text("player_id").notNull(),
+    seasonId: text("season_id").notNull(),
+    tier: integer("tier").notNull(),
+    track: text("track").notNull(),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    uniqueClaim: uniqueIndex("season_pass_claims_unique").on(
+      table.playerId,
+      table.seasonId,
+      table.tier,
+      table.track,
+    ),
+    playerIdx: index("season_pass_claims_player_idx").on(table.playerId),
+  }),
+);
+
+/** Players who unlocked the premium Season Pass track for a season. */
+export const seasonPassPremium = pgTable(
+  "season_pass_premium",
+  {
+    playerId: text("player_id").notNull(),
+    seasonId: text("season_id").notNull(),
+    unlockedAt: timestamp("unlocked_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.playerId, table.seasonId] }),
   }),
 );
 

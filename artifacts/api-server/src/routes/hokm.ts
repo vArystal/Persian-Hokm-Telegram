@@ -106,8 +106,10 @@ import {
   InvitePartnerBody,
   InvitePartnerResponse,
   ListPartnerRankingsResponse,
-  RespondPartnerParams,
-  RespondPartnerResponse,
+  AcceptPartnerInvitationParams,
+  AcceptPartnerInvitationResponse,
+  DeclinePartnerInvitationParams,
+  DeclinePartnerInvitationResponse,
   DissolvePartnershipResponse,
   ClaimDailyMissionParams,
   ClaimDailyMissionResponse,
@@ -140,6 +142,16 @@ import {
   ClaimWeeklyMissionResponse,
   PurchaseWithStarsBody,
   PurchaseWithStarsResponse,
+  GetSeasonPassResponse,
+  ClaimSeasonPassTierBody,
+  ClaimSeasonPassTierResponse,
+  PurchaseSeasonPassPremiumResponse,
+  SubscribeVipResponse,
+  GrantVipParams,
+  GrantVipBody,
+  GrantVipResponse,
+  GrantSeasonPassPremiumParams,
+  GrantSeasonPassPremiumResponse,
   RedeemReferralCodeBody,
   RedeemReferralCodeResponse,
   SpinWheelResponse,
@@ -162,6 +174,20 @@ import {
   weeklyTournament,
   type Season,
 } from "../lib/economy";
+import {
+  PASS_POINTS_PER_HAND,
+  PASS_POINTS_PER_LOSS,
+  PASS_POINTS_PER_WIN,
+  PASS_PREMIUM_STARS_PRICE,
+  VIP_DURATION_DAYS,
+  VIP_STARS_PRICE,
+  awardPassPoints,
+  claimPassTier,
+  grantVip,
+  isVipActive,
+  passStateFor,
+  unlockPassPremium,
+} from "../lib/seasonpass";
 import {
   clanIdFor,
   createClan,
@@ -295,13 +321,30 @@ type DailyRewardState = {
 
 const DAILY_REWARD_COINS = [150, 200, 250, 300, 400, 500, 800];
 
-const shopItems = [
+type ShopItemDef = {
+  id: string;
+  name: string;
+  category: string;
+  rarity: string;
+  price: number;
+  currency: "coins" | "gems";
+  featured: boolean;
+  description: string;
+  starsPrice?: number;
+  /** Phase 24: VIP-exclusive item (hidden + unpurchasable for non-VIP). */
+  vipOnly?: boolean;
+};
+
+const shopItems: ShopItemDef[] = [
   { id: "back-sheikh-lotfollah", name: "گنبد شیخ لطف‌الله", category: "پشت کارت", rarity: "افسانه‌ای", price: 70, currency: "gems", featured: true, description: "نقش کاشی‌کاری برای دستی که مثل موزه می‌درخشد.", starsPrice: 25 },
   { id: "table-kashan", name: "فرش کاشان", category: "میز", rarity: "کمیاب", price: 2200, currency: "coins", featured: true, description: "رنگ‌های گرم و حاشیه‌های اسلیمی برای میز شبانه." },
   { id: "frame-eslimi", name: "قاب اسلیمی طلایی", category: "قاب آواتار", rarity: "کمیاب", price: 45, currency: "gems", featured: false, description: "حاشیه‌ی طلایی دور نامت در میدان." },
   { id: "effect-simorgh", name: "پرواز سیمرغ", category: "جشن کوت", rarity: "افسانه‌ای", price: 120, currency: "gems", featured: true, description: "پس از کوت، بال‌های سیمرغ روی میز باز می‌شود.", starsPrice: 50 },
   { id: "avatar-gordafarid", name: "گردآفرید", category: "آواتار", rarity: "حماسی", price: 3800, currency: "coins", featured: false, description: "یک قهرمان برای هر دست سخت." },
   { id: "chat-tea", name: "چایخانه‌ی رفیقانه", category: "حباب گفتگو", rarity: "معمولی", price: 500, currency: "coins", featured: false, description: "حبابی با حال‌وهوای استکان چای تازه‌دم." },
+  // Phase 24: VIP-exclusive items — visible + purchasable only with an active VIP subscription.
+  { id: "frame-peacock", name: "قاب طاووس سلطنتی", category: "قاب آواتار", rarity: "حماسی", price: 3000, currency: "coins", featured: true, vipOnly: true, description: "قاب ویژه‌ی VIP با نقش طاووس و رنگ‌های لاک‌ورنی." },
+  { id: "table-persian-garden", name: "باغ ایرانی", category: "میز", rarity: "افسانه‌ای", price: 90, currency: "gems", featured: true, vipOnly: true, description: "میز ویژه‌ی VIP با چشمه‌وسط و پرچم‌های چهارباغ." },
 ];
 
 /** Real rooms created by authenticated players. */
@@ -504,6 +547,8 @@ function profileResponse(player: Player) {
     equippedChatBubble: player.equippedChatBubble ?? null,
     equippedKootEffect: player.equippedKootEffect ?? null,
     locale: player.locale ?? "fa",
+    vipActive: isVipActive(player),
+    vipUntil: player.vipUntil ?? null,
   });
 }
 
@@ -1127,6 +1172,167 @@ router.post("/rewards/wheel", requireAuth, async (req, res) => {
   }
 });
 
+// --- Season Pass + VIP subscription (Phase 24) ---------------------------------
+
+router.get("/season-pass", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  res.json(GetSeasonPassResponse.parse(await passStateFor(request.player!)));
+});
+
+router.post(
+  "/season-pass/claim",
+  requireAuth,
+  rateLimit({ name: "pass.claim", message: "زیاد سریع پاداش نگیر؛ کمی صبر کن." }),
+  async (req, res) => {
+    const request = req as AuthedRequest;
+    const body = ClaimSeasonPassTierBody.parse(req.body);
+    const player = request.player!;
+    try {
+      const claimed = await claimPassTier(player, body.tier, body.track);
+      const trackLabel = body.track === "free" ? "آزاد" : "ویژه";
+      if (claimed.reward.coins) {
+        await recordTransaction(player, "coins", claimed.reward.coins, `پاداش پله ${claimed.tier} گذرنامه‌ی فصل (${trackLabel})`);
+      }
+      if (claimed.reward.gems) {
+        await recordTransaction(player, "gems", claimed.reward.gems, `پاداش پله ${claimed.tier} گذرنامه‌ی فصل (${trackLabel})`);
+      }
+      await playerStore.persist(player);
+      res.json(
+        ClaimSeasonPassTierResponse.parse({
+          tier: claimed.tier,
+          track: claimed.track,
+          points: claimed.points,
+          reward: claimed.reward,
+          coins: player.coins,
+          gems: player.gems,
+          message: `پاداش پله ${claimed.tier} از مسیر ${trackLabel} گرفته شد.`,
+        }),
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "خطا در گرفتن پاداش.";
+      // Premium track without an unlock is a permission problem (403);
+      // unknown tier / not enough points / duplicate claim are 400s.
+      if (message.includes("مسیر ویژه")) {
+        res.status(403).json({ error: message });
+      } else {
+        res.status(400).json({ error: message });
+      }
+    }
+  },
+);
+
+/** Shared Telegram Stars (XTR) invoice-link helper for Phase 24 purchases. */
+async function createStarsInvoice(params: {
+  title: string;
+  description: string;
+  payload: string;
+  amount: number;
+}): Promise<string | null> {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  if (!botToken) return null;
+  const response = await fetch(`https://api.telegram.org/bot${botToken}/createInvoiceLink`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      title: params.title,
+      description: params.description,
+      payload: params.payload,
+      currency: "XTR",
+      prices: [{ label: params.title, amount: params.amount }],
+    }),
+  });
+  const data = (await response.json()) as { ok: boolean; result?: string; description?: string };
+  if (!data.ok || !data.result) throw new Error(data.description ?? "ساخت فاکتور ستاره ناموفق بود.");
+  return data.result;
+}
+
+router.post(
+  "/vip/subscribe",
+  requireAuth,
+  rateLimit({ name: "pass.purchase", message: "کمی صبر کن و دوباره امتحان کن." }),
+  async (req, res) => {
+    const request = req as AuthedRequest;
+    try {
+      const invoiceLink = await createStarsInvoice({
+        title: `اشتراک VIP میدان حکم (${VIP_DURATION_DAYS} روز)`,
+        description: "پاداش دوبرابر چرخ شانس و آیتم‌های ویژه‌ی بازارچه",
+        payload: `vip:${VIP_DURATION_DAYS}:${request.player!.id}`,
+        amount: VIP_STARS_PRICE,
+      });
+      if (!invoiceLink) {
+        res.status(400).json({ error: "خرید با ستاره فقط درون اپلیکیشن تلگرام فعال است." });
+        return;
+      }
+      res.json(SubscribeVipResponse.parse({ invoiceLink, itemId: `vip-${VIP_DURATION_DAYS}` }));
+    } catch (error) {
+      res.status(400).json({
+        error: error instanceof Error ? error.message : "ارتباط با تلگرام برقرار نشد.",
+      });
+    }
+  },
+);
+
+router.post(
+  "/season-pass/premium/purchase",
+  requireAuth,
+  rateLimit({ name: "pass.purchase", message: "کمی صبر کن و دوباره امتحان کن." }),
+  async (req, res) => {
+    const request = req as AuthedRequest;
+    try {
+      const season = currentSeason();
+      const invoiceLink = await createStarsInvoice({
+        title: `گذرنامه‌ی ویژه‌ی ${season.title}`,
+        description: "باز شدن مسیر ویژه‌ی گذرنامه‌ی فصل برای این هفته",
+        payload: `sp:${season.id}:${request.player!.id}`,
+        amount: PASS_PREMIUM_STARS_PRICE,
+      });
+      if (!invoiceLink) {
+        res.status(400).json({ error: "خرید با ستاره فقط درون اپلیکیشن تلگرام فعال است." });
+        return;
+      }
+      res.json(PurchaseSeasonPassPremiumResponse.parse({ invoiceLink, itemId: "pass-premium" }));
+    } catch (error) {
+      res.status(400).json({
+        error: error instanceof Error ? error.message : "ارتباط با تلگرام برقرار نشد.",
+      });
+    }
+  },
+);
+
+// --- Admin gift/support grants (Phase 24) --------------------------------------
+
+router.post("/admin/players/:playerId/vip-grant", requireAuth, requireAdmin, async (req, res) => {
+  const params = GrantVipParams.parse(req.params);
+  const body = GrantVipBody.parse(req.body);
+  const target = await playerStore.get(params.playerId);
+  if (!target) {
+    res.status(404).json({ error: "Player not found" });
+    return;
+  }
+  const vipUntil = await grantVip(target, body.days);
+  await playerStore.persist(target);
+  res.json(GrantVipResponse.parse({ vipActive: isVipActive(target), vipUntil }));
+});
+
+router.post(
+  "/admin/players/:playerId/pass-premium-grant",
+  requireAuth,
+  requireAdmin,
+  async (req, res) => {
+    const params = GrantSeasonPassPremiumParams.parse(req.params);
+    const target = await playerStore.get(params.playerId);
+    if (!target) {
+      res.status(404).json({ error: "Player not found" });
+      return;
+    }
+    const season = await unlockPassPremium(target);
+    await playerStore.persist(target);
+    res.json(
+      GrantSeasonPassPremiumResponse.parse({ premiumUnlocked: true, seasonId: season.id }),
+    );
+  },
+);
+
 /** Resolve a referral code to its owner, hydrating their profile if needed. */
 async function findReferrerByCode(code: string): Promise<Player | null> {
   const persisted = await findProfileByReferralCode(code);
@@ -1383,6 +1589,8 @@ async function settleHand(match: MatchState) {
         player.partnerHandWins = partnerWins;
       }
     }
+    // Phase 24: season-pass points for every settled hand.
+    await awardPassPoints(player, PASS_POINTS_PER_HAND);
     await evaluateAchievements(player);
   }
   pushActivity(
@@ -1415,6 +1623,10 @@ async function settleMatch(match: MatchState) {
     await playerStore.awardXp(player, (won ? 400 : 150) * eventMultiplier);
     if (won) await playerStore.awardWin(player, isKoot);
     else await playerStore.awardLoss(player);
+    // Phase 24: season-pass points for the finished match (bots excluded).
+    if (!player.isBot && !seat.isBot) {
+      await awardPassPoints(player, won ? PASS_POINTS_PER_WIN : PASS_POINTS_PER_LOSS);
+    }
     if (match.ranked === 1) {
       const opponents = match.players.filter((candidate) => candidate.team !== seat.team);
       const resolved = await Promise.all(opponents.map((opponent) => playerStore.get(opponent.playerId)));
@@ -1476,9 +1688,13 @@ async function settleMatch(match: MatchState) {
 router.get("/shop/catalog", requireAuth, async (req, res) => {
   const request = req as AuthedRequest;
   const owned = await ownedItems(request.player!.id);
+  // Phase 24: VIP-exclusive items are invisible to non-VIP players.
+  const vip = isVipActive(request.player!);
   res.json(
     GetShopCatalogResponse.parse(
-      shopItems.map((item) => ({ ...item, owned: owned.has(item.id) })),
+      shopItems
+        .filter((item) => vip || !item.vipOnly)
+        .map((item) => ({ ...item, owned: owned.has(item.id) })),
     ),
   );
 });
@@ -1493,6 +1709,11 @@ router.post("/shop/items/:itemId/purchase", requireAuth, rateLimit({ name: "shop
     return;
   }
   const player = request.player!;
+  // Phase 24: VIP-exclusive items cannot be bought without an active VIP.
+  if (item.vipOnly && !isVipActive(player)) {
+    res.status(403).json({ error: "این آیتم فقط برای اعضای VIP است." });
+    return;
+  }
   const owned = await ownedItems(player.id);
   if (owned.has(item.id)) {
     res.status(400).json({ error: "Item already owned" });
@@ -2000,7 +2221,7 @@ router.post(
 
 router.post("/partners/invitations/:id/accept", requireAuth, async (req, res) => {
   const me = (req as AuthedRequest).player!;
-  const { id } = RespondPartnerParams.parse(req.params);
+  const { id } = AcceptPartnerInvitationParams.parse(req.params);
   const result = await acceptPartnership(id, me.id);
   if (!result.ok) {
     const errors: Record<string, string> = {
@@ -2012,18 +2233,18 @@ router.post("/partners/invitations/:id/accept", requireAuth, async (req, res) =>
     return;
   }
   await notify(result.partnership.invitedById, "social", "دعوت یاری‌ات پذیرفته شد!", `${me.displayName} یار تو شد.`);
-  res.json(RespondPartnerResponse.parse({ ok: true }));
+  res.json(AcceptPartnerInvitationResponse.parse({ ok: true }));
 });
 
 router.post("/partners/invitations/:id/decline", requireAuth, async (req, res) => {
   const me = (req as AuthedRequest).player!;
-  const { id } = RespondPartnerParams.parse(req.params);
+  const { id } = DeclinePartnerInvitationParams.parse(req.params);
   const dismissed = await declinePartnership(id, me.id);
   if (!dismissed) {
     res.status(400).json({ error: "چنین دعوتی پیدا نشد." });
     return;
   }
-  res.json(RespondPartnerResponse.parse({ ok: true }));
+  res.json(DeclinePartnerInvitationResponse.parse({ ok: true }));
 });
 
 router.delete("/partners", requireAuth, async (req, res) => {

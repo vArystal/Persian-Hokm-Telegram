@@ -163,5 +163,19 @@ export const FA_STRINGS: Record<string, string> = {
   "wheel.hint": "هر روز یک چرخ رایگان — شانس خودت را امتحان کن.",
   "wheel.spin": "بچرخان",
   "wheel.title": "چرخ شانس",
-  "wheel.won": "چرخ شانس {coins} سکه به کیف شما اضافه کرد."
+  "wheel.won": "چرخ شانس {coins} سکه به کیف شما اضافه کرد.",
+  "pass.eyebrow": "گذرنامه‌ی فصل",
+  "pass.title": "گذرنامه‌ی فصل",
+  "pass.pts": "امتیاز",
+  "pass.points": "{points} امتیاز فصل",
+  "pass.next": "پله بعدی: {threshold} امتیاز",
+  "pass.maxed": "همه‌ی پله‌ها را رفتی!",
+  "pass.claim": "بگیر",
+  "pass.claimed": "گرفته شد",
+  "pass.vip_pitch": "با VIP پاداش چرخ شانس دوبرابر و بازارچه‌ی ویژه داشته باش.",
+  "pass.vip_active": "اشتراک VIP تا {date} فعال است.",
+  "pass.vip_cta": "اشتراک VIP ({price} ستاره)",
+  "pass.premium_cta": "باز کردن مسیر ویژه ({price} ستاره)",
+  "pass.invoice_opened": "فاکتور باز شد؛ پرداخت را در تلگرام کامل کن.",
+  "pass.hint": "هر دست ۱۰ امتیاز، برد مساوی ۱۰۰ و باخت ۳۰ امتیاز. مسیر آزاد برای همه باز است؛ مسیر ویژه با ستاره باز می‌شود."
 };

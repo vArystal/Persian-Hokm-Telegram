@@ -77,6 +77,7 @@ function freshProfile(id: string, displayName: string, handle: string): Player {
     partnerHandWins: {},
     referralCode: referralCodeFor(id),
     locale: "fa",
+    vipUntil: null,
   };
 }
 

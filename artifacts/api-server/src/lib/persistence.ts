@@ -45,6 +45,8 @@ export type ProfileSnapshot = {
   referralCode?: string;
   /** Phase 20: UI language preference ("fa" default, "en"). */
   locale?: string;
+  /** Phase 24: VIP subscription expiry (ISO instant; null = never subscribed). */
+  vipUntil?: string | null;
 };
 
 export type SessionSnapshot = {
@@ -106,6 +108,9 @@ export const EXPECTED_TABLES = [
   "player_notifications",
   "player_friends",
   "player_partnerships",
+  "season_pass_progress",
+  "season_pass_claims",
+  "season_pass_premium",
   "clans",
   "clan_members",
   "tournament_entries",
@@ -267,6 +272,7 @@ export async function findProfile(playerId: string): Promise<ProfileSnapshot | n
       partnerHandWins: (row.partnerHandWins as Record<string, number> | null) ?? {},
       referralCode: row.referralCode ?? "",
       locale: row.locale ?? "fa",
+      vipUntil: row.vipUntil ?? null,
     };
   } catch (error) {
     logger.warn({ err: error }, "Profile lookup failed");
@@ -1483,5 +1489,153 @@ export async function listAudit(limit = 100): Promise<AuditSnapshot[]> {
   } catch (error) {
     logger.warn({ err: error }, "Audit listing failed");
     return [];
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// VIP + Season Pass (Phase 24)
+// ---------------------------------------------------------------------------
+
+export type PassProgressSnapshot = {
+  playerId: string;
+  seasonId: string;
+  points: number;
+};
+
+export type PassClaimSnapshot = {
+  id: string;
+  playerId: string;
+  seasonId: string;
+  tier: number;
+  track: "free" | "premium";
+  claimedAt: string;
+};
+
+export type PassPremiumSnapshot = {
+  playerId: string;
+  seasonId: string;
+  unlockedAt: string;
+};
+
+export async function findPassProgress(
+  playerId: string,
+  seasonId: string,
+): Promise<PassProgressSnapshot | null> {
+  if (!database) return null;
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.seasonPassProgress)
+      .where(
+        and(
+          eq(database.seasonPassProgress.playerId, playerId),
+          eq(database.seasonPassProgress.seasonId, seasonId),
+        ),
+      )
+      .limit(1);
+    if (!rows[0]) return null;
+    return { playerId, seasonId, points: rows[0].points };
+  } catch (error) {
+    logger.warn({ err: error }, "Season pass progress lookup failed");
+    return null;
+  }
+}
+
+export async function savePassProgress(progress: PassProgressSnapshot) {
+  if (!database) return;
+  try {
+    await database.db
+      .insert(database.seasonPassProgress)
+      .values({ ...progress, updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: [database.seasonPassProgress.playerId, database.seasonPassProgress.seasonId],
+        set: { points: progress.points, updatedAt: new Date() },
+      });
+  } catch (error) {
+    logger.warn({ err: error }, "Season pass progress save failed");
+  }
+}
+
+export async function listPassClaims(
+  playerId: string,
+  seasonId: string,
+): Promise<PassClaimSnapshot[]> {
+  if (!database) return [];
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.seasonPassClaims)
+      .where(
+        and(
+          eq(database.seasonPassClaims.playerId, playerId),
+          eq(database.seasonPassClaims.seasonId, seasonId),
+        ),
+      );
+    return rows.map((row) => ({
+      id: row.id,
+      playerId: row.playerId,
+      seasonId: row.seasonId,
+      tier: row.tier,
+      track: row.track as "free" | "premium",
+      claimedAt: row.claimedAt.toISOString(),
+    }));
+  } catch (error) {
+    logger.warn({ err: error }, "Season pass claims lookup failed");
+    return [];
+  }
+}
+
+export async function savePassClaim(claim: PassClaimSnapshot) {
+  if (!database) return;
+  try {
+    await database.db.insert(database.seasonPassClaims).values({
+      id: claim.id,
+      playerId: claim.playerId,
+      seasonId: claim.seasonId,
+      tier: claim.tier,
+      track: claim.track,
+      claimedAt: new Date(claim.claimedAt),
+    });
+  } catch (error) {
+    logger.warn({ err: error }, "Season pass claim save failed");
+  }
+}
+
+export async function findPassPremium(
+  playerId: string,
+  seasonId: string,
+): Promise<PassPremiumSnapshot | null> {
+  if (!database) return null;
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.seasonPassPremium)
+      .where(
+        and(
+          eq(database.seasonPassPremium.playerId, playerId),
+          eq(database.seasonPassPremium.seasonId, seasonId),
+        ),
+      )
+      .limit(1);
+    if (!rows[0]) return null;
+    return { playerId, seasonId, unlockedAt: rows[0].unlockedAt.toISOString() };
+  } catch (error) {
+    logger.warn({ err: error }, "Season pass premium lookup failed");
+    return null;
+  }
+}
+
+export async function savePassPremium(entry: PassPremiumSnapshot) {
+  if (!database) return;
+  try {
+    await database.db
+      .insert(database.seasonPassPremium)
+      .values({ ...entry, unlockedAt: new Date(entry.unlockedAt) })
+      .onConflictDoNothing({
+        target: [database.seasonPassPremium.playerId, database.seasonPassPremium.seasonId],
+      });
+  } catch (error) {
+    logger.warn({ err: error }, "Season pass premium save failed");
   }
 }

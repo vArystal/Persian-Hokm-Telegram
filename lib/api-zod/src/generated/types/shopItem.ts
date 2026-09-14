@@ -17,4 +17,6 @@ export interface ShopItem {
   featured: boolean;
   description?: string;
   starsPrice?: number;
+  /** True for VIP-exclusive items (hidden from non-VIP catalogs) */
+  vipOnly?: boolean;
 }

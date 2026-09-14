@@ -50,6 +50,13 @@
       "when": 1789420800003,
       "tag": "0006_player_partnerships",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1789420800004,
+      "tag": "0007_vip_season_pass",
+      "breakpoints": true
     }
   ]
 }

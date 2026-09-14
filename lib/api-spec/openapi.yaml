@@ -1191,6 +1191,130 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /season-pass:
+    get:
+      operationId: getSeasonPass
+      tags: [season-pass]
+      summary: Get the current season pass state (tiers, points, VIP status)
+      responses:
+        "200":
+          description: Season pass state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SeasonPass"
+  /season-pass/claim:
+    post:
+      operationId: claimSeasonPassTier
+      tags: [season-pass]
+      summary: Claim one season-pass tier reward (free or premium track)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SeasonPassClaimBody"
+      responses:
+        "200":
+          description: Reward credited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SeasonPassClaimResult"
+        "400":
+          description: Unknown tier, insufficient points, or duplicate claim
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Premium track claimed without a premium unlock
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /season-pass/premium/purchase:
+    post:
+      operationId: purchaseSeasonPassPremium
+      tags: [season-pass]
+      summary: Create a Telegram Stars invoice link for the premium track unlock
+      responses:
+        "200":
+          description: Invoice link created (open it inside the Telegram mini app)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StarsPurchaseResponse"
+        "400":
+          description: Stars purchases require the Telegram mini app and a configured bot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /vip/subscribe:
+    post:
+      operationId: subscribeVip
+      tags: [season-pass]
+      summary: Create a Telegram Stars invoice link for one VIP month (30 days)
+      responses:
+        "200":
+          description: Invoice link created (open it inside the Telegram mini app)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StarsPurchaseResponse"
+        "400":
+          description: Stars purchases require the Telegram mini app and a configured bot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/players/{playerId}/vip-grant:
+    post:
+      operationId: grantVip
+      tags: [admin]
+      summary: Grant VIP days to a player (admin gift/support path)
+      parameters:
+        - $ref: "#/components/parameters/PlayerId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VipGrantBody"
+      responses:
+        "200":
+          description: Grant result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VipGrantResult"
+        "404":
+          description: Player not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/players/{playerId}/pass-premium-grant:
+    post:
+      operationId: grantSeasonPassPremium
+      tags: [admin]
+      summary: Unlock the premium season-pass track for a player (admin gift/support path)
+      parameters:
+        - $ref: "#/components/parameters/PlayerId"
+      responses:
+        "200":
+          description: Grant result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PassPremiumGrantResult"
+        "404":
+          description: Player not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /tables/{tableId}/state:
     get:
       operationId: getTableState
@@ -1717,6 +1841,7 @@ components:
         - koots
         - streak
         - locale
+        - vipActive
       properties:
         id: { type: string }
         displayName: { type: string }
@@ -1735,6 +1860,12 @@ components:
           type: string
           enum: [fa, en]
           description: UI language preference (fa = Persian default, en = English)
+        vipActive:
+          type: boolean
+          description: True while the VIP subscription is active
+        vipUntil:
+          type: [string, "null"]
+          description: VIP subscription expiry (ISO instant; null = never subscribed)
         equippedCardBack:
           type: [string, "null"]
           description: Equipped card back cosmetic id (null = default skin)
@@ -1892,7 +2023,7 @@ components:
         weight: { type: integer }
     WheelState:
       type: object
-      required: [canSpin, lastSpinDate, nextSpinDate, prizes]
+      required: [canSpin, lastSpinDate, nextSpinDate, prizes, vipMultiplier]
       properties:
         canSpin: { type: boolean }
         lastSpinDate: { type: string }
@@ -1901,13 +2032,17 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/WheelPrize"
+        vipMultiplier:
+          type: integer
+          description: Prize multiplier for VIP players (2), 1 otherwise
     WheelSpinResult:
       type: object
-      required: [prizeCoins, coins, spinDate]
+      required: [prizeCoins, coins, spinDate, vipMultiplier]
       properties:
         prizeCoins: { type: integer }
         coins: { type: integer }
         spinDate: { type: string }
+        vipMultiplier: { type: integer }
     ReferralState:
       type: object
       required: [code, referralCount, alreadyReferred, inviteeCoins, inviterCoins, milestones]
@@ -2197,6 +2332,95 @@ components:
       properties:
         invoiceLink: { type: string }
         itemId: { type: string }
+    SeasonPass:
+      type: object
+      required:
+        - seasonId
+        - seasonTitle
+        - endsAt
+        - points
+        - nextTierThreshold
+        - tiers
+        - premiumUnlocked
+        - premiumStarsPrice
+        - vipActive
+        - vipUntil
+        - vipStarsPrice
+      properties:
+        seasonId: { type: string }
+        seasonTitle: { type: string }
+        endsAt: { type: string }
+        points: { type: integer }
+        nextTierThreshold:
+          type: [integer, "null"]
+          description: Points needed for the next unreached tier (null = all reached)
+        tiers:
+          type: array
+          items:
+            $ref: "#/components/schemas/SeasonPassTier"
+        premiumUnlocked: { type: boolean }
+        premiumStarsPrice: { type: integer }
+        vipActive: { type: boolean }
+        vipUntil:
+          type: [string, "null"]
+        vipStarsPrice: { type: integer }
+    SeasonPassTier:
+      type: object
+      required: [tier, threshold, free, premium, freeClaimed, premiumClaimed]
+      properties:
+        tier: { type: integer }
+        threshold: { type: integer }
+        free:
+          $ref: "#/components/schemas/PassReward"
+        premium:
+          $ref: "#/components/schemas/PassReward"
+        freeClaimed: { type: boolean }
+        premiumClaimed: { type: boolean }
+    PassReward:
+      type: object
+      properties:
+        coins: { type: integer }
+        gems: { type: integer }
+    SeasonPassClaimBody:
+      type: object
+      required: [tier, track]
+      properties:
+        tier:
+          type: integer
+          minimum: 1
+        track: { type: string, enum: [free, premium] }
+    SeasonPassClaimResult:
+      type: object
+      required: [tier, track, points, reward, coins, gems, message]
+      properties:
+        tier: { type: integer }
+        track: { type: string, enum: [free, premium] }
+        points: { type: integer }
+        reward:
+          $ref: "#/components/schemas/PassReward"
+        coins: { type: integer }
+        gems: { type: integer }
+        message: { type: string }
+    VipGrantBody:
+      type: object
+      required: [days]
+      properties:
+        days:
+          type: integer
+          minimum: 1
+          maximum: 365
+    VipGrantResult:
+      type: object
+      required: [vipActive, vipUntil]
+      properties:
+        vipActive: { type: boolean }
+        vipUntil: { type: string }
+    PassPremiumGrantResult:
+      type: object
+      required: [premiumUnlocked, seasonId]
+      properties:
+        premiumUnlocked: { type: boolean }
+        seasonId: { type: string }
     JoinQuickMatchBody:
       type: object
       required: []
@@ -2475,6 +2699,9 @@ components:
         featured: { type: boolean }
         description: { type: string }
         starsPrice: { type: integer }
+        vipOnly:
+          type: boolean
+          description: True for VIP-exclusive items (hidden from non-VIP catalogs)
     ShopPurchaseInput:
       type: object
       required: [currency]

@@ -10,4 +10,5 @@ export interface WheelSpinResult {
   prizeCoins: number;
   coins: number;
   spinDate: string;
+  vipMultiplier: number;
 }

@@ -160,6 +160,13 @@ export interface PlayerProfile {
   streak: number;
   /** UI language preference (fa = Persian default, en = English) */
   locale: PlayerProfileLocale;
+  /** True while the VIP subscription is active */
+  vipActive: boolean;
+  /**
+     * VIP subscription expiry (ISO instant; null = never subscribed)
+     * @nullable
+     */
+  vipUntil?: string | null;
   /**
      * Equipped card back cosmetic id (null = default skin)
      * @nullable
@@ -361,12 +368,15 @@ export interface WheelState {
   lastSpinDate: string;
   nextSpinDate: string;
   prizes: WheelPrize[];
+  /** Prize multiplier for VIP players (2), 1 otherwise */
+  vipMultiplier: number;
 }
 
 export interface WheelSpinResult {
   prizeCoins: number;
   coins: number;
   spinDate: string;
+  vipMultiplier: number;
 }
 
 export interface ReferralMilestone {
@@ -603,6 +613,89 @@ export interface StarsPurchaseResponse {
   itemId: string;
 }
 
+export interface PassReward {
+  coins?: number;
+  gems?: number;
+}
+
+export interface SeasonPassTier {
+  tier: number;
+  threshold: number;
+  free: PassReward;
+  premium: PassReward;
+  freeClaimed: boolean;
+  premiumClaimed: boolean;
+}
+
+export interface SeasonPass {
+  seasonId: string;
+  seasonTitle: string;
+  endsAt: string;
+  points: number;
+  /**
+     * Points needed for the next unreached tier (null = all reached)
+     * @nullable
+     */
+  nextTierThreshold: number | null;
+  tiers: SeasonPassTier[];
+  premiumUnlocked: boolean;
+  premiumStarsPrice: number;
+  vipActive: boolean;
+  /** @nullable */
+  vipUntil: string | null;
+  vipStarsPrice: number;
+}
+
+export type SeasonPassClaimBodyTrack = typeof SeasonPassClaimBodyTrack[keyof typeof SeasonPassClaimBodyTrack];
+
+
+export const SeasonPassClaimBodyTrack = {
+  free: 'free',
+  premium: 'premium',
+} as const;
+
+export interface SeasonPassClaimBody {
+  /** @minimum 1 */
+  tier: number;
+  track: SeasonPassClaimBodyTrack;
+}
+
+export type SeasonPassClaimResultTrack = typeof SeasonPassClaimResultTrack[keyof typeof SeasonPassClaimResultTrack];
+
+
+export const SeasonPassClaimResultTrack = {
+  free: 'free',
+  premium: 'premium',
+} as const;
+
+export interface SeasonPassClaimResult {
+  tier: number;
+  track: SeasonPassClaimResultTrack;
+  points: number;
+  reward: PassReward;
+  coins: number;
+  gems: number;
+  message: string;
+}
+
+export interface VipGrantBody {
+  /**
+     * @minimum 1
+     * @maximum 365
+     */
+  days: number;
+}
+
+export interface VipGrantResult {
+  vipActive: boolean;
+  vipUntil: string;
+}
+
+export interface PassPremiumGrantResult {
+  premiumUnlocked: boolean;
+  seasonId: string;
+}
+
 export interface JoinQuickMatchBody {
   ranked?: boolean;
 }
@@ -614,6 +707,48 @@ export interface NotificationEntry {
   body: string;
   read: boolean;
   createdAt: string;
+}
+
+export interface PartnerInvitationView {
+  id: string;
+  fromId: string;
+  fromName: string;
+  toId: string;
+  toName: string;
+}
+
+export type MyPartnershipInvitations = {
+  inbound: PartnerInvitationView[];
+  outbound: PartnerInvitationView[];
+};
+
+export interface PartnerView {
+  id: string;
+  partnerId: string;
+  partnerName: string;
+  partnerRating: number;
+  wins: number;
+  losses: number;
+  winRate: number;
+  invitedById: string;
+}
+
+export interface MyPartnership {
+  partnership: PartnerView | null;
+  invitations: MyPartnershipInvitations;
+}
+
+export interface InvitePartnerInput {
+  query: string;
+}
+
+export interface PartnerRankingEntry {
+  playerA: string;
+  playerB: string;
+  rating: number;
+  wins: number;
+  losses: number;
+  winRate: number;
 }
 
 export interface FriendEntry {
@@ -628,46 +763,6 @@ export interface FriendEntry {
 
 export interface AddFriendInput {
   query: string;
-}
-
-export interface PartnerView {
-  id: string;
-  partnerId: string;
-  partnerName: string;
-  partnerRating: number;
-  wins: number;
-  losses: number;
-  winRate: number;
-  invitedById: string;
-}
-
-export interface PartnerInvitationView {
-  id: string;
-  fromId: string;
-  fromName: string;
-  toId: string;
-  toName: string;
-}
-
-export interface MyPartnership {
-  partnership: PartnerView | null;
-  invitations: {
-    inbound: PartnerInvitationView[];
-    outbound: PartnerInvitationView[];
-  };
-}
-
-export interface InvitePartnerInput {
-  query: string;
-}
-
-export interface PartnerRankingEntry {
-  playerA: string;
-  playerB: string;
-  rating: number;
-  wins: number;
-  losses: number;
-  winRate: number;
 }
 
 export interface TableChatMessage {
@@ -779,6 +874,8 @@ export interface ShopItem {
   featured: boolean;
   description?: string;
   starsPrice?: number;
+  /** True for VIP-exclusive items (hidden from non-VIP catalogs) */
+  vipOnly?: boolean;
 }
 
 export type ShopPurchaseInputCurrency = typeof ShopPurchaseInputCurrency[keyof typeof ShopPurchaseInputCurrency];
@@ -835,6 +932,24 @@ export type InviteFriendToRoom200 = {
 };
 
 export type RemoveFriend200 = {
+  ok: boolean;
+};
+
+export type DissolvePartnership200 = {
+  ok: boolean;
+};
+
+export type InvitePartner200 = {
+  id: string;
+  toId: string;
+  toName: string;
+};
+
+export type AcceptPartnerInvitation200 = {
+  ok: boolean;
+};
+
+export type DeclinePartnerInvitation200 = {
   ok: boolean;
 };
 

@@ -12,4 +12,6 @@ export interface WheelState {
   lastSpinDate: string;
   nextSpinDate: string;
   prizes: WheelPrize[];
+  /** Prize multiplier for VIP players (2), 1 otherwise */
+  vipMultiplier: number;
 }

@@ -1,15 +1,24 @@
 import { logger } from "../lib/logger";
 import { describeOpenRooms } from "../routes/hokm";
+import { playerStore } from "../auth/players";
+import { VIP_DURATION_DAYS, grantVip, unlockPassPremium } from "../lib/seasonpass";
 
 type TelegramUser = {
   first_name?: string;
   username?: string;
 };
 
+type TelegramSuccessfulPayment = {
+  currency: string;
+  total_amount: number;
+  invoice_payload: string;
+};
+
 type TelegramMessage = {
   chat: { id: number };
   text?: string;
   from?: TelegramUser;
+  successful_payment?: TelegramSuccessfulPayment;
 };
 
 type TelegramCallbackQuery = {
@@ -92,7 +101,49 @@ export function startTelegramBot(options: {
     ],
   });
 
+  // Phase 24: grant VIP / premium-track unlocks when Telegram confirms a
+  // Stars payment (invoice payloads minted by the api-server).
+  const handleSuccessfulPayment = async (message: TelegramMessage) => {
+    const payment = message.successful_payment!;
+    const payload = payment.invoice_payload ?? "";
+    const [kind, arg, playerId] = payload.split(":");
+    if (kind === "vip" && playerId) {
+      const target = await playerStore.get(playerId);
+      if (!target) {
+        logger.warn({ payload }, "VIP payment for unknown player");
+        return;
+      }
+      const days = Number(arg) || VIP_DURATION_DAYS;
+      await grantVip(target, days);
+      await playerStore.persist(target);
+      logger.info({ playerId, days }, "VIP subscription granted via Stars");
+      await send(
+        message.chat.id,
+        `اشتراک VIP برای ${days} روز فعال شد! پاداش چرخ شانس حالا دوبرابر است.`,
+        mainKeyboard(),
+      );
+    } else if (kind === "sp" && playerId) {
+      const target = await playerStore.get(playerId);
+      if (!target) {
+        logger.warn({ payload }, "Season-pass payment for unknown player");
+        return;
+      }
+      const season = await unlockPassPremium(target, arg || undefined);
+      await playerStore.persist(target);
+      logger.info({ playerId, seasonId: season.id }, "Season-pass premium unlocked via Stars");
+      await send(
+        message.chat.id,
+        `مسیر ویژه‌ی گذرنامه‌ی فصل باز شد. پاداش‌های مسیر ویژه را از میدان بگیر!`,
+        mainKeyboard(),
+      );
+    }
+  };
+
   const handleMessage = async (message: TelegramMessage) => {
+    if (message.successful_payment) {
+      await handleSuccessfulPayment(message);
+      return;
+    }
     if (!message.text) return;
     const command = message.text.trim().split(/\s+/, 1)[0].toLowerCase();
     const firstName = message.from?.first_name ?? "دوست حکم‌باز";

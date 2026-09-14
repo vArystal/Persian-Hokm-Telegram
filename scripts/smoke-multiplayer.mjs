@@ -1908,6 +1908,130 @@ checkpoint("Phase 23: Yar fixed-partner system");
   if (reinvite.data?.id) await api(`/partners/invitations/${reinvite.data.id}/decline`, { method: "POST", token: yarB.token });
 }
 
+// --- Phase 24: VIP subscription + Season Pass --------------------------------
+checkpoint("Phase 24: VIP + Season Pass");
+{
+  const passA = { ...await loginGuest("گذرنامه-آ"), name: "گذرنامه-آ" };
+  const passB = { ...await loginGuest("گذرنامه-ب"), name: "گذرنامه-ب" };
+
+  // 1. fresh pass state: zero points, no VIP, premium locked, 18 tiers
+  const fresh = await api("/season-pass", { token: passA.token });
+  if (fresh.status === 200) ok("GET /season-pass responds");
+  else fail("GET /season-pass", JSON.stringify(fresh.data));
+  if (fresh.data?.points === 0 && fresh.data?.vipActive === false && fresh.data?.premiumUnlocked === false)
+    ok("fresh pass: 0 points, no VIP, premium locked");
+  else fail("fresh pass state", JSON.stringify({ points: fresh.data?.points, vip: fresh.data?.vipActive, premium: fresh.data?.premiumUnlocked }));
+  if (Array.isArray(fresh.data?.tiers) && fresh.data.tiers.length === 18) ok("18 pass tiers listed");
+  else fail("pass tier count", `got ${fresh.data?.tiers?.length}`);
+  if (fresh.data?.vipUntil === null && typeof fresh.data?.vipStarsPrice === "number") ok("pass view carries VIP price + null expiry");
+  else fail("pass VIP fields", JSON.stringify({ vipUntil: fresh.data?.vipUntil, price: fresh.data?.vipStarsPrice }));
+
+  // 2. profile exposes the VIP state too
+  const prof = await api("/profile/me", { token: passA.token });
+  if (prof.data?.vipActive === false && prof.data?.vipUntil === null) ok("profile reports vipActive=false, vipUntil=null");
+  else fail("profile VIP fields", JSON.stringify({ vipActive: prof.data?.vipActive, vipUntil: prof.data?.vipUntil }));
+
+  // 3. claim validation: unknown tier + unreachable tier + premium-locked
+  const unknownTier = await api("/season-pass/claim", { method: "POST", token: passA.token, body: { tier: 99, track: "free" } });
+  if (unknownTier.status === 400) ok("claim rejects unknown tier");
+  else fail("claim unknown tier should 400", `got ${unknownTier.status}`);
+  const farTier = await api("/season-pass/claim", { method: "POST", token: passA.token, body: { tier: 18, track: "free" } });
+  if (farTier.status === 400) ok("claim rejects unreachable tier");
+  else fail("claim unreachable tier should 400", `got ${farTier.status}`);
+  const lockedPremium = await api("/season-pass/claim", { method: "POST", token: passA.token, body: { tier: 1, track: "premium" } });
+  if (lockedPremium.status === 403) ok("premium claim without unlock returns 403");
+  else fail("premium claim without unlock should 403", `got ${lockedPremium.status}`);
+
+  // 4. wheel shows the VIP multiplier of 1 for non-VIP
+  const wheelState = await api("/rewards/wheel", { token: passA.token });
+  if (wheelState.data?.vipMultiplier === 1) ok("wheel multiplier is 1 for non-VIP");
+  else fail("wheel multiplier for non-VIP", `got ${wheelState.data?.vipMultiplier}`);
+
+  // 5. admin grants VIP; profile + pass light up, wheel doubles, VIP shop items appear
+  if (adminToken) {
+    const grant = await api(`/admin/players/${passA.player.id}/vip-grant`, { method: "POST", token: adminToken, body: { days: 7 } });
+    if (grant.status === 200 && grant.data?.vipActive === true) ok("admin VIP grant activates the subscription");
+    else fail("admin VIP grant", JSON.stringify(grant.data));
+    const profVip = await api("/profile/me", { token: passA.token });
+    if (profVip.data?.vipActive === true && typeof profVip.data?.vipUntil === "string") ok("profile now reports active VIP with expiry");
+    else fail("profile VIP after grant", JSON.stringify({ vipActive: profVip.data?.vipActive, vipUntil: profVip.data?.vipUntil }));
+    const wheelVip = await api("/rewards/wheel", { token: passA.token });
+    if (wheelVip.data?.vipMultiplier === 2) ok("wheel multiplier is 2 for VIP");
+    else fail("wheel multiplier for VIP", `got ${wheelVip.data?.vipMultiplier}`);
+    const shopVip = await api("/shop/catalog", { token: passA.token });
+    const vipItems = (shopVip.data ?? []).filter((item) => item.vipOnly);
+    if (vipItems.length === 2) ok(`VIP catalog shows ${vipItems.length} exclusive items`);
+    else fail("VIP-only catalog items", `got ${vipItems.length}`);
+    const shopPlain = await api("/shop/catalog", { token: passB.token });
+    if (!(shopPlain.data ?? []).some((item) => item.vipOnly)) ok("non-VIP catalog hides VIP-only items");
+    else fail("non-VIP catalog must hide VIP-only items");
+    const blockedBuy = await api("/shop/items/frame-peacock/purchase", { method: "POST", token: passB.token, body: { currency: "coins" } });
+    if (blockedBuy.status === 403) ok("non-VIP purchase of VIP item returns 403");
+    else fail("non-VIP VIP-item purchase should 403", `got ${blockedBuy.status}`);
+  } else {
+    ok("admin VIP checks skipped (no admin env)");
+  }
+
+  // 6. admin grants premium track; premium claim now works but not twice
+  if (adminToken) {
+    const premGrant = await api(`/admin/players/${passA.player.id}/pass-premium-grant`, { method: "POST", token: adminToken });
+    if (premGrant.status === 200 && premGrant.data?.premiumUnlocked === true) ok("admin premium-track grant accepted");
+    else fail("admin premium grant", JSON.stringify(premGrant.data));
+    const passPremium = await api("/season-pass", { token: passA.token });
+    if (passPremium.data?.premiumUnlocked === true) ok("pass view reports premium unlocked");
+    else fail("premium unlock not visible", JSON.stringify(passPremium.data?.premiumUnlocked));
+
+    // 7. season points: a full unranked 4-seat match pays hand + win/loss points
+    const passC = { ...await loginGuest("گذرنامه-پ"), name: "گذرنامه-پ" };
+    const passD = { ...await loginGuest("گذرنامه-ت"), name: "گذرنامه-ت" };
+    const passSeats = [passA, passB, passC, passD];
+    const passRoom = await api("/rooms", { method: "POST", token: passA.token, body: { name: `میز فصل ${RUN}`, mode: "کلاسیک ۲ در برابر ۲", stake: 0 } });
+    const passRoomId = passRoom.data?.id;
+    for (const seat of passSeats) await api(`/rooms/${passRoomId}/join`, { method: "POST", token: seat.token });
+    for (const seat of passSeats) await api(`/rooms/${passRoomId}/ready`, { method: "POST", token: seat.token, body: { ready: true } });
+    await api(`/rooms/${passRoomId}/start`, { method: "POST", token: passA.token });
+    await playMatch(passRoomId, passSeats);
+    const afterMatch = await api("/season-pass", { token: passA.token });
+    const afterPoints = afterMatch.data?.points ?? 0;
+    if (afterPoints > 0) ok(`season pass earned points from a match (${afterPoints})`);
+    else fail("no season-pass points after a full match", JSON.stringify(afterMatch.data?.points));
+
+    // free tier 1 claim
+    const claimFree = await api("/season-pass/claim", { method: "POST", token: passA.token, body: { tier: 1, track: "free" } });
+    if (claimFree.status === 200 && claimFree.data?.reward?.coins > 0) ok(`free tier 1 claimed (+${claimFree.data.reward.coins} coins)`);
+    else fail("free tier 1 claim", JSON.stringify(claimFree.data));
+    const dupFree = await api("/season-pass/claim", { method: "POST", token: passA.token, body: { tier: 1, track: "free" } });
+    if (dupFree.status === 400) ok("duplicate free claim rejected");
+    else fail("duplicate free claim should 400", `got ${dupFree.status}`);
+    // premium tier 1 claim (player A has premium unlocked by admin)
+    const claimPrem = await api("/season-pass/claim", { method: "POST", token: passA.token, body: { tier: 1, track: "premium" } });
+    if (claimPrem.status === 200) ok(`premium tier 1 claimed (+${claimPrem.data?.reward?.coins ?? 0} coins)`);
+    else fail("premium tier 1 claim", JSON.stringify(claimPrem.data));
+    // player B (no premium) still cannot claim the premium track
+    const bPrem = await api("/season-pass/claim", { method: "POST", token: passB.token, body: { tier: 1, track: "premium" } });
+    if (bPrem.status === 403) ok("non-premium player premium claim returns 403");
+    else fail("non-premium premium claim should 403", `got ${bPrem.status}`);
+    // pass view marks the claims
+    const passAfter = await api("/season-pass", { token: passA.token });
+    const tier1 = (passAfter.data?.tiers ?? [])[0];
+    if (tier1?.freeClaimed === true && tier1?.premiumClaimed === true) ok("tier 1 shows both tracks claimed");
+    else fail("tier 1 claim flags", JSON.stringify(tier1));
+  } else {
+    ok("admin premium / season-points checks skipped (no admin env)");
+  }
+
+  // 8. Stars invoice endpoints need the Telegram bot — expect clean 400s without it,
+  //    and an invoice link with it (payload minted server-side).
+  const vipInvoice = await api("/vip/subscribe", { method: "POST", token: passA.token });
+  if (vipInvoice.status === 200 && typeof vipInvoice.data?.invoiceLink === "string") ok("VIP Stars invoice link created");
+  else if (vipInvoice.status === 400) ok("VIP invoice endpoint degrades to 400 without Telegram config");
+  else fail("VIP invoice endpoint", `got ${vipInvoice.status}: ${JSON.stringify(vipInvoice.data).slice(0, 200)}`);
+  const premInvoice = await api("/season-pass/premium/purchase", { method: "POST", token: passA.token });
+  if (premInvoice.status === 200 && typeof premInvoice.data?.invoiceLink === "string") ok("premium Stars invoice link created");
+  else if (premInvoice.status === 400) ok("premium invoice endpoint degrades to 400 without Telegram config");
+  else fail("premium invoice endpoint", `got ${premInvoice.status}`);
+}
+
 }
 
 // ---------------------------------------------------------------------------

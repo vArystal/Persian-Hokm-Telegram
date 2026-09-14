@@ -23,6 +23,13 @@ export interface PlayerProfile {
   streak: number;
   /** UI language preference (fa = Persian default, en = English) */
   locale: PlayerProfileLocale;
+  /** True while the VIP subscription is active */
+  vipActive: boolean;
+  /**
+     * VIP subscription expiry (ISO instant; null = never subscribed)
+     * @nullable
+     */
+  vipUntil?: string | null;
   /**
      * Equipped card back cosmetic id (null = default skin)
      * @nullable

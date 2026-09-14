@@ -7,6 +7,7 @@
  */
 import { randomInt } from "node:crypto";
 import { referralCodeFor, type Player } from "../auth/players";
+import { vipMultiplierFor } from "./seasonpass";
 import {
   countReferralsByReferrer,
   findReferralByInvitee,
@@ -282,6 +283,8 @@ export type WheelView = {
   lastSpinDate: string;
   nextSpinDate: string;
   prizes: Array<{ coins: number; weight: number }>;
+  /** Phase 24: 2 for active VIP players, 1 otherwise. */
+  vipMultiplier: number;
 };
 
 export async function wheelStateFor(player: Player): Promise<WheelView> {
@@ -297,12 +300,13 @@ export async function wheelStateFor(player: Player): Promise<WheelView> {
     lastSpinDate: last,
     nextSpinDate: last === today ? dayAfter(today) : today,
     prizes: WHEEL_PRIZES.map((prize) => ({ coins: prize.coins, weight: prize.weight })),
+    vipMultiplier: vipMultiplierFor(player),
   };
 }
 
 export async function spinWheel(
   player: Player,
-): Promise<{ prizeCoins: number; coins: number; spinDate: string }> {
+): Promise<{ prizeCoins: number; coins: number; spinDate: string; vipMultiplier: number }> {
   // Hydrate any persisted claim before the synchronous check below.
   if (!wheelHydrated.has(player.id)) {
     const persisted = await findWheelSpin(player.id);
@@ -326,11 +330,14 @@ export async function spinWheel(
       break;
     }
   }
-  player.coins += prize.coins;
-  await recordTransaction(player, "coins", prize.coins, "چرخ شانس روزانه");
-  await saveWheelSpin({ playerId: player.id, spinDate: today, prizeCoins: prize.coins });
+  // Phase 24: VIP doubles the credited prize (the base prize is recorded too).
+  const multiplier = vipMultiplierFor(player);
+  const credited = prize.coins * multiplier;
+  player.coins += credited;
+  await recordTransaction(player, "coins", credited, multiplier > 1 ? "چرخ شانس روزانه (دومیته VIP)" : "چرخ شانس روزانه");
+  await saveWheelSpin({ playerId: player.id, spinDate: today, prizeCoins: credited });
   await saveProfile(player);
-  return { prizeCoins: prize.coins, coins: player.coins, spinDate: today };
+  return { prizeCoins: credited, coins: player.coins, spinDate: today, vipMultiplier: multiplier };
 }
 
 // ---------------------------------------------------------------------------

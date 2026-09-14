@@ -5,7 +5,7 @@ import { Link, Route, Switch, useLocation, useParams, Router as WouterRouter } f
 import {
   Accessibility, ArrowLeft, ArrowRight, ArrowUpLeft, BarChart3, Bell, CalendarDays, Check, ChevronRight, Clock3, UserPlus,
   CircleHelp, Coins, Copy, Dices, Gift, Handshake, Share2, Crown, Eye, Flag, Gem, Home as HomeIcon, Info, LayoutGrid, Medal,
-  MessageCircle, MoreHorizontal, Play, Plus, RefreshCw, Search, Settings, ShieldCheck,
+  MessageCircle, MoreHorizontal, Play, Plus, RefreshCw, Search, Settings, ShieldCheck, Lock,
   ShoppingBag, Spade, Sparkles, Star, Swords, Target, TrendingUp, Trophy, Users, X, Zap,
 } from 'lucide-react';
 import {
@@ -28,6 +28,8 @@ import {
   getGetWeeklyTournamentQueryKey,
   getListMyNotificationsQueryKey,
   useGetWheelState, useSpinWheel, getGetWheelStateQueryKey,
+  useGetSeasonPass, useClaimSeasonPassTier, useSubscribeVip, usePurchaseSeasonPassPremium,
+  getGetSeasonPassQueryKey,
   useGetReferralState, useRedeemReferralCode, getGetReferralStateQueryKey,
   useGetMyPartnership, useInvitePartner, useAcceptPartnerInvitation, useDeclinePartnerInvitation,
   useDissolvePartnership, useListPartnerRankings, getGetMyPartnershipQueryKey, getListPartnerRankingsQueryKey,
@@ -343,6 +345,138 @@ function WheelCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', mes
   );
 }
 
+/** Phase 24 — Season Pass + VIP subscription card. */
+function SeasonPassCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const passQuery = useGetSeasonPass();
+  const claim = useClaimSeasonPassTier();
+  const vipSubscribe = useSubscribeVip();
+  const premiumPurchase = usePurchaseSeasonPassPremium();
+  const pass = passQuery.data;
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: getGetSeasonPassQueryKey() });
+    qc.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
+  };
+  const doClaim = (tier: number, track: 'free' | 'premium') =>
+    claim.mutate(
+      { data: { tier, track } },
+      {
+        onSuccess: (result) => { refresh(); onFeedback('success', result.message); },
+        onError: (error) => onFeedback('error', errorText(error)),
+      },
+    );
+  const openInvoice = (
+    mutate: { mutate: (vars: never, opts: { onSuccess: (result: { invoiceLink: string }) => void; onError: (error: unknown) => void }) => void },
+  ) =>
+    mutate.mutate(undefined as never, {
+      onSuccess: (result) => {
+        if (result.invoiceLink) window.open(result.invoiceLink, '_blank');
+        onFeedback('success', t('pass.invoice_opened'));
+      },
+      onError: (error) => onFeedback('error', errorText(error)),
+    });
+  const progressPct = pass && pass.nextTierThreshold
+    ? Math.min(100, Math.round((pass.points / pass.nextTierThreshold) * 100))
+    : 100;
+  return (
+    <section data-testid="panel-season-pass" className="reveal-5 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5">
+      <div className="mb-4 flex items-start justify-between">
+        <div>
+          <div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(var(--accent))]">{t('pass.eyebrow')}</div>
+          <h2 className="font-display text-2xl">{t('pass.title')}</h2>
+          <div className="mt-1 text-[11px] font-bold text-[hsl(var(--muted-foreground))]">{pass?.seasonTitle}</div>
+        </div>
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]"><Crown size={21} /></div>
+      </div>
+      {passQuery.isLoading || !pass ? <Skeleton className="h-44" /> : (
+        <div className="space-y-4">
+          {/* VIP strip */}
+          <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl p-3 ${pass.vipActive ? 'bg-[hsl(var(--primary)/.14)]' : 'bg-[hsl(var(--muted))]'}`}>
+            <div className="flex items-center gap-2 text-xs font-extrabold">
+              <Crown size={15} className="text-[hsl(var(--primary))]" />
+              {pass.vipActive
+                ? t('pass.vip_active', { date: pass.vipUntil ? new Date(pass.vipUntil).toLocaleDateString() : '—' })
+                : t('pass.vip_pitch')}
+            </div>
+            {!pass.vipActive && (
+              <button
+                data-testid="button-vip-subscribe"
+                onClick={() => openInvoice(vipSubscribe as never)}
+                disabled={vipSubscribe.isPending}
+                className="flex items-center gap-1.5 rounded-lg bg-[hsl(var(--primary))] px-3 py-2 text-[11px] font-extrabold text-[hsl(var(--primary-foreground))] shadow hover:opacity-90 disabled:opacity-60"
+              >
+                <Star size={12} /> {t('pass.vip_cta', { price: pass.vipStarsPrice })}
+              </button>
+            )}
+          </div>
+          {/* Points progress */}
+          <div>
+            <div className="mb-1.5 flex justify-between text-[10px] font-bold text-[hsl(var(--muted-foreground))]">
+              <span>{t('pass.points', { points: formatNumber(pass.points) })}</span>
+              <span>{pass.nextTierThreshold ? t('pass.next', { threshold: formatNumber(pass.nextTierThreshold) }) : t('pass.maxed')}</span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-[hsl(var(--muted))]">
+              <div className="h-full rounded-full bg-[hsl(var(--primary))] transition-all" style={{ width: `${progressPct}%` }} />
+            </div>
+          </div>
+          {/* Premium unlock */}
+          {!pass.premiumUnlocked && (
+            <button
+              data-testid="button-pass-premium"
+              onClick={() => openInvoice(premiumPurchase as never)}
+              disabled={premiumPurchase.isPending}
+              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[hsl(var(--primary)/.4)] bg-[hsl(var(--primary)/.08)] px-3 py-2.5 text-[11px] font-extrabold text-[hsl(var(--primary))] hover:bg-[hsl(var(--primary)/.14)] disabled:opacity-60"
+            >
+              <Sparkles size={13} /> {t('pass.premium_cta', { price: pass.premiumStarsPrice })}
+            </button>
+          )}
+          {/* Tier rows */}
+          <div className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
+            {pass.tiers.map((tier) => {
+              const reached = pass.points >= tier.threshold;
+              return (
+                <div key={tier.tier} className={`flex items-center gap-2 rounded-xl border p-2 ${reached ? 'border-[hsl(var(--primary)/.35)] bg-[hsl(var(--primary)/.06)]' : 'border-[hsl(var(--border))] opacity-70'}`}>
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[hsl(var(--muted))] text-[11px] font-extrabold">{tier.tier}</div>
+                  <div className="flex-1 text-[10px] font-bold text-[hsl(var(--muted-foreground))]">{formatNumber(tier.threshold)} {t('pass.pts')}</div>
+                  {(['free', 'premium'] as const).map((track) => {
+                    const reward = track === 'free' ? tier.free : tier.premium;
+                    const claimed = track === 'free' ? tier.freeClaimed : tier.premiumClaimed;
+                    const premiumLocked = track === 'premium' && !pass.premiumUnlocked;
+                    return (
+                      <div key={track} className="flex items-center gap-1">
+                        <span className="flex items-center gap-1 rounded-lg bg-[hsl(var(--muted))] px-1.5 py-1 text-[10px] font-extrabold">
+                          {reward.coins ? <><Coins size={10} className="text-[hsl(var(--primary))]" />{formatNumber(reward.coins)}</> : null}
+                          {reward.gems ? <><Gem size={10} className="text-[hsl(var(--accent))]" />{formatNumber(reward.gems)}</> : null}
+                        </span>
+                        {claimed ? (
+                          <span className="text-[10px] font-extrabold text-[hsl(var(--muted-foreground))]">{t('pass.claimed')}</span>
+                        ) : premiumLocked ? (
+                          <span className="text-[10px] font-extrabold text-[hsl(var(--muted-foreground))]"><Lock size={10} /></span>
+                        ) : (
+                          <button
+                            data-testid={`button-claim-${tier.tier}-${track}`}
+                            onClick={() => doClaim(tier.tier, track)}
+                            disabled={!reached || claim.isPending}
+                            className="rounded-lg bg-[hsl(var(--primary))] px-2 py-1 text-[10px] font-extrabold text-[hsl(var(--primary-foreground))] disabled:cursor-not-allowed disabled:bg-[hsl(var(--muted))] disabled:text-[hsl(var(--muted-foreground))]"
+                          >
+                            {t('pass.claim')}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+          <div className="text-[10px] leading-relaxed text-[hsl(var(--muted-foreground))]">{t('pass.hint')}</div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** Phase 23 — fixed-partner ("Yar") card: standing partnership for ranked play. */
 function PartnerCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {
   const t = useT();
@@ -563,7 +697,8 @@ function Home() {
         </div>
         <div className="space-y-7">
           <section className="reveal-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5"><div className="mb-5 flex items-start justify-between"><div><div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(var(--accent))]">{t('home.reward_eyebrow')}</div><h2 className="font-display text-2xl">{t('home.reward_title')}</h2></div><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]"><Coins size={21} /></div></div>{rewardQuery.isLoading ? <Skeleton className="h-24" /> : <><div className="mb-4 grid grid-cols-7 gap-1.5">{Array.from({ length: reward?.totalDays ?? 7 }, (_, i) => <div key={i} className={`flex h-9 items-center justify-center rounded-lg text-[10px] font-bold ${i + 1 <= (reward?.day ?? 1) ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]'}`}>{i + 1 === reward?.day && !reward?.claimed ? <Target size={13} /> : formatNumber(i + 1)}</div>)}</div><div className="flex items-center justify-between border-t border-[hsl(var(--border))] pt-4"><div><div className="text-xs text-[hsl(var(--muted-foreground))]">{reward?.claimed ? t('home.reward_claimed') : reward?.label ?? t('home.today_reward')}</div><div className="mt-1 text-sm font-extrabold">{formatNumber(reward?.rewardCoins)} {t('common.coins')} </div></div><button data-testid="button-claim-reward" disabled={reward?.claimed || claimReward.isPending} onClick={claim} className="rounded-xl bg-[hsl(var(--primary))] px-3.5 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:cursor-not-allowed disabled:opacity-45">{reward?.claimed ? t('home.reward_received') : claimReward.isPending ? t('home.reward_claiming') : t('home.reward_claim')}</button></div></>}</section>
-          <WheelCard onFeedback={(kind, message) => setFeedback({ kind, message })} /><section className="reveal-4 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5"><SectionHeader eyebrow={t('common.this_week')} title={t('home.rank_title')} action={<Link href="/rankings" data-testid="link-view-rankings" className="text-xs font-bold text-[hsl(var(--accent))]">{t('home.view_all')}</Link>} /><div className="space-y-1">{rankings.slice(0, 4).map((entry, i) => <RankingRow key={`${entry.rank}-${entry.player}`} entry={entry} highlight={i === 0} />)}{rankingsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-12" />)}</div></section>
+          <WheelCard onFeedback={(kind, message) => setFeedback({ kind, message })} />
+          <SeasonPassCard onFeedback={(kind, message) => setFeedback({ kind, message })} /><section className="reveal-4 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5"><SectionHeader eyebrow={t('common.this_week')} title={t('home.rank_title')} action={<Link href="/rankings" data-testid="link-view-rankings" className="text-xs font-bold text-[hsl(var(--accent))]">{t('home.view_all')}</Link>} /><div className="space-y-1">{rankings.slice(0, 4).map((entry, i) => <RankingRow key={`${entry.rank}-${entry.player}`} entry={entry} highlight={i === 0} />)}{rankingsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-12" />)}</div></section>
         </div>
       </div>
       {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
