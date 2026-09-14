@@ -34,6 +34,7 @@ export const AuthenticateTelegramResponse = zod.object({
   "wins": zod.number().int(),
   "koots": zod.number().int(),
   "streak": zod.number().int(),
+  "locale": zod.enum(['fa', 'en']).describe('UI language preference (fa = Persian default, en = English)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
@@ -71,6 +72,7 @@ export const AuthenticateGuestResponse = zod.object({
   "wins": zod.number().int(),
   "koots": zod.number().int(),
   "streak": zod.number().int(),
+  "locale": zod.enum(['fa', 'en']).describe('UI language preference (fa = Persian default, en = English)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
@@ -98,6 +100,7 @@ export const GetMySessionResponse = zod.object({
   "wins": zod.number().int(),
   "koots": zod.number().int(),
   "streak": zod.number().int(),
+  "locale": zod.enum(['fa', 'en']).describe('UI language preference (fa = Persian default, en = English)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
@@ -315,6 +318,7 @@ export const EquipItemResponse = zod.object({
   "wins": zod.number().int(),
   "koots": zod.number().int(),
   "streak": zod.number().int(),
+  "locale": zod.enum(['fa', 'en']).describe('UI language preference (fa = Persian default, en = English)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
@@ -874,6 +878,37 @@ export const GetMyProfileResponse = zod.object({
   "wins": zod.number().int(),
   "koots": zod.number().int(),
   "streak": zod.number().int(),
+  "locale": zod.enum(['fa', 'en']).describe('UI language preference (fa = Persian default, en = English)'),
+  "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
+  "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
+  "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
+  "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)'),
+  "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)')
+})
+
+
+/**
+ * @summary Update the current player's profile settings (e.g. locale)
+ */
+export const UpdateMyProfileBody = zod.object({
+  "locale": zod.enum(['fa', 'en'])
+})
+
+export const UpdateMyProfileResponse = zod.object({
+  "id": zod.string(),
+  "displayName": zod.string(),
+  "handle": zod.string(),
+  "level": zod.number().int(),
+  "levelTitle": zod.string(),
+  "xp": zod.number().int(),
+  "xpToNext": zod.number().int(),
+  "coins": zod.number().int(),
+  "gems": zod.number().int(),
+  "rating": zod.number().int(),
+  "wins": zod.number().int(),
+  "koots": zod.number().int(),
+  "streak": zod.number().int(),
+  "locale": zod.enum(['fa', 'en']).describe('UI language preference (fa = Persian default, en = English)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
@@ -1820,6 +1855,7 @@ export const GetHealthStatsResponse = zod.object({
   "node": zod.string().optional(),
   "loadavg1": zod.number().optional(),
   "rateLimitProfile": zod.string().optional(),
+  "handsToWin": zod.number().int().optional(),
   "turnTimeoutMs": zod.number().int().optional(),
   "handBreakMs": zod.number().int().optional(),
   "botFillWaitSeconds": zod.number().int().optional(),

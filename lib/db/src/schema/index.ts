@@ -41,6 +41,8 @@ export const playerProfiles = pgTable("player_profiles", {
   partnerHandWins: jsonb("partner_hand_wins"),
   /** Phase 19: stable referral code derived from the player id. */
   referralCode: text("referral_code").notNull().default(""),
+  /** Phase 20: UI language preference (fa default, en). */
+  locale: text("locale").notNull().default("fa"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

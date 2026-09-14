@@ -19,6 +19,7 @@ export interface HealthStats {
   node?: string;
   loadavg1?: number;
   rateLimitProfile?: string;
+  handsToWin?: number;
   turnTimeoutMs?: number;
   handBreakMs?: number;
   botFillWaitSeconds?: number;

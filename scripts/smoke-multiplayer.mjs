@@ -113,6 +113,8 @@ const buildInitData = (user) => {
   return params.toString();
 };
 
+let handsToWin = 7;
+
 async function main() {
 console.log("Phase 3 multiplayer smoke test");
 console.log(`  API: ${API}`);
@@ -123,6 +125,8 @@ console.log(`  API: ${API}`);
   if (profile !== "test") {
     console.log("  note: run with RATE_LIMIT_PROFILE=test for the dedicated test budgets");
   }
+  handsToWin = stats.data?.handsToWin ?? 7;
+  console.log(`  server match length: first to ${handsToWin} hands wins`);
 }
 
 // --- 1. unauthenticated access is rejected -------------------------------
@@ -411,7 +415,7 @@ checkpoint("11. auto-deal + full match to 7 hands");
   if (finalState.status === "پایان بازی" && finalState.matchWinner) {
     const championHands = finalState.handsWon[finalState.matchWinner];
     ok(`match finished: team ${finalState.matchWinner} champion with ${championHands} hands (${finalState.handsWon.blue} - ${finalState.handsWon.red})`);
-    if (championHands === 7) ok("champion reached exactly 7 hands (HANDS_TO_WIN)");
+    if (championHands === handsToWin) ok(`champion reached exactly ${handsToWin} hands (HANDS_TO_WIN)`);
     else fail("champion hands", `${championHands}`);
   } else {
     fail("match did not complete", `status ${finalState.status} · ${JSON.stringify(finalState.handsWon)}`);
@@ -434,7 +438,7 @@ let matchChampion = null;
 
   const history = await api("/matches/history", { token: champion.token });
   const entry = history.data?.matches?.[0];
-  if (history.status === 200 && entry && entry.won === true && entry.handsBlue + entry.handsRed >= 7 && entry.opponents?.length === 2) {
+  if (history.status === 200 && entry && entry.won === true && entry.handsBlue + entry.handsRed >= handsToWin && entry.opponents?.length === 2) {
     ok(`match history recorded (${entry.handsBlue} - ${entry.handsRed} vs ${entry.opponents.join(" و ")})`);
   } else {
     fail("match history", JSON.stringify(history.data?.matches?.[0] ?? history.data));
@@ -534,12 +538,23 @@ checkpoint("11b-2. Phase 18 achievements catalog + new-angle unlocks");
   if (allMatchFirst) ok("matches-1 (grind angle) unlocked for every seated player");
   else fail("matches-1 unlock", JSON.stringify(matchLists.map(({ entry, list }) => ({ who: entry.name, unlocked: (list.data ?? []).find((i) => i.id === "matches-1")?.unlocked }))));
 
-  // partner-5 unlocks for both members of the winning team (7 hands won together)
+  // partner-5 unlocks for both members of the winning team (HANDS_TO_WIN hands won together)
   const partnerList = await api("/profile/achievements", { token: partnerEntry.token });
   const championPartner = (catalog.find((item) => item.id === "partner-5") ?? {});
   const theirPartner = (partnerList.data ?? []).find((item) => item.id === "partner-5") ?? {};
-  if (championPartner.unlocked === true && theirPartner.unlocked === true) ok("partner-5 (partner angle) unlocked for both winning teammates");
-  else fail("partner-5 unlock", `champion=${championPartner.unlocked} partner=${theirPartner.unlocked}`);
+  if (handsToWin >= 5) {
+    if (championPartner.unlocked === true && theirPartner.unlocked === true) ok("partner-5 (partner angle) unlocked for both winning teammates");
+    else fail("partner-5 unlock", `champion=${championPartner.unlocked} partner=${theirPartner.unlocked}`);
+  } else if (
+    championPartner.unlocked === false &&
+    theirPartner.unlocked === false &&
+    championPartner.progress === handsToWin &&
+    theirPartner.progress === handsToWin
+  ) {
+    ok(`partner-5 progress exact at ${handsToWin} hands won together (unlock needs 5)`);
+  } else {
+    fail("partner-5 progress", `champion=${championPartner.progress}/${championPartner.unlocked} partner=${theirPartner.progress}/${theirPartner.unlocked}`);
+  }
 
   // exact counter invariant: hakem-10/hands-50 progress is unclamped here, so
   // Σ hakem assignments must equal the settled hands and hands-50 is 4× that
@@ -548,16 +563,16 @@ checkpoint("11b-2. Phase 18 achievements catalog + new-angle unlocks");
   const handsProgress = matchLists.map(({ list }) => (list.data ?? []).find((item) => item.id === "hands-50")?.progress ?? 0);
   const hakemTotal = hakemProgress.reduce((sum, value) => sum + value, 0);
   const handsTotal = handsProgress.reduce((sum, value) => sum + value, 0);
-  if (settledHands >= 7 && hakemTotal === settledHands) ok(`hakem counters exact across the table (${hakemTotal} assignments over ${settledHands} settled hands)`);
+  if (settledHands >= handsToWin && hakemTotal === settledHands) ok(`hakem counters exact across the table (${hakemTotal} assignments over ${settledHands} settled hands)`);
   else fail("hakem counter totals", `settled=${settledHands} counted=${hakemTotal} per-seat=${JSON.stringify(hakemProgress)}`);
-  if (settledHands >= 7 && handsTotal === settledHands * 4) ok(`hands-50 counters exact (${handsTotal} hand-plays = ${settledHands} × 4 seats)`);
+  if (settledHands >= handsToWin && handsTotal === settledHands * 4) ok(`hands-50 counters exact (${handsTotal} hand-plays = ${settledHands} × 4 seats)`);
   else fail("handsPlayed totals", `settled=${settledHands} total=${handsTotal} per-seat=${JSON.stringify(handsProgress)}`);
   const hakemSeats = hakemProgress.filter((value) => value >= 1).length;
   if (hakemSeats >= 2) ok(`hakem duty reached both teams (${hakemSeats} seats rotated through)`);
   else fail("hakem rotation coverage", JSON.stringify(hakemProgress));
 
   // partner counter visible through the next tier too (champion won ≥7 hands with one partner)
-  if ((catalog.find((item) => item.id === "partner-15")?.progress ?? 0) >= 7) ok("partner-15 progress reflects 7+ hands won together");
+  if ((catalog.find((item) => item.id === "partner-15")?.progress ?? 0) >= handsToWin) ok(`partner-15 progress reflects ${handsToWin}+ hands won together`);
   else fail("partner hand-win counter", JSON.stringify(catalog.find((item) => item.id === "partner-15")));
 
   // rare-hand + seasonal entries are served with sane unlock state (night-owl
@@ -1474,6 +1489,35 @@ checkpoint("Phase 19: referral program");
   } else {
     fail("invitee referral state", JSON.stringify(inviteeState.data));
   }
+}
+
+// --- Phase 20: profile locale — PATCH persists, invalid + anonymous rejected ------
+checkpoint("Phase 20: profile locale");
+{
+  const player = await loginGuest("زبان‌آزما");
+  const before = await api("/profile/me", { token: player.token });
+  if (before.status === 200 && before.data.locale === "fa") ok("fresh profile defaults to fa locale");
+  else fail("profile locale default", JSON.stringify(before.data).slice(0, 120));
+
+  const bad = await api("/profile/me", { method: "PATCH", token: player.token, body: { locale: "es" } });
+  if (bad.status === 400) ok("invalid locale rejected (400)");
+  else fail("invalid locale must be rejected", JSON.stringify(bad.data).slice(0, 120));
+
+  const en = await api("/profile/me", { method: "PATCH", token: player.token, body: { locale: "en" } });
+  if (en.status === 200 && en.data.locale === "en") ok("locale switched to en via PATCH");
+  else fail("locale PATCH", JSON.stringify(en.data).slice(0, 200));
+
+  const reread = await api("/profile/me", { token: player.token });
+  if (reread.data.locale === "en") ok("en locale persists on re-read");
+  else fail("locale must persist", JSON.stringify(reread.data).slice(0, 120));
+
+  const fa = await api("/profile/me", { method: "PATCH", token: player.token, body: { locale: "fa" } });
+  if (fa.status === 200 && fa.data.locale === "fa") ok("locale switched back to fa via PATCH");
+  else fail("locale PATCH fa", JSON.stringify(fa.data).slice(0, 200));
+
+  const anon = await api("/profile/me", { method: "PATCH", body: { locale: "en" } });
+  if (anon.status === 401) ok("unauthenticated PATCH rejected (401)");
+  else fail("unauthenticated PATCH must be 401", JSON.stringify(anon.data).slice(0, 120));
 }
 
 }

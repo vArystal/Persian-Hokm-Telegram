@@ -76,6 +76,7 @@ function freshProfile(id: string, displayName: string, handle: string): Player {
     rankedMatches: 0,
     partnerHandWins: {},
     referralCode: referralCodeFor(id),
+    locale: "fa",
   };
 }
 

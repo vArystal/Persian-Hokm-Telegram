@@ -756,6 +756,29 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PlayerProfile"
+    patch:
+      operationId: updateMyProfile
+      tags: [profile]
+      summary: Update the current player's profile settings (e.g. locale)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileBody"
+      responses:
+        "200":
+          description: Updated player profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerProfile"
+        "400":
+          description: Invalid locale value
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /lobby/summary:
     get:
       operationId: getLobbySummary
@@ -1426,6 +1449,7 @@ components:
         node: { type: string }
         loadavg1: { type: number }
         rateLimitProfile: { type: string }
+        handsToWin: { type: integer }
         turnTimeoutMs: { type: integer }
         handBreakMs: { type: integer }
         botFillWaitSeconds: { type: integer }
@@ -1474,6 +1498,13 @@ components:
       required: [suit]
       properties:
         suit: { type: string, minLength: 1 }
+    UpdateProfileBody:
+      type: object
+      required: [locale]
+      properties:
+        locale:
+          type: string
+          enum: [fa, en]
     PlayerProfile:
       type: object
       required:
@@ -1490,6 +1521,7 @@ components:
         - wins
         - koots
         - streak
+        - locale
       properties:
         id: { type: string }
         displayName: { type: string }
@@ -1504,6 +1536,10 @@ components:
         wins: { type: integer }
         koots: { type: integer }
         streak: { type: integer }
+        locale:
+          type: string
+          enum: [fa, en]
+          description: UI language preference (fa = Persian default, en = English)
         equippedCardBack:
           type: [string, "null"]
           description: Equipped card back cosmetic id (null = default skin)

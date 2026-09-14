@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { PlayerProfileLocale } from './playerProfileLocale';
 
 export interface PlayerProfile {
   id: string;
@@ -20,6 +21,8 @@ export interface PlayerProfile {
   wins: number;
   koots: number;
   streak: number;
+  /** UI language preference (fa = Persian default, en = English) */
+  locale: PlayerProfileLocale;
   /**
      * Equipped card back cosmetic id (null = default skin)
      * @nullable

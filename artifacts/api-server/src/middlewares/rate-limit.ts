@@ -17,7 +17,8 @@ export type LimitName =
   | "quickMatch.join"
   | "tournament.join"
   | "reports.create"
-  | "profile.equip";
+  | "profile.equip"
+  | "profile.update";
 
 export type RateLimitProfile = "production" | "test";
 
@@ -30,6 +31,7 @@ const PRODUCTION_BUDGETS: Record<LimitName, { windowMs: number; max: number }> =
   "tournament.join": { windowMs: 60_000, max: 5 },
   "reports.create": { windowMs: 60_000, max: 10 },
   "profile.equip": { windowMs: 60_000, max: 30 },
+  "profile.update": { windowMs: 60_000, max: 30 },
 };
 
 /**
@@ -47,6 +49,7 @@ const TEST_BUDGETS: Record<LimitName, { windowMs: number; max: number }> = {
   "tournament.join": { windowMs: 60_000, max: 100 },
   "reports.create": { windowMs: 60_000, max: 10 },
   "profile.equip": { windowMs: 60_000, max: 400 },
+  "profile.update": { windowMs: 60_000, max: 400 },
 };
 
 /** The active profile (production unless RATE_LIMIT_PROFILE=test). */

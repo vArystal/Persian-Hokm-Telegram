@@ -43,6 +43,8 @@ export type ProfileSnapshot = {
   partnerHandWins?: Record<string, number> | null;
   /** Phase 19: stable referral code derived from the player id. */
   referralCode?: string;
+  /** Phase 20: UI language preference ("fa" default, "en"). */
+  locale?: string;
 };
 
 export type SessionSnapshot = {
@@ -263,6 +265,7 @@ export async function findProfile(playerId: string): Promise<ProfileSnapshot | n
       rankedMatches: row.rankedMatches ?? 0,
       partnerHandWins: (row.partnerHandWins as Record<string, number> | null) ?? {},
       referralCode: row.referralCode ?? "",
+      locale: row.locale ?? "fa",
     };
   } catch (error) {
     logger.warn({ err: error }, "Profile lookup failed");
@@ -337,6 +340,7 @@ export async function saveProfile(profile: ProfileSnapshot) {
           rankedMatches: profile.rankedMatches ?? 0,
           partnerHandWins: profile.partnerHandWins ?? {},
           referralCode: profile.referralCode ?? "",
+          locale: profile.locale ?? "fa",
           updatedAt: new Date(),
         },
       });

@@ -103,6 +103,7 @@ export interface HealthStats {
   node?: string;
   loadavg1?: number;
   rateLimitProfile?: string;
+  handsToWin?: number;
   turnTimeoutMs?: number;
   handBreakMs?: number;
   botFillWaitSeconds?: number;
@@ -132,6 +133,17 @@ export interface GuestAuthInput {
   displayName: string;
 }
 
+/**
+ * UI language preference (fa = Persian default, en = English)
+ */
+export type PlayerProfileLocale = typeof PlayerProfileLocale[keyof typeof PlayerProfileLocale];
+
+
+export const PlayerProfileLocale = {
+  fa: 'fa',
+  en: 'en',
+} as const;
+
 export interface PlayerProfile {
   id: string;
   displayName: string;
@@ -146,6 +158,8 @@ export interface PlayerProfile {
   wins: number;
   koots: number;
   streak: number;
+  /** UI language preference (fa = Persian default, en = English) */
+  locale: PlayerProfileLocale;
   /**
      * Equipped card back cosmetic id (null = default skin)
      * @nullable
@@ -187,6 +201,18 @@ export interface HeartbeatResult {
 export interface TrumpInput {
   /** @minLength 1 */
   suit: string;
+}
+
+export type UpdateProfileBodyLocale = typeof UpdateProfileBodyLocale[keyof typeof UpdateProfileBodyLocale];
+
+
+export const UpdateProfileBodyLocale = {
+  fa: 'fa',
+  en: 'en',
+} as const;
+
+export interface UpdateProfileBody {
+  locale: UpdateProfileBodyLocale;
 }
 
 export type LobbySummaryFeaturedEvent = {

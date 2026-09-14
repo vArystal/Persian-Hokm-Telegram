@@ -53,6 +53,7 @@ import {
   GetReferralStateResponse,
   GetWheelStateResponse,
   GetMyProfileResponse,
+  UpdateMyProfileBody,
   GetMySessionResponse,
   EquipItemBody,
   EquipItemResponse,
@@ -176,6 +177,7 @@ import {
   restoreMatch,
   viewFor,
   type MatchState,
+  HANDS_TO_WIN,
 } from "../game/matches";
 import {
   activeTimerCounts,
@@ -474,6 +476,7 @@ function profileResponse(player: Player) {
     equippedFrame: player.equippedFrame ?? null,
     equippedChatBubble: player.equippedChatBubble ?? null,
     equippedKootEffect: player.equippedKootEffect ?? null,
+    locale: player.locale ?? "fa",
   });
 }
 
@@ -548,6 +551,21 @@ router.get("/profile/me", requireAuth, (req, res) => {
   const request = req as AuthedRequest;
   res.json(GetMyProfileResponse.parse(profileResponse(request.player!)));
 });
+
+// Phase 20: persist the UI language preference on the profile.
+router.patch(
+  "/profile/me",
+  requireAuth,
+  rateLimit({ name: "profile.update", message: "چند لحظه صبر کن و دوباره امتحان کن." }),
+  async (req, res) => {
+    const request = req as AuthedRequest;
+    const body = UpdateMyProfileBody.parse(req.body);
+    const player = request.player!;
+    player.locale = body.locale;
+    await saveProfile(player);
+    res.json(GetMyProfileResponse.parse(profileResponse(player)));
+  },
+);
 
 router.get("/lobby/summary", requireAuth, (_req, res) => {
   const openRooms = rooms.filter((room) => room.status === "در انتظار").length;
@@ -2255,6 +2273,7 @@ router.get("/health/stats", (_req, res) => {
       activeTurnTimers: activeTimerCounts().turnTimers,
       activeHandTimers: activeTimerCounts().handTimers,
       rateLimitProfile: activeRateLimitProfile(),
+      handsToWin: HANDS_TO_WIN,
       turnTimeoutMs: TURN_TIMEOUT_MS,
       handBreakMs: HAND_BREAK_MS,
       botFillWaitSeconds: BOT_FILL_WAIT_SECONDS,
