@@ -376,6 +376,12 @@ export async function hydratePersistentState() {
   });
   const savedMatches = await hydrateAllMatches<MatchState>();
   for (const match of savedMatches) {
+    // states persisted by older builds lack the phase-16/17 seat fields;
+    // normalize so snapshots and turn timers never trip over them
+    for (const seat of match.players ?? []) {
+      seat.isBot ??= false;
+      seat.disconnectedAt ??= null;
+    }
     restoreMatch(match);
     logger.info({ tableId: match.id, status: match.status }, "Restored persisted match");
     if (match.status === "پایان دست" && !match.matchWinner) scheduleNextHand(match.id);
@@ -413,6 +419,8 @@ function matchOfPlayer(playerId: string): MatchState | undefined {
 function roomSnapshot(room: Room): Room {
   return {
     ...room,
+    botFill: room.botFill ?? null,
+    botFillCooldownUntil: room.botFillCooldownUntil ?? null,
     members: room.members.map((member) => ({
       ...member,
       connected: isOnline(member.playerId),

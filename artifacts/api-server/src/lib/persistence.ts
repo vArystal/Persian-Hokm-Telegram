@@ -59,6 +59,9 @@ export type RoomSnapshot = {
   maxPlayers: number;
   status: string;
   createdAt: string;
+  /** Bot-fill proposal state (null = none); proposals never survive restarts. */
+  botFill: { proposedAt: string; votes: Record<string, boolean> } | null;
+  botFillCooldownUntil: string | null;
   members: RoomMemberSnapshot[];
 };
 
@@ -448,6 +451,9 @@ export async function hydrateRooms<T extends RoomSnapshot>(fallback: T[]): Promi
           maxPlayers: room.maxPlayers,
           status: room.status,
           createdAt: room.createdAt.toISOString(),
+          // bot-fill proposals never survive a restart; keep the Room shape valid
+          botFill: null,
+          botFillCooldownUntil: null,
           members: members
             .sort((a, b) => a.seat - b.seat)
             .map((member) => ({
