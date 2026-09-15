@@ -69,10 +69,16 @@ export function attachTableStream(
     }
   }, HEARTBEAT_MS);
 
+  let cleanedUp = false;
   const cleanup = () => {
+    // P29 fix: a heartbeat write-error and the res close event can both fire;
+    // the second run used to closeConnection twice and could evict a *new*
+    // subscriber set from the map, killing broadcasts for the rebuilt table.
+    if (cleanedUp) return;
+    cleanedUp = true;
     clearInterval(heartbeat);
     set!.delete(subscriber);
-    if (set!.size === 0) tableSubscribers.delete(tableId);
+    if (set!.size === 0 && tableSubscribers.get(tableId) === set) tableSubscribers.delete(tableId);
     closeConnection(playerId, connectionKey);
     onClose(playerId);
   };
@@ -127,10 +133,14 @@ export function attachRoomStream(
     }
   }, HEARTBEAT_MS);
 
+  let cleanedUp = false;
   const cleanup = () => {
+    // P29 fix: same double-fire guard as the table stream.
+    if (cleanedUp) return;
+    cleanedUp = true;
     clearInterval(heartbeat);
     set!.delete(subscriber);
-    if (set!.size === 0) roomSubscribers.delete(roomId);
+    if (set!.size === 0 && roomSubscribers.get(roomId) === set) roomSubscribers.delete(roomId);
     closeConnection(playerId, connectionKey);
   };
 

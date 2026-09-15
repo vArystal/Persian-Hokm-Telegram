@@ -416,51 +416,59 @@ export async function redeemReferral(
     createdAt: new Date().toISOString(),
   };
   referralsCache.set(player.id, draft);
-  const persisted = await findReferralByInvitee(player.id);
-  if (persisted) {
-    throw new Error("هر بازیکن فقط یک بار می‌تواند کد معرفی بخورد.");
-  }
+  try {
+    const persisted = await findReferralByInvitee(player.id);
+    if (persisted) {
+      throw new Error("هر بازیکن فقط یک بار می‌تواند کد معرفی بخورد.");
+    }
 
-  let referrer: Player | null = null;
-  const inMemory = players.find((candidate) => !candidate.isBot && candidate.referralCode === code);
-  if (inMemory) referrer = inMemory;
-  else referrer = await findReferrer(code);
-  if (!referrer || referrer.isBot) {
-    throw new Error("چنین کد معرفی‌ای پیدا نشد.");
-  }
+    let referrer: Player | null = null;
+    const inMemory = players.find((candidate) => !candidate.isBot && candidate.referralCode === code);
+    if (inMemory) referrer = inMemory;
+    else referrer = await findReferrer(code);
+    if (!referrer || referrer.isBot) {
+      throw new Error("چنین کد معرفی‌ای پیدا نشد.");
+    }
 
-  draft.referrerId = referrer.id;
-  player.coins += REFERRAL_INVITEE_COINS;
-  await recordTransaction(player, "coins", REFERRAL_INVITEE_COINS, "پاداش کد معرفی دوست");
-  referrer.coins += REFERRAL_REFERRER_COINS;
-  await recordTransaction(referrer, "coins", REFERRAL_REFERRER_COINS, "معرفی بازیکن جدید");
-  await saveReferral({ ...draft });
+    draft.referrerId = referrer.id;
+    player.coins += REFERRAL_INVITEE_COINS;
+    await recordTransaction(player, "coins", REFERRAL_INVITEE_COINS, "پاداش کد معرفی دوست");
+    referrer.coins += REFERRAL_REFERRER_COINS;
+    await recordTransaction(referrer, "coins", REFERRAL_REFERRER_COINS, "معرفی بازیکن جدید");
+    await saveReferral({ ...draft });
 
-  const referralCount = await countReferralsOf(referrer.id);
-  const milestone = REFERRAL_MILESTONES.find((entry) => entry.count === referralCount);
-  let milestoneBonusCoins = 0;
-  if (milestone) {
-    milestoneBonusCoins = milestone.bonusCoins;
-    referrer.coins += milestone.bonusCoins;
-    await recordTransaction(
-      referrer,
-      "coins",
-      milestone.bonusCoins,
-      `پاداش ${referralCount} معرفی موفق`,
+    const referralCount = await countReferralsOf(referrer.id);
+    const milestone = REFERRAL_MILESTONES.find((entry) => entry.count === referralCount);
+    let milestoneBonusCoins = 0;
+    if (milestone) {
+      milestoneBonusCoins = milestone.bonusCoins;
+      referrer.coins += milestone.bonusCoins;
+      await recordTransaction(
+        referrer,
+        "coins",
+        milestone.bonusCoins,
+        `پاداش ${referralCount} معرفی موفق`,
+      );
+    }
+    await saveProfile(player);
+    await saveProfile(referrer);
+    await notify(
+      referrer.id,
+      "referral",
+      "معرفی موفق!",
+      `${player.displayName} با کد تو به بازی پیوست — ${REFERRAL_REFERRER_COINS} سکه گرفتی.`,
     );
+    return {
+      myCoins: player.coins,
+      inviterDisplayName: referrer.displayName,
+      referralCount,
+      milestoneBonusCoins,
+    };
+  } catch (error) {
+    // P29 fix: a failed validation (wrong code, already referred) used to
+    // leave the draft cached forever, permanently blocking this invitee
+    // from redeeming — even with a corrected code.
+    if (referralsCache.get(player.id) === draft) referralsCache.delete(player.id);
+    throw error;
   }
-  await saveProfile(player);
-  await saveProfile(referrer);
-  await notify(
-    referrer.id,
-    "referral",
-    "معرفی موفق!",
-    `${player.displayName} با کد تو به بازی پیوست — ${REFERRAL_REFERRER_COINS} سکه گرفتی.`,
-  );
-  return {
-    myCoins: player.coins,
-    inviterDisplayName: referrer.displayName,
-    referralCount,
-    milestoneBonusCoins,
-  };
 }

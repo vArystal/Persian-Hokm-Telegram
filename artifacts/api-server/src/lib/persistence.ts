@@ -389,6 +389,10 @@ export async function saveProfile(profile: ProfileSnapshot) {
           trumpHandWins: profile.trumpHandWins ?? {},
           referralCode: profile.referralCode ?? "",
           locale: profile.locale ?? "fa",
+          // P29 fix: vipUntil was missing from the conflict-update set, so any
+          // profile UPDATE after a VIP purchase silently dropped the paid
+          // subscription on restart (the insert path was fine).
+          vipUntil: profile.vipUntil ?? null,
           updatedAt: new Date(),
         },
       });

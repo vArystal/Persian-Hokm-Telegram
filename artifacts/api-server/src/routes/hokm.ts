@@ -799,11 +799,17 @@ router.post("/rooms/:roomId/ready", requireAuth, async (req, res) => {
  * ready. Throws PlayError on stake problems.
  */
 async function startRoomMatch(room: Room): Promise<void> {
+  // P29 fix: claim the room synchronously. A double-tapped /start (or /start
+  // racing the unanimous bot-fill approval) used to debit every member's
+  // stake twice because this function had no status guard.
+  if (room.status !== "در انتظار" && room.status !== "آماده‌ی شروع") return;
+  room.status = "در حال بازی";
   if (room.stake > 0) {
     for (const member of room.members) {
       const seated = await playerStore.get(member.playerId);
       if (!seated || seated.isBot) continue;
       if (seated.coins < room.stake) {
+        room.status = "در انتظار"; // release the claim so the room stays startable
         throw new PlayError("سکه کافی برای شرط این میز نداری.", 400);
       }
     }
@@ -836,7 +842,6 @@ async function startRoomMatch(room: Room): Promise<void> {
   }
   putMatch(match);
   armTurnTimer(match);
-  room.status = "در حال بازی";
   room.botFill = null;
   room.botFillCooldownUntil = null;
   await persistRoom(room);
@@ -1782,6 +1787,11 @@ router.get("/shop/catalog", requireAuth, async (req, res) => {
   );
 });
 
+// P29 fix: the owned-check is async, so a double-click used to slip a second
+// debit through before the first purchase finished. One purchase per player
+// at a time, in-process.
+const purchaseInFlight = new Set<string>();
+
 router.post("/shop/items/:itemId/purchase", requireAuth, rateLimit({ name: "shop.purchase", message: "خریدهایت زیاد سریع است؛ کمی صبر کن." }), async (req, res) => {
   const request = req as AuthedRequest;
   const params = PurchaseShopItemParams.parse(req.params);
@@ -1792,42 +1802,51 @@ router.post("/shop/items/:itemId/purchase", requireAuth, rateLimit({ name: "shop
     return;
   }
   const player = request.player!;
-  // Phase 24: VIP-exclusive items cannot be bought without an active VIP.
-  if (item.vipOnly && !isVipActive(player)) {
-    res.status(403).json({ error: "این آیتم فقط برای اعضای VIP است." });
+  if (purchaseInFlight.has(player.id)) {
+    res.status(400).json({ error: "خرید در حال انجام است؛ کمی صبر کن." });
     return;
   }
-  const owned = await ownedItems(player.id);
-  if (owned.has(item.id)) {
-    res.status(400).json({ error: "Item already owned" });
-    return;
+  purchaseInFlight.add(player.id);
+  try {
+    // Phase 24: VIP-exclusive items cannot be bought without an active VIP.
+    if (item.vipOnly && !isVipActive(player)) {
+      res.status(403).json({ error: "این آیتم فقط برای اعضای VIP است." });
+      return;
+    }
+    const owned = await ownedItems(player.id);
+    if (owned.has(item.id)) {
+      res.status(400).json({ error: "Item already owned" });
+      return;
+    }
+    if (body.currency !== item.currency) {
+      res.status(400).json({ error: "Use the currency shown for this item" });
+      return;
+    }
+    if (body.currency === "coins" && player.coins < item.price) {
+      res.status(400).json({ error: "Not enough coins" });
+      return;
+    }
+    if (body.currency === "gems" && player.gems < item.price) {
+      res.status(400).json({ error: "Not enough gems" });
+      return;
+    }
+    if (body.currency === "coins") player.coins -= item.price;
+    if (body.currency === "gems") player.gems -= item.price;
+    await recordTransaction(player, item.currency === "coins" ? "coins" : "gems", -item.price, `خرید ${item.name}`);
+    owned.add(item.id);
+    await saveInventoryItem(player.id, item.id);
+    await saveProfile(player);
+    res.json(
+        PurchaseShopItemResponse.parse({
+          item: { ...item, owned: true },
+          coins: player.coins,
+          gems: player.gems,
+          message: `آیتم «${item.name}» به کلکسیون شما اضافه شد.`,
+        }),
+    );
+  } finally {
+    purchaseInFlight.delete(player.id);
   }
-  if (body.currency !== item.currency) {
-    res.status(400).json({ error: "Use the currency shown for this item" });
-    return;
-  }
-  if (body.currency === "coins" && player.coins < item.price) {
-    res.status(400).json({ error: "Not enough coins" });
-    return;
-  }
-  if (body.currency === "gems" && player.gems < item.price) {
-    res.status(400).json({ error: "Not enough gems" });
-    return;
-  }
-  if (body.currency === "coins") player.coins -= item.price;
-  if (body.currency === "gems") player.gems -= item.price;
-  await recordTransaction(player, item.currency === "coins" ? "coins" : "gems", -item.price, `خرید ${item.name}`);
-  owned.add(item.id);
-  await saveInventoryItem(player.id, item.id);
-  await saveProfile(player);
-  res.json(
-    PurchaseShopItemResponse.parse({
-      item: { ...item, owned: true },
-      coins: player.coins,
-      gems: player.gems,
-      message: `آیتم «${item.name}» به کلکسیون شما اضافه شد.`,
-    }),
-  );
 });
 
 // --- Equipped cosmetics ------------------------------------------------------
