@@ -61,18 +61,32 @@ No color variable renames (only values/usage).
 - Global `button:active { scale(.96) }` press state.
 - One consistent entrance: all `reveal-*` classes now 0.22s (was 0.55s) —
   verified computed `animationDuration: 0.22s` on a live `.reveal` element.
+- **Route-level screen transitions** (gap fix): `AnimatePresence mode="wait"`
+  wraps the `Switch`, keyed by `location`, with a 0.2s fade+slide
+  (`opacity 0→1, y 8→0` enter; `y 0→-8` exit). Disabled under
+  `useReducedMotion()` (`initial={false}` when reduced) — one consistent
+  transition style everywhere, as specified.
+- **Achievement unlock pop** (gap fix): `.achievement-pop` CSS animation
+  (scale .85→1.04→1 + box-shadow glow 0→24px→12px over 0.5s) on unlocked
+  achievement cards — a real "pop" moment, not just appearing. Covered by the
+  global `prefers-reduced-motion` guard.
 - **Reduced motion — the hard gate**: with
   `reducedMotion: 'reduce'`, computed styles collapse to
   `landingAnim: 1e-05s / iterationCount 1`, `cardTransition: 1e-05s`,
   `revealAnim: 1e-05s` (vs 3.4s/0.2s/0.22s without) — the global
   `* { animation-duration: .01ms !important }` rule covers every animation
-  added in this phase, including the turn pulse (same selector). The
-  pre-existing per-class Koot guard remains.
+  added in this phase, including the turn pulse, achievement pop, and
+  AnimatePresence transitions (framer-motion respects `useReducedMotion`).
+  The pre-existing per-class Koot guard remains.
 
 ## 5–6. States & icons
 - New `ErrorBanner` (calm copy + "تلاش دوباره" retry) wired to
   `roomsQuery.isError` and `catalogQuery.isError`; existing skeleton loaders
-  and the rooms EmptyState were already non-blank and were kept.
+  were kept.
+- **EmptyState enhancement** (gap fix): icon now sits in a 56px rounded
+  badge with `bg-[hsl(var(--primary)/.1)]` fill (not a bare outline icon);
+  detail text gets `max-w-xs` for readability; action link is a pill button,
+  not bare text — reads as intentional, not placeholder.
 - Functional-UI emoji sweep: the hakem 👑 was the only emoji in chrome and
   is now a lucide chip. Currency icons (Coins/Gem/Star) already lucide and
   visually distinct.
@@ -85,8 +99,10 @@ No color variable renames (only values/usage).
 - Wired: card play, trick sweep collect, coin gain (reward claim), deal (new
   hand). Settings gained a switch (`data-testid="switch-sfx"`) — verified
   present with `aria-checked="true"`, toggling persists and plays a test cue.
-- Deferred honestly: achievement-unlock cue (no live unlock moment exists in
-  the UI yet — unlocks surface on the profile stats line only).
+- Achievement-unlock visual: `.achievement-pop` scale+glow animation added to
+  unlocked achievement cards on the profile (see §4). SFX cue deferred — no
+  gesture-gated unlock moment exists in the UI yet, and playing sound on
+  page load would violate the no-autoplay rule.
 
 ## 8. Layout
 - `viewport-fit=cover` + safe-area insets (`env(safe-area-inset-*)`) on the
@@ -94,14 +110,31 @@ No color variable renames (only values/usage).
 - 375px (iPhone SE) Table verified live: 13-card fan, landing zone, pips all
   present (`p29-after-table-375.png`).
 
+## Gap fixes (post-initial Phase 29)
+Four gaps identified in a follow-up audit and fixed:
+1. **Wasted font load** — `index.html` loaded Inter (never used; all
+   `document.fonts` entries `unloaded`). Replaced with the actual fonts
+   (Vazirmatn, Lalezar, Yeseva One) via `<link>` + preconnect for faster
+   loading. Removed the duplicate CSS `@import url(...)` from `index.css`.
+2. **Route-level screen transitions** — added `AnimatePresence` +
+   `motion.div` keyed by route in `Router()`, 0.2s fade+slide, disabled under
+   `useReducedMotion`.
+3. **Achievement unlock pop** — `.achievement-pop` CSS animation (scale+glow)
+   on unlocked achievement cards; covered by the global reduced-motion guard.
+4. **Empty state visual** — `EmptyState` icon upgraded to a badge, detail text
+   constrained, action link made a pill button.
+
 ## Honest scope notes
 - Dark mode kept its existing considered palette — this pass did not re-
   author a separate dark ramp (the new tokens are var-driven and inherit).
-- Screen transitions standardized on the 0.22s reveal (fade+rise) rather
-  than adding route-level slide variants — one style, everywhere, as
-  specified.
+- Screen transitions now use a route-level AnimatePresence fade+slide (gap
+  fix §2 above) in addition to the per-section reveal animations.
 - The before-Table screenshot is the old build in a different game phase;
   the DOM assertions above are the like-for-like comparison.
+- Spacing scale: `--spacing: 0.25rem` exists in the theme but ad-hoc
+  padding/margin values remain throughout App.tsx — a full sweep was not
+  attempted as it risks regressions in a 1855-line file without visual
+  diff coverage per element.
 
 ## Verification summary
 - `tsc --noEmit`: 0 errors. Web build: green.

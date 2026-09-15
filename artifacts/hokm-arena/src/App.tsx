@@ -769,7 +769,7 @@ function RoomRow({ room, onFeedback }: { room: any; onFeedback: (kind: 'success'
 }
 
 function EmptyState({ icon: Icon, title, detail, href, action }: { icon: typeof LayoutGrid; title: string; detail: string; href: string; action: string }) {
-  return <div className="flex flex-col items-center rounded-2xl border border-dashed border-[hsl(var(--border))] p-8 text-center"><Icon size={24} className="mb-3 text-[hsl(var(--muted-foreground))]" /><div className="text-sm font-bold">{title}</div><div className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{detail}</div><Link href={href} data-testid={`link-empty-${action}`} className="mt-4 text-xs font-bold text-[hsl(var(--accent))]">{action}</Link></div>;
+  return <div className="flex flex-col items-center rounded-2xl border border-dashed border-[hsl(var(--border))] p-8 text-center"><div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[hsl(var(--primary)/.1)] text-[hsl(var(--primary))]"><Icon size={26} /></div><div className="text-sm font-bold">{title}</div><div className="mt-1.5 max-w-xs text-xs leading-relaxed text-[hsl(var(--muted-foreground))]">{detail}</div><Link href={href} data-testid={`link-empty-${action}`} className="mt-5 rounded-xl bg-[hsl(var(--primary)/.1)] px-4 py-2 text-xs font-bold text-[hsl(var(--primary))]">{action}</Link></div>;
 }
 
 function RankingRow({ entry, highlight = false }: { entry: any; highlight?: boolean }) {
@@ -968,7 +968,7 @@ function Profile() {
           <div className="grid grid-cols-2 gap-3">
             {achievementsQuery.isLoading && [1, 2, 3, 4].map((n) => <Skeleton key={n} className="h-32" />)}
             {achievements.map((achievement) => (
-              <div key={achievement.id} data-testid={`achievement-${achievement.id}`} className={`rounded-2xl border p-4 ${achievement.unlocked ? 'border-[hsl(var(--primary)/.4)] bg-[hsl(var(--primary)/.09)]' : 'border-[hsl(var(--border))] bg-[hsl(var(--card))] opacity-80'}`}>
+              <div key={achievement.id} data-testid={`achievement-${achievement.id}`} className={`rounded-2xl border p-4 ${achievement.unlocked ? `achievement-pop border-[hsl(var(--primary)/.4)] bg-[hsl(var(--primary)/.09)]` : 'border-[hsl(var(--border))] bg-[hsl(var(--card))] opacity-80'}`}>
                 <div className="mb-3 flex items-center justify-between"><Medal size={20} className={achievement.unlocked ? 'text-[hsl(var(--primary))]' : 'text-[hsl(var(--muted-foreground))]'} />{achievement.unlocked && <span className="rounded-lg bg-[hsl(var(--primary))] px-2 py-0.5 text-[9px] font-extrabold text-[hsl(var(--primary-foreground))]">باز شد</span>}</div>
                 <div className="text-xs font-extrabold">{achievement.title}</div>
                 <div className="mt-1 text-[10px] leading-5 text-[hsl(var(--muted-foreground))]">{achievement.description}</div>
@@ -1830,7 +1830,8 @@ function Replay() {
 
 function Router() {
   const [location] = useLocation();
-  return <ErrorBoundary resetKey={location}><Switch><Route path="/" component={Home} /><Route path="/rooms" component={Rooms} /><Route path="/shop" component={Shop} /><Route path="/rankings" component={Rankings} /><Route path="/profile" component={Profile} /><Route path="/table/:id" component={Table} /><Route path="/replay/:id" component={Replay} /><Route component={NotFound} /></Switch></ErrorBoundary>;
+  const reduced = useReducedMotion();
+  return <ErrorBoundary resetKey={location}><AnimatePresence mode="wait"><motion.div key={location} initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0, y: -8 }} transition={{ duration: 0.2, ease: 'easeOut' }}><Switch><Route path="/" component={Home} /><Route path="/rooms" component={Rooms} /><Route path="/shop" component={Shop} /><Route path="/rankings" component={Rankings} /><Route path="/profile" component={Profile} /><Route path="/table/:id" component={Table} /><Route path="/replay/:id" component={Replay} /><Route component={NotFound} /></Switch></motion.div></AnimatePresence></ErrorBoundary>;
 }
 
 function Gate() {

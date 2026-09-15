@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Lalezar&family=Vazirmatn:wght@400;500;600;700;800&family=Yeseva+One&display=swap');
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @plugin "@tailwindcss/typography";
@@ -664,6 +663,13 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 .pip-on-accent { background: hsl(var(--accent)); }
 /* Hakem badge: a real crown chip, not an emoji */
 .hakem-badge { display: inline-flex; align-items: center; gap: 2px; padding: 2px 6px; border-radius: 8px; background: linear-gradient(135deg, hsl(41 88% 56%), hsl(41 92% 46%)); color: #2a1d05; box-shadow: 0 2px 6px hsl(41 88% 40% / .5); }
+/* Achievement unlock: a real pop moment — scale + glow, not just appearing */
+.achievement-pop { animation: achievement-pop .5s cubic-bezier(.2,.9,.3,1.3) both; }
+@keyframes achievement-pop {
+  0% { opacity: 0; transform: scale(.85); box-shadow: 0 0 0 0 hsl(var(--primary) / 0); }
+  60% { transform: scale(1.04); box-shadow: 0 0 24px 4px hsl(var(--primary) / .35); }
+  100% { opacity: 1; transform: scale(1); box-shadow: 0 0 12px 1px hsl(var(--primary) / .12); }
+}
 /* Button press: physical, not just a color change */
 button:not(:disabled):active { transform: scale(.96); }
 /* Safe-area insets for notched devices */
