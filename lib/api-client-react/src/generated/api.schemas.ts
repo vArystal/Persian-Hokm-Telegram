@@ -110,6 +110,7 @@ export interface HealthStats {
   reconnectGraceSeconds?: number;
   botMoveDelayMs?: number;
   sweepIntervalMs?: number;
+  achievementsCount?: number;
 }
 
 export interface HealthStatus {
@@ -207,6 +208,12 @@ export interface PlayerProfile {
      * @nullable
      */
   equippedBanner?: string | null;
+  /** Phase 27 — number of achievement definitions this player has unlocked */
+  achievementsUnlocked: number;
+  /** Phase 27 — size of the full achievement catalog */
+  achievementsTotal: number;
+  /** Phase 27 — collection completion, 0–100 rounded to one decimal */
+  achievementsPercent: number;
 }
 
 export interface AuthSession {

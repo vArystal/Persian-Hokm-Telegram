@@ -45,6 +45,15 @@ export type ProfileSnapshot = {
   rankedMatches?: number;
   /** playerId -> hands won together as teammates (null on old rows). */
   partnerHandWins?: Record<string, number> | null;
+  /** Phase 27 achievement counters (0/absent on pre-Phase-27 rows). */
+  handsWon?: number;
+  hakemWins?: number;
+  tricksPlayed?: number;
+  quickPhrasesSent?: number;
+  /** suit -> times declared as hakem (null on old rows). */
+  trumpDeclarations?: Record<string, number> | null;
+  /** suit -> hands won with that trump (null on old rows). */
+  trumpHandWins?: Record<string, number> | null;
   /** Phase 19: stable referral code derived from the player id. */
   referralCode?: string;
   /** Phase 20: UI language preference ("fa" default, "en"). */
@@ -285,6 +294,12 @@ export async function findProfile(playerId: string): Promise<ProfileSnapshot | n
       stakeWins: row.stakeWins ?? 0,
       rankedMatches: row.rankedMatches ?? 0,
       partnerHandWins: (row.partnerHandWins as Record<string, number> | null) ?? {},
+      handsWon: row.handsWon ?? 0,
+      hakemWins: row.hakemWins ?? 0,
+      tricksPlayed: row.tricksPlayed ?? 0,
+      quickPhrasesSent: row.quickPhrasesSent ?? 0,
+      trumpDeclarations: (row.trumpDeclarations as Record<string, number> | null) ?? {},
+      trumpHandWins: (row.trumpHandWins as Record<string, number> | null) ?? {},
       referralCode: row.referralCode ?? "",
       locale: row.locale ?? "fa",
       vipUntil: row.vipUntil ?? null,
@@ -303,6 +318,8 @@ export async function listPersistedProfiles(): Promise<ProfileSnapshot[]> {
       ...row,
       banned: Boolean(row.banned),
       partnerHandWins: (row.partnerHandWins as Record<string, number> | null) ?? {},
+      trumpDeclarations: (row.trumpDeclarations as Record<string, number> | null) ?? {},
+      trumpHandWins: (row.trumpHandWins as Record<string, number> | null) ?? {},
     }));
   } catch (error) {
     logger.warn({ err: error }, "Profile listing failed");
@@ -364,6 +381,12 @@ export async function saveProfile(profile: ProfileSnapshot) {
           stakeWins: profile.stakeWins ?? 0,
           rankedMatches: profile.rankedMatches ?? 0,
           partnerHandWins: profile.partnerHandWins ?? {},
+          handsWon: profile.handsWon ?? 0,
+          hakemWins: profile.hakemWins ?? 0,
+          tricksPlayed: profile.tricksPlayed ?? 0,
+          quickPhrasesSent: profile.quickPhrasesSent ?? 0,
+          trumpDeclarations: profile.trumpDeclarations ?? {},
+          trumpHandWins: profile.trumpHandWins ?? {},
           referralCode: profile.referralCode ?? "",
           locale: profile.locale ?? "fa",
           updatedAt: new Date(),

@@ -26,4 +26,5 @@ export interface HealthStats {
   reconnectGraceSeconds?: number;
   botMoveDelayMs?: number;
   sweepIntervalMs?: number;
+  achievementsCount?: number;
 }

@@ -43,6 +43,15 @@ export const playerProfiles = pgTable("player_profiles", {
   rankedMatches: integer("ranked_matches").notNull().default(0),
   /** playerId -> hands won together as teammates. */
   partnerHandWins: jsonb("partner_hand_wins"),
+  /** Phase 27 achievement counters. */
+  handsWon: integer("hands_won").notNull().default(0),
+  hakemWins: integer("hakem_wins").notNull().default(0),
+  tricksPlayed: integer("tricks_played").notNull().default(0),
+  quickPhrasesSent: integer("quick_phrases_sent").notNull().default(0),
+  /** suit -> times the player declared that suit as hakem. */
+  trumpDeclarations: jsonb("trump_declarations"),
+  /** suit -> hands won while that suit was trump. */
+  trumpHandWins: jsonb("trump_hand_wins"),
   /** Phase 19: stable referral code derived from the player id. */
   referralCode: text("referral_code").notNull().default(""),
   /** Phase 20: UI language preference (fa default, en). */

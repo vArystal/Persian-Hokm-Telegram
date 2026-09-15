@@ -6,7 +6,7 @@
  * configured, following the same pattern as the rest of the persistence layer.
  */
 import type { Player } from "../auth/players";
-import { recordTransaction } from "./economy";
+import { recordTransaction, currentSeason } from "./economy";
 import {
   deleteFriend,
   findWeeklyMissionProgress,
@@ -17,6 +17,8 @@ import {
   listFriendIds,
   listInventory,
   listMatchRecords,
+  countReferralsByReferrer,
+  listPassClaims,
   listNotifications as listPersistedNotifications,
   markNotificationsRead as persistMarkRead,
   saveAchievement,
@@ -49,10 +51,16 @@ export type AchievementDef = {
     | "nightHands" | "morningHands"
     | "roomsCreated" | "stakeWins" | "rankedMatches"
     | "partnerHandWins" | "coins" | "rating"
-    | "seasonalYalda" | "seasonalNowruz";
+    | "seasonalYalda" | "seasonalNowruz"
+    // Phase 27 expansion
+    | "handsWon" | "hakemWins" | "tricksPlayed" | "quickPhrasesSent"
+    | "trumpDel" | "trumpKhesht" | "trumpPik" | "trumpGishniz"
+    | "trumpWinDel" | "trumpWinKhesht" | "trumpWinPik" | "trumpWinGishniz"
+    | "referrals" | "passClaims"
+    | "seasonalSpring" | "seasonalSummer" | "seasonalAutumn" | "seasonalWinter";
 };
 
-export const ACHIEVEMENTS: AchievementDef[] = [
+const BASE_ACHIEVEMENTS: AchievementDef[] = [
   { id: "first-win", title: "نخستین شاه‌کاری", description: "اولین بازی کامل (۷ دست) را ببر", rewardCoins: 500, target: 1, metric: "wins" },
   { id: "wins-10", title: "ده‌بردی", description: "مجموعاً ۱۰ بازی کامل ببر", rewardCoins: 700, target: 10, metric: "wins" },
   { id: "wins-25", title: "بیست‌وپنج", description: "مجموعاً ۲۵ بازی کامل ببر", rewardCoins: 1200, target: 25, metric: "wins" },
@@ -114,6 +122,118 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: "ranked-10", title: "رقابتی‌کار", description: "۱۰ بازی رتبه‌دار بازی کن", rewardCoins: 700, target: 10, metric: "rankedMatches" },
 ];
 
+// ---------------------------------------------------------------------------
+// Phase 27: systematic variants. Instead of hand-authoring 200 unique ideas,
+// dense tier ladders over existing metrics + per-suit trump families +
+// per-season families expand the catalog past 200 definitions.
+// ---------------------------------------------------------------------------
+
+const faNum = (value: number): string => value.toLocaleString("fa-IR");
+
+type TierFamily = {
+  metric: AchievementDef["metric"];
+  prefix: string;
+  label: string;
+  action: string;
+  baseReward: number;
+  targets: number[];
+};
+
+const TIER_FAMILIES: TierFamily[] = [
+  { metric: "wins", prefix: "wins", label: "برد", action: "بازی کامل ببر", baseReward: 500, targets: [150, 200, 250, 300, 500, 750, 1000] },
+  { metric: "handsPlayed", prefix: "hands", label: "دست", action: "دست بازی کن", baseReward: 250, targets: [500, 1500, 2500, 5000, 7500, 10000] },
+  { metric: "handsWon", prefix: "hands-won", label: "دستِ برده", action: "دست ببر", baseReward: 300, targets: [25, 100, 250, 500, 1000, 2500, 5000] },
+  { metric: "matchesPlayed", prefix: "matches", label: "بازیِ کامل", action: "بازی کامل انجام بده", baseReward: 450, targets: [250, 500, 1000, 2000] },
+  { metric: "hakemCount", prefix: "hakem", label: "حاکمی", action: "دست حاکم باش", baseReward: 300, targets: [100, 250, 500, 1000] },
+  { metric: "bestHakemStreak", prefix: "hakem-streak", label: "حاکمِ پیاپی", action: "دست پشت سر هم حاکم باش", baseReward: 400, targets: [3, 5, 10, 20] },
+  { metric: "hakemWins", prefix: "hakem-win", label: "حکمِ برنده", action: "دستِ حاکمی ببر", baseReward: 350, targets: [25, 50, 100, 250] },
+  { metric: "streak", prefix: "streak", label: "بردِ پیاپی", action: "برد پشت سر هم بگیر", baseReward: 300, targets: [15, 20, 30, 50] },
+  { metric: "koots", prefix: "koot", label: "کوت", action: "بار حریف را کوت کن", baseReward: 500, targets: [25, 50, 100, 250] },
+  { metric: "level", prefix: "level", label: "سطح", action: "به این سطح برس", baseReward: 400, targets: [50, 75, 100, 150] },
+  { metric: "rating", prefix: "rating", label: "امتیاز", action: "به این امتیاز برس", baseReward: 300, targets: [1800, 2000, 2200, 2500] },
+  { metric: "chatMessages", prefix: "chat", label: "پیام", action: "پیام در چت میز بفرست", baseReward: 250, targets: [500, 1000, 2500, 5000] },
+  { metric: "friends", prefix: "friends", label: "دوست", action: "دوست اضافه کن", baseReward: 300, targets: [25, 50, 100, 200] },
+  { metric: "quickJoins", prefix: "quick", label: "صفوِ سریع", action: "بار وارد صف بازی سریع شو", baseReward: 250, targets: [25, 50, 100, 250] },
+  { metric: "quickPhrasesSent", prefix: "phrases", label: "جملهِ سریع", action: "جملهِ سریع در چت بفرست", baseReward: 150, targets: [10, 50, 250] },
+  { metric: "collector", prefix: "collector", label: "آیتم", action: "آیتم از فروشگاه خرید", baseReward: 250, targets: [25, 50, 75, 100] },
+  { metric: "roomsCreated", prefix: "host", label: "میزِ چیده", action: "میز بچین", baseReward: 250, targets: [50, 100, 250, 500] },
+  { metric: "stakeWins", prefix: "stake", label: "شرطِ برده", action: "بازی شرطّدار ببر", baseReward: 300, targets: [25, 50, 100, 250] },
+  { metric: "rankedMatches", prefix: "ranked", label: "بازیِ رتبهّدار", action: "بازی رتبهّدار بازی کن", baseReward: 300, targets: [25, 50, 100, 250, 500] },
+  { metric: "perfectHands", prefix: "perfect", label: "دستِ بیّنقص", action: "دست را ۷ذ0 ببر", baseReward: 500, targets: [15, 30, 50, 100] },
+  { metric: "perfectHakemHands", prefix: "perfect-hakem", label: "حکمِ بیّنقص", action: "دستِ حاکمی را ۷ذ0 ببر", baseReward: 500, targets: [10, 25, 50, 100] },
+  { metric: "comebackWins", prefix: "comeback", label: "بازگشت", action: "بازی را از ۳ذ0 عقب ببر", baseReward: 400, targets: [10, 25, 50, 100] },
+  { metric: "kootLosses", prefix: "kooted", label: "کوتّشده", action: "بار کوت شو", baseReward: 100, targets: [10, 25, 50, 100] },
+  { metric: "partnerHandWins", prefix: "partner", label: "همّدستی", action: "دست با یک همّبازی ببر", baseReward: 250, targets: [75, 150, 300, 500] },
+  { metric: "tricksPlayed", prefix: "tricks", label: "بیلِ بازی", action: "بیل بازی کن", baseReward: 200, targets: [500, 2500, 10000, 25000] },
+  { metric: "nightHands", prefix: "night", label: "دستِ شب", action: "دست در دل شب بازی کن", baseReward: 200, targets: [10, 50, 100] },
+  { metric: "morningHands", prefix: "morning", label: "دستِ سحر", action: "دست سپیدهّدم بازی کن", baseReward: 200, targets: [10, 50, 100] },
+  { metric: "referrals", prefix: "referrals", label: "دعوت", action: "بازیکن به میدان دعوت کن", baseReward: 400, targets: [3, 10, 25] },
+  { metric: "passClaims", prefix: "pass", label: "جایزهِ گذر", action: "جایزه از گذر فصل بردار", baseReward: 300, targets: [5, 10, 18] },
+  { metric: "coins", prefix: "coins", label: "سکه", action: "سکه یکّجا داشته باش", baseReward: 400, targets: [10000, 25000, 50000] },
+];
+
+const SUIT_FAMILIES: Array<{
+  key: string;
+  fa: string;
+  metric: AchievementDef["metric"];
+  winMetric: AchievementDef["metric"];
+}> = [
+  { key: "del", fa: "دل", metric: "trumpDel", winMetric: "trumpWinDel" },
+  { key: "khesht", fa: "خشت", metric: "trumpKhesht", winMetric: "trumpWinKhesht" },
+  { key: "pik", fa: "پیک", metric: "trumpPik", winMetric: "trumpWinPik" },
+  { key: "gishniz", fa: "گشنیز", metric: "trumpGishniz", winMetric: "trumpWinGishniz" },
+];
+
+const VARIANT_DEFS: AchievementDef[] = [
+  // tier ladders: id <prefix>-<target>, title «<n> <label>»
+  ...TIER_FAMILIES.flatMap((family) =>
+    family.targets.map((target, index) => ({
+      id: `${family.prefix}-${target}`,
+      title: `${faNum(target)} ${family.label}`,
+      description: `مجموعاً ${faNum(target)} ${family.action}`,
+      rewardCoins: Math.min(5000, family.baseReward * (index + 1)),
+      target,
+      metric: family.metric,
+    })),
+  ),
+  // per-suit trump declarations (hakem picks the suit)
+  ...SUIT_FAMILIES.flatMap((suit) =>
+    [5, 25, 100].map((target, index) => ({
+      id: `trump-${suit.key}-${target}`,
+      title: `حکمِ ${suit.fa}`,
+      description: `${faNum(target)} بار ${suit.fa} را حکم کن`,
+      rewardCoins: Math.min(5000, 300 * (index + 1)),
+      target,
+      metric: suit.metric,
+    })),
+  ),
+  // per-suit trump hand wins
+  ...SUIT_FAMILIES.flatMap((suit) =>
+    [10, 50, 200].map((target, index) => ({
+      id: `trump-win-${suit.key}-${target}`,
+      title: `برنده با ${suit.fa}`,
+      description: `${faNum(target)} دست با حکمِ ${suit.fa} ببر`,
+      rewardCoins: Math.min(5000, 350 * (index + 1)),
+      target,
+      metric: suit.winMetric,
+    })),
+  ),
+  // per-season families (Tehran calendar, approximate Gregorian months)
+  { id: "season-spring", title: "باغِ بهار", description: "در بهار دستی بازی کن", rewardCoins: 400, target: 1, metric: "seasonalSpring" },
+  { id: "season-summer", title: "تابستانّکَش", description: "در تابستان دستی بازی کن", rewardCoins: 400, target: 1, metric: "seasonalSummer" },
+  { id: "season-autumn", title: "پاییزپُس", description: "در پاییز دستی بازی کن", rewardCoins: 400, target: 1, metric: "seasonalAutumn" },
+  { id: "season-winter", title: "زمستانّنشین", description: "در زمستان دستی بازی کن", rewardCoins: 400, target: 1, metric: "seasonalWinter" },
+];
+
+export const ACHIEVEMENTS: AchievementDef[] = [...BASE_ACHIEVEMENTS, ...VARIANT_DEFS];
+
+// A duplicate id would silently double-unlock rewards — fail fast instead.
+if (new Set(ACHIEVEMENTS.map((def) => def.id)).size !== ACHIEVEMENTS.length) {
+  const seen = new Set<string>();
+  const dupes = ACHIEVEMENTS.filter((def) => (seen.has(def.id) ? true : (seen.add(def.id), false))).map((def) => def.id);
+  throw new Error(`duplicate achievement ids: ${dupes.join(", ")}`);
+}
+
 const unlockedCache = new Map<string, Map<string, string>>();
 
 async function achievementCache(playerId: string): Promise<Map<string, string>> {
@@ -138,6 +258,19 @@ export async function achievementsFor(player: Player): Promise<Array<Achievement
       progress: Math.min(def.target, progressByMetric[def.metric] ?? 0),
     };
   });
+}
+
+/** Phase 27: collection % for the profile card — cheap, no metric
+ * evaluation needed because unlock state is exactly the persisted cache. */
+export async function achievementStats(playerId: string): Promise<{ unlocked: number; total: number; percent: number }> {
+  const cache = await achievementCache(playerId);
+  const total = ACHIEVEMENTS.length;
+  const unlocked = cache.size;
+  return {
+    unlocked,
+    total,
+    percent: total === 0 ? 0 : Math.round((unlocked / total) * 1000) / 10,
+  };
 }
 
 /** Tehran wall-clock helpers (Phase 18 seasonal & time-of-day achievements). */
@@ -203,6 +336,25 @@ async function currentMetrics(
     // Seasonal progress is only visible during the window itself
     seasonalYalda: isYaldaWeek(clock) ? 1 : 0,
     seasonalNowruz: isNowruzWeek(clock) ? 1 : 0,
+    // Phase 27 counters
+    handsWon: player.handsWon ?? 0,
+    hakemWins: player.hakemWins ?? 0,
+    tricksPlayed: player.tricksPlayed ?? 0,
+    quickPhrasesSent: player.quickPhrasesSent ?? 0,
+    trumpDel: player.trumpDeclarations?.["دل"] ?? 0,
+    trumpKhesht: player.trumpDeclarations?.["خشت"] ?? 0,
+    trumpPik: player.trumpDeclarations?.["پیک"] ?? 0,
+    trumpGishniz: player.trumpDeclarations?.["گشنیز"] ?? 0,
+    trumpWinDel: player.trumpHandWins?.["دل"] ?? 0,
+    trumpWinKhesht: player.trumpHandWins?.["خشت"] ?? 0,
+    trumpWinPik: player.trumpHandWins?.["پیک"] ?? 0,
+    trumpWinGishniz: player.trumpHandWins?.["گشنیز"] ?? 0,
+    referrals: await countReferralsByReferrer(player.id),
+    passClaims: (await listPassClaims(player.id, currentSeason().id)).length,
+    seasonalSpring: clock.month >= 3 && clock.month <= 5 ? 1 : 0,
+    seasonalSummer: clock.month >= 6 && clock.month <= 8 ? 1 : 0,
+    seasonalAutumn: clock.month >= 9 && clock.month <= 11 ? 1 : 0,
+    seasonalWinter: clock.month === 12 || clock.month <= 2 ? 1 : 0,
   };
 }
 

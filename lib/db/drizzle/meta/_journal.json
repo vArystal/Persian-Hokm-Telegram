@@ -64,6 +64,13 @@
       "when": 1789420800005,
       "tag": "0008_p26_cosmetics",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1789455702556,
+      "tag": "0009_p27_achievements",
+      "breakpoints": true
     }
   ]
 }

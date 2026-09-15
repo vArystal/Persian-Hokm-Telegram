@@ -510,8 +510,8 @@ checkpoint("11b-2. Phase 18 achievements catalog + new-angle unlocks");
   const catalog = championList.data ?? [];
 
   // catalog check — the Phase 18 expansion: 8 original + 42 new definitions
-  if (championList.status === 200 && catalog.length === 50) ok(`achievements catalog expanded to ${catalog.length} definitions`);
-  else fail("achievements catalog count", `expected 50 definitions, got ${catalog.length}`);
+  if (championList.status === 200 && catalog.length === 201) ok(`achievements catalog expanded to ${catalog.length} definitions`);
+  else fail("achievements catalog count", `expected 201 definitions, got ${catalog.length}`);
   const expectedNew = [
     "hakem-first", "hakem-10", "hakem-25", "hakem-50",
     "partner-5", "partner-15", "partner-40",
@@ -582,6 +582,79 @@ checkpoint("11b-2. Phase 18 achievements catalog + new-angle unlocks");
   const sane = conditional.every((item) => item && typeof item.unlocked === "boolean" && item.progress <= item.target && item.unlocked === item.progress >= item.target);
   if (sane) ok(`rare-hand/seasonal entries served with consistent unlock state (${conditional.filter((i) => i.unlocked).length} unlocked)`);
   else fail("conditional entries catalog", JSON.stringify(conditional.map((i) => ({ id: i?.id, unlocked: i?.unlocked, progress: i?.progress, target: i?.target }))));
+}
+
+// --- 11b-3. Phase 27: systematic variants (201 catalog) + collection % -------------
+checkpoint("11b-3. Phase 27 achievements: 201-definition catalog + collection %");
+{
+  const stats27 = await api("/health/stats");
+  const catalog27Res = await api("/profile/achievements", { token: matchChampion.token });
+  const catalog27 = catalog27Res.data ?? [];
+  if (catalog27Res.status === 200 && catalog27.length === 201 && catalog27.length === stats27.data.achievementsCount) ok(`achievement catalog matches the Phase 27 total (${catalog27.length} definitions; health/stats agrees)`);
+  else fail("Phase 27 catalog count", `expected 201, catalog=${catalog27.length} healthStats=${stats27.data.achievementsCount}`);
+
+  // variant families present: tier ladders, per-suit trump, per-season
+  const expectedVariants = [
+    "wins-150", "hands-won-25", "hakem-streak-3", "hakem-win-25", "tricks-500", "phrases-10",
+    "referrals-3", "pass-5", "coins-10000", "morning-10",
+    "trump-del-5", "trump-khesht-25", "trump-pik-100", "trump-gishniz-5",
+    "trump-win-del-10", "trump-win-khesht-50", "trump-win-pik-200", "trump-win-gishniz-10",
+    "season-spring", "season-summer", "season-autumn", "season-winter",
+  ];
+  const missingVariants = expectedVariants.filter((id) => !catalog27.some((item) => item.id === id));
+  if (missingVariants.length === 0) ok(`all ${expectedVariants.length} spot-checked variant ids present (tier / per-suit trump / per-season families)`);
+  else fail("variant definitions missing", missingVariants.join(", "));
+
+  // generated shape: Persian-numeral titles + scaled rewards
+  const tierEntry = catalog27.find((item) => item.id === "wins-150");
+  if (tierEntry && tierEntry.title === "\u06f1\u06f5\u06f0 \u0628\u0631\u062f" && tierEntry.rewardCoins === 500) ok(`tier variants generated with Persian titles (\u06f1\u06f5\u06f0 \u0628\u0631\u062f, +${tierEntry.rewardCoins})`);
+  else fail("tier variant generation", JSON.stringify(tierEntry));
+
+  // per-season achievement unlocked for every match player (Tehran month)
+  const tehranMonth = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tehran", month: "numeric" }).format(new Date()));
+  const seasonId = tehranMonth >= 3 && tehranMonth <= 5 ? "season-spring" : tehranMonth >= 6 && tehranMonth <= 8 ? "season-summer" : tehranMonth >= 9 && tehranMonth <= 11 ? "season-autumn" : "season-winter";
+  const lists27 = await Promise.all(players.map(async (entry) => ({ entry, list: await api("/profile/achievements", { token: entry.token }) })));
+  const seasonUnlocked = lists27.every(({ list }) => (list.data ?? []).find((item) => item.id === seasonId)?.unlocked === true);
+  if (seasonUnlocked) ok(`per-season achievement unlocked for every match player (${seasonId})`);
+  else fail("season achievement unlock", JSON.stringify(lists27.map(({ entry, list }) => ({ who: entry.name, unlocked: (list.data ?? []).find((i) => i.id === seasonId)?.unlocked }))));
+
+  // counter invariants: one trump declaration per settled hand, exact across the table
+  const settledHands27 = (matchState.handsWon?.blue ?? 0) + (matchState.handsWon?.red ?? 0);
+  const declProgress = lists27.map(({ list }) => ["trump-del-5", "trump-khesht-5", "trump-pik-5", "trump-gishniz-5"].reduce((sum, id) => sum + ((list.data ?? []).find((item) => item.id === id)?.progress ?? 0), 0));
+  const declTotal = declProgress.reduce((sum, value) => sum + value, 0);
+  if (settledHands27 >= handsToWin && declTotal === settledHands27) ok(`trump declarations exact across the table (${declTotal} = ${settledHands27} settled hands)`);
+  else fail("trump declaration totals", `settled=${settledHands27} counted=${declTotal} per-seat=${JSON.stringify(declProgress)}`);
+
+  // handsWon: each settled hand produces exactly 2 hand-wins (the winning pair)
+  const wonProgress = lists27.map(({ list }) => (list.data ?? []).find((item) => item.id === "hands-won-25")?.progress ?? 0);
+  const wonTotal = wonProgress.reduce((sum, value) => sum + value, 0);
+  if (settledHands27 >= handsToWin && wonTotal === settledHands27 * 2) ok(`handsWon counters exact (${wonTotal} = ${settledHands27} hands \u00d7 2 winners)`);
+  else fail("handsWon totals", `settled=${settledHands27} total=${wonTotal} per-seat=${JSON.stringify(wonProgress)}`);
+
+  // per-suit trump wins sum to the same total
+  const suitWinProgress = lists27.map(({ list }) => ["trump-win-del-10", "trump-win-khesht-10", "trump-win-pik-10", "trump-win-gishniz-10"].reduce((sum, id) => sum + ((list.data ?? []).find((item) => item.id === id)?.progress ?? 0), 0));
+  const suitWinTotal = suitWinProgress.reduce((sum, value) => sum + value, 0);
+  if (settledHands27 >= handsToWin && suitWinTotal === settledHands27 * 2) ok(`per-suit trump win counters exact (${suitWinTotal} = ${settledHands27} \u00d7 2)`);
+  else fail("trump suit win totals", `settled=${settledHands27} total=${suitWinTotal} per-seat=${JSON.stringify(suitWinProgress)}`);
+
+  // tricksPlayed: every settled hand is 13 tricks for each seated player
+  const trickProgress = lists27.map(({ list }) => (list.data ?? []).find((item) => item.id === "tricks-500")?.progress ?? 0);
+  const trickOk = trickProgress.length === players.length && trickProgress.every((value) => value === settledHands27 * 13);
+  if (trickOk && settledHands27 >= handsToWin) ok(`tricksPlayed counters exact (${settledHands27} hands \u00d7 13 tricks per seat)`);
+  else fail("tricksPlayed totals", `per-seat=${JSON.stringify(trickProgress)} expected=${settledHands27 * 13}`);
+
+  // collection % on the profile: unlocked/total from the catalog, percent to one decimal
+  const championUnlocked = catalog27.filter((item) => item.unlocked === true).length;
+  const profile27 = await api("/profile/me", { token: matchChampion.token });
+  const p27 = profile27.data ?? {};
+  const expectedPercent = Math.round((championUnlocked / catalog27.length) * 1000) / 10;
+  if (profile27.status === 200 && p27.achievementsTotal === catalog27.length && p27.achievementsUnlocked === championUnlocked && p27.achievementsPercent === expectedPercent) ok(`collection % exact on the profile: ${p27.achievementsUnlocked}/${p27.achievementsTotal} = ${p27.achievementsPercent}\u066a`);
+  else fail("collection %", `unlocked=${p27.achievementsUnlocked} (catalog says ${championUnlocked}) total=${p27.achievementsTotal} percent=${p27.achievementsPercent} expected=${expectedPercent}`);
+
+  // the auth/me session payload carries the same collection block
+  const me27 = await api("/auth/me", { token: matchChampion.token });
+  if (me27.status === 200 && me27.data.achievementsUnlocked === championUnlocked && me27.data.achievementsTotal === 201) ok("collection % also served on /auth/me");
+  else fail("auth/me collection block", JSON.stringify({ unlocked: me27.data?.achievementsUnlocked, total: me27.data?.achievementsTotal }));
 }
 
 // --- 11c. leave + room cleanup at پایان بازی ---------------------------------------

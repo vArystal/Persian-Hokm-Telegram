@@ -44,7 +44,10 @@ export const AuthenticateTelegramResponse = zod.object({
   "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)'),
   "equippedTableProp": zod.string().nullish().describe('Phase 26 — equipped table prop decoration id (null = none)'),
   "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — equipped quick-phrase pack id (null = no picker)'),
-  "equippedBanner": zod.string().nullish().describe('Phase 26 — equipped profile banner id (null = default)')
+  "equippedBanner": zod.string().nullish().describe('Phase 26 — equipped profile banner id (null = default)'),
+  "achievementsUnlocked": zod.number().int().describe('Phase 27 — number of achievement definitions this player has unlocked'),
+  "achievementsTotal": zod.number().int().describe('Phase 27 — size of the full achievement catalog'),
+  "achievementsPercent": zod.number().describe('Phase 27 — collection completion, 0–100 rounded to one decimal')
 }),
   "isGuest": zod.boolean()
 })
@@ -87,7 +90,10 @@ export const AuthenticateGuestResponse = zod.object({
   "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)'),
   "equippedTableProp": zod.string().nullish().describe('Phase 26 — equipped table prop decoration id (null = none)'),
   "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — equipped quick-phrase pack id (null = no picker)'),
-  "equippedBanner": zod.string().nullish().describe('Phase 26 — equipped profile banner id (null = default)')
+  "equippedBanner": zod.string().nullish().describe('Phase 26 — equipped profile banner id (null = default)'),
+  "achievementsUnlocked": zod.number().int().describe('Phase 27 — number of achievement definitions this player has unlocked'),
+  "achievementsTotal": zod.number().int().describe('Phase 27 — size of the full achievement catalog'),
+  "achievementsPercent": zod.number().describe('Phase 27 — collection completion, 0–100 rounded to one decimal')
 }),
   "isGuest": zod.boolean()
 })
@@ -120,7 +126,10 @@ export const GetMySessionResponse = zod.object({
   "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)'),
   "equippedTableProp": zod.string().nullish().describe('Phase 26 — equipped table prop decoration id (null = none)'),
   "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — equipped quick-phrase pack id (null = no picker)'),
-  "equippedBanner": zod.string().nullish().describe('Phase 26 — equipped profile banner id (null = default)')
+  "equippedBanner": zod.string().nullish().describe('Phase 26 — equipped profile banner id (null = default)'),
+  "achievementsUnlocked": zod.number().int().describe('Phase 27 — number of achievement definitions this player has unlocked'),
+  "achievementsTotal": zod.number().int().describe('Phase 27 — size of the full achievement catalog'),
+  "achievementsPercent": zod.number().describe('Phase 27 — collection completion, 0–100 rounded to one decimal')
 })
 
 
@@ -357,7 +366,10 @@ export const EquipItemResponse = zod.object({
   "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)'),
   "equippedTableProp": zod.string().nullish().describe('Phase 26 — equipped table prop decoration id (null = none)'),
   "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — equipped quick-phrase pack id (null = no picker)'),
-  "equippedBanner": zod.string().nullish().describe('Phase 26 — equipped profile banner id (null = default)')
+  "equippedBanner": zod.string().nullish().describe('Phase 26 — equipped profile banner id (null = default)'),
+  "achievementsUnlocked": zod.number().int().describe('Phase 27 — number of achievement definitions this player has unlocked'),
+  "achievementsTotal": zod.number().int().describe('Phase 27 — size of the full achievement catalog'),
+  "achievementsPercent": zod.number().describe('Phase 27 — collection completion, 0–100 rounded to one decimal')
 })
 
 
@@ -1211,7 +1223,10 @@ export const GetMyProfileResponse = zod.object({
   "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)'),
   "equippedTableProp": zod.string().nullish().describe('Phase 26 — equipped table prop decoration id (null = none)'),
   "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — equipped quick-phrase pack id (null = no picker)'),
-  "equippedBanner": zod.string().nullish().describe('Phase 26 — equipped profile banner id (null = default)')
+  "equippedBanner": zod.string().nullish().describe('Phase 26 — equipped profile banner id (null = default)'),
+  "achievementsUnlocked": zod.number().int().describe('Phase 27 — number of achievement definitions this player has unlocked'),
+  "achievementsTotal": zod.number().int().describe('Phase 27 — size of the full achievement catalog'),
+  "achievementsPercent": zod.number().describe('Phase 27 — collection completion, 0–100 rounded to one decimal')
 })
 
 
@@ -1246,7 +1261,10 @@ export const UpdateMyProfileResponse = zod.object({
   "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)'),
   "equippedTableProp": zod.string().nullish().describe('Phase 26 — equipped table prop decoration id (null = none)'),
   "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — equipped quick-phrase pack id (null = no picker)'),
-  "equippedBanner": zod.string().nullish().describe('Phase 26 — equipped profile banner id (null = default)')
+  "equippedBanner": zod.string().nullish().describe('Phase 26 — equipped profile banner id (null = default)'),
+  "achievementsUnlocked": zod.number().int().describe('Phase 27 — number of achievement definitions this player has unlocked'),
+  "achievementsTotal": zod.number().int().describe('Phase 27 — size of the full achievement catalog'),
+  "achievementsPercent": zod.number().describe('Phase 27 — collection completion, 0–100 rounded to one decimal')
 })
 
 
@@ -2345,7 +2363,8 @@ export const GetHealthStatsResponse = zod.object({
   "botFillWaitSeconds": zod.number().int().optional(),
   "reconnectGraceSeconds": zod.number().int().optional(),
   "botMoveDelayMs": zod.number().int().optional(),
-  "sweepIntervalMs": zod.number().int().optional()
+  "sweepIntervalMs": zod.number().int().optional(),
+  "achievementsCount": zod.number().int().optional()
 })
 
 

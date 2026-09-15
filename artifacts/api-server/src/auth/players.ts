@@ -75,6 +75,13 @@ function freshProfile(id: string, displayName: string, handle: string): Player {
     stakeWins: 0,
     rankedMatches: 0,
     partnerHandWins: {},
+    // Phase 27 achievement counters
+    handsWon: 0,
+    hakemWins: 0,
+    tricksPlayed: 0,
+    quickPhrasesSent: 0,
+    trumpDeclarations: {},
+    trumpHandWins: {},
     referralCode: referralCodeFor(id),
     locale: "fa",
     vipUntil: null,
@@ -91,8 +98,14 @@ export class PlayerStore {
 
   /** Phase 18: counter fields are newer than some DB rows — never let a
    * missing/null value reach game logic. */
-  private normalizeCounters<T extends { partnerHandWins?: Record<string, number> | null }>(profile: T): T {
+  private normalizeCounters<T extends {
+    partnerHandWins?: Record<string, number> | null;
+    trumpDeclarations?: Record<string, number> | null;
+    trumpHandWins?: Record<string, number> | null;
+  }>(profile: T): T {
     profile.partnerHandWins = profile.partnerHandWins ?? {};
+    profile.trumpDeclarations = profile.trumpDeclarations ?? {};
+    profile.trumpHandWins = profile.trumpHandWins ?? {};
     return profile;
   }
 

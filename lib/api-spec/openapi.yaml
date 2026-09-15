@@ -1787,6 +1787,7 @@ components:
         reconnectGraceSeconds: { type: integer }
         botMoveDelayMs: { type: integer }
         sweepIntervalMs: { type: integer }
+        achievementsCount: { type: integer }
     HealthStatus:
       type: object
       properties:
@@ -1902,6 +1903,9 @@ components:
         - streak
         - locale
         - vipActive
+        - achievementsUnlocked
+        - achievementsTotal
+        - achievementsPercent
       properties:
         id: { type: string }
         displayName: { type: string }
@@ -1950,6 +1954,15 @@ components:
         equippedBanner:
           type: [string, "null"]
           description: Phase 26 — equipped profile banner id (null = default)
+        achievementsUnlocked:
+          type: integer
+          description: Phase 27 — number of achievement definitions this player has unlocked
+        achievementsTotal:
+          type: integer
+          description: Phase 27 — size of the full achievement catalog
+        achievementsPercent:
+          type: number
+          description: Phase 27 — collection completion, 0–100 rounded to one decimal
     LobbySummary:
       type: object
       required:

@@ -248,6 +248,8 @@ import {
   TURN_TIMEOUT_MS,
 } from "../game/timers";
 import {
+  ACHIEVEMENTS,
+  achievementStats,
   achievementsFor,
   addFriendFor,
   findMatchRecord,
@@ -540,7 +542,8 @@ async function persistRoom(room: Room) {
   await saveRoom(roomSnapshot(room));
 }
 
-function profileResponse(player: Player) {
+async function profileResponse(player: Player) {
+  const achievements = await achievementStats(player.id);
   return GetMyProfileResponse.parse({
     id: player.id,
     displayName: player.displayName,
@@ -566,6 +569,9 @@ function profileResponse(player: Player) {
     locale: player.locale ?? "fa",
     vipActive: isVipActive(player),
     vipUntil: player.vipUntil ?? null,
+    achievementsUnlocked: achievements.unlocked,
+    achievementsTotal: achievements.total,
+    achievementsPercent: achievements.percent,
   });
 }
 
@@ -580,7 +586,7 @@ async function openSession(res: Response, player: Player, isGuest: boolean) {
   });
   res.json({
     token,
-    player: profileResponse(player),
+    player: await profileResponse(player),
     isGuest,
   });
 }
@@ -624,7 +630,7 @@ router.post("/auth/guest", async (req, res) => {
 router.get("/auth/me", requireAuth, async (req, res) => {
   const request = req as AuthedRequest;
   await touchSession(request.session!.jti);
-  res.json(GetMySessionResponse.parse(profileResponse(request.player!)));
+  res.json(GetMySessionResponse.parse(await profileResponse(request.player!)));
 });
 
 router.post("/auth/heartbeat", requireAuth, async (req, res) => {
@@ -636,9 +642,9 @@ router.post("/auth/heartbeat", requireAuth, async (req, res) => {
 
 // --- Profile & lobby ------------------------------------------------------
 
-router.get("/profile/me", requireAuth, (req, res) => {
+router.get("/profile/me", requireAuth, async (req, res) => {
   const request = req as AuthedRequest;
-  res.json(GetMyProfileResponse.parse(profileResponse(request.player!)));
+  res.json(GetMyProfileResponse.parse(await profileResponse(request.player!)));
 });
 
 // Phase 20: persist the UI language preference on the profile.
@@ -652,7 +658,7 @@ router.patch(
     const player = request.player!;
     player.locale = body.locale;
     await saveProfile(player);
-    res.json(GetMyProfileResponse.parse(profileResponse(player)));
+    res.json(GetMyProfileResponse.parse(await profileResponse(player)));
   },
 );
 
@@ -1520,7 +1526,7 @@ router.post("/tables/:tableId/play", requireAuth, async (req, res) => {
   res.json(GetTableStateResponse.parse(viewFor(match, player.id, isOnline)));
 });
 
-router.post("/tables/:tableId/trump", requireAuth, (req, res) => {
+router.post("/tables/:tableId/trump", requireAuth, async (req, res) => {
   const request = req as AuthedRequest;
   const params = ChooseTrumpParams.parse(req.params);
   const body = ChooseTrumpBody.parse(req.body);
@@ -1538,6 +1544,13 @@ router.post("/tables/:tableId/trump", requireAuth, (req, res) => {
     }
     throw error;
   }
+  // Phase 27: count the trump declaration per suit for the achievement ladders.
+  const declarer = request.player!;
+  const declarations = { ...(declarer.trumpDeclarations ?? {}) };
+  declarations[body.suit] = (declarations[body.suit] ?? 0) + 1;
+  declarer.trumpDeclarations = declarations;
+  await playerStore.persist(declarer);
+  await evaluateAchievements(declarer);
   armTurnTimer(match);
   broadcastMatch(match);
   res.json(GetTableStateResponse.parse(viewFor(match, request.player!.id, isOnline)));
@@ -1627,12 +1640,23 @@ async function settleHand(match: MatchState) {
     if (won) await trackMission(player.id, "handWon");
     // --- Phase 18 achievement counters ---------------------------------------
     player.handsPlayed = (player.handsPlayed ?? 0) + 1;
+    player.tricksPlayed = (player.tricksPlayed ?? 0) + 13; // one hand = 13 tricks per seat
     if (clock.hour < 5) player.nightHands = (player.nightHands ?? 0) + 1;
     else if (clock.hour < 8) player.morningHands = (player.morningHands ?? 0) + 1;
     const wasHakem = seat.playerId === hakemSeat?.playerId;
     if (wasHakem) {
       player.hakemCount = (player.hakemCount ?? 0) + 1;
       player.bestHakemStreak = Math.max(player.bestHakemStreak ?? 0, match.hakemRun ?? 1);
+    }
+    // Phase 27: hands-won ladders + per-suit trump win counters.
+    if (won) {
+      player.handsWon = (player.handsWon ?? 0) + 1;
+      if (wasHakem) player.hakemWins = (player.hakemWins ?? 0) + 1;
+      if (match.trumpSuit) {
+        const suitWins = { ...(player.trumpHandWins ?? {}) };
+        suitWins[match.trumpSuit] = (suitWins[match.trumpSuit] ?? 0) + 1;
+        player.trumpHandWins = suitWins;
+      }
     }
     if (won && perfectHand) {
       player.perfectHands = (player.perfectHands ?? 0) + 1;
@@ -1846,7 +1870,7 @@ router.post(
     }
     player[slot] = item.id;
     await saveProfile(player);
-    res.json(EquipItemResponse.parse(profileResponse(player)));
+    res.json(EquipItemResponse.parse(await profileResponse(player)));
   },
 );
 
@@ -1949,6 +1973,7 @@ router.post("/tables/:tableId/chat", requireAuth, async (req, res) => {
   pushChat(match, player.id, player.displayName, moderated.text);
   putMatch(match);
   player.chatMessages = (player.chatMessages ?? 0) + 1;
+  if (quick) player.quickPhrasesSent = (player.quickPhrasesSent ?? 0) + 1;
   await playerStore.persist(player);
   await trackMission(player.id, "chatSent");
   broadcastMatch(match);
@@ -2803,6 +2828,7 @@ router.get("/health/stats", (_req, res) => {
       reconnectGraceSeconds: RECONNECT_GRACE_SECONDS,
       botMoveDelayMs: BOT_MOVE_DELAY_MS,
       sweepIntervalMs: BOT_SWEEP_INTERVAL_MS,
+      achievementsCount: ACHIEVEMENTS.length,
     }),
   );
 });
