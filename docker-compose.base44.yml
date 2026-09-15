@@ -1,0 +1,87 @@
+# Base44 development environment for Hokm Arena.
+# Runs the Vite frontend (port 3000) and the Express API (port 8000) from the
+# cloned source with live reload on the frontend. PostgreSQL runs locally.
+#
+# Bring up:  docker compose -f docker-compose.base44.yml up -d --build
+# Teardown: docker compose -f docker-compose.base44.yml down
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: hokm
+      POSTGRES_PASSWORD: hokm_dev_pw
+      POSTGRES_DB: hokm
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hokm -d hokm"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # One-shot: install all workspace dependencies into the bind-mounted repo.
+  # api & web depend on this completing successfully before they start.
+  deps:
+    image: node:22
+    working_dir: /app
+    volumes:
+      - .:/app
+    command: sh -c "corepack enable && pnpm install --frozen-lockfile"
+    environment:
+      - CI=1
+
+  api:
+    image: node:22
+    working_dir: /app
+    volumes:
+      - .:/app
+    depends_on:
+      deps:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    # Build the esbuild bundle, apply Drizzle migrations, then start the API.
+    command: sh -c "corepack enable && NODE_ENV=development pnpm --filter @workspace/api-server run build && pnpm --filter @workspace/api-server run migrate && pnpm --filter @workspace/api-server run start"
+    environment:
+      - NODE_ENV=development
+      - PORT=8080
+      - DATABASE_URL=postgresql://hokm:hokm_dev_pw@postgres:5432/hokm
+      - ALLOW_GUEST_AUTH=true
+      - SESSION_SECRET=base44-dev-session-secret-0123456789abcdef
+      # BASE44_PUBLIC_HOST_SUFFIX is set by the platform; passed through so the
+      # API can construct public URLs if needed in the future.
+      - BASE44_PUBLIC_HOST_SUFFIX
+    env_file:
+      - /run/base44/app.env
+    ports:
+      - "8000:8080"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8080/api/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  web:
+    image: node:22
+    working_dir: /app
+    volumes:
+      - .:/app
+    depends_on:
+      deps:
+        condition: service_completed_successfully
+    command: sh -c "corepack enable && pnpm --filter @workspace/hokm-arena run dev"
+    environment:
+      - NODE_ENV=development
+      - PORT=3000
+      - BASE_PATH=/
+      # The API is exposed on host port 8000; compose substitutes the platform
+      # variable so the frontend calls the right public URL.
+      - VITE_API_URL=https://8000-${BASE44_PUBLIC_HOST_SUFFIX}
+      - __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:
