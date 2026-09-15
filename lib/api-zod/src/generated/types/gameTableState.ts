@@ -22,6 +22,8 @@ export interface GameTableState {
   ranked: number;
   stake: number;
   isSpectator: boolean;
+  /** Phase 26 — pre-approved quick phrases from the viewer's equipped pack (empty = none) */
+  quickPhrases: string[];
   bidding?: ShelemBidding;
   chatMessages: TableChatMessage[];
   handNumber: number;

@@ -23,6 +23,10 @@ export type ProfileSnapshot = {
   equippedFrame?: string | null;
   equippedChatBubble?: string | null;
   equippedKootEffect?: string | null;
+  /** Phase 26 cosmetic slots (table prop / quick-phrase pack / profile banner). */
+  equippedTableProp?: string | null;
+  equippedPhrasePack?: string | null;
+  equippedBanner?: string | null;
   /** Phase 18 achievement counters (0/absent on pre-Phase-18 rows). */
   handsPlayed?: number;
   matchesPlayed?: number;
@@ -262,6 +266,9 @@ export async function findProfile(playerId: string): Promise<ProfileSnapshot | n
       equippedFrame: row.equippedFrame ?? null,
       equippedChatBubble: row.equippedChatBubble ?? null,
       equippedKootEffect: row.equippedKootEffect ?? null,
+      equippedTableProp: row.equippedTableProp ?? null,
+      equippedPhrasePack: row.equippedPhrasePack ?? null,
+      equippedBanner: row.equippedBanner ?? null,
       handsPlayed: row.handsPlayed ?? 0,
       matchesPlayed: row.matchesPlayed ?? 0,
       hakemCount: row.hakemCount ?? 0,
@@ -338,6 +345,9 @@ export async function saveProfile(profile: ProfileSnapshot) {
           equippedFrame: profile.equippedFrame ?? null,
           equippedChatBubble: profile.equippedChatBubble ?? null,
           equippedKootEffect: profile.equippedKootEffect ?? null,
+          equippedTableProp: profile.equippedTableProp ?? null,
+          equippedPhrasePack: profile.equippedPhrasePack ?? null,
+          equippedBanner: profile.equippedBanner ?? null,
           handsPlayed: profile.handsPlayed ?? 0,
           matchesPlayed: profile.matchesPlayed ?? 0,
           hakemCount: profile.hakemCount ?? 0,

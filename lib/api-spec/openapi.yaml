@@ -1941,6 +1941,15 @@ components:
         equippedKootEffect:
           type: [string, "null"]
           description: Equipped koot celebration effect id (null = default celebration)
+        equippedTableProp:
+          type: [string, "null"]
+          description: Phase 26 — equipped table prop decoration id (null = none)
+        equippedPhrasePack:
+          type: [string, "null"]
+          description: Phase 26 — equipped quick-phrase pack id (null = no picker)
+        equippedBanner:
+          type: [string, "null"]
+          description: Phase 26 — equipped profile banner id (null = default)
     LobbySummary:
       type: object
       required:
@@ -2163,6 +2172,12 @@ components:
         equippedCardBack:
           type: [string, "null"]
           description: Cosmetic card back this player has equipped (null = default)
+        equippedTableProp:
+          type: [string, "null"]
+          description: Phase 26 — table prop decoration this player has equipped (null = none)
+        equippedPhrasePack:
+          type: [string, "null"]
+          description: Phase 26 — quick-phrase pack this player has equipped (null = no picker)
     MatchHistoryEntry:
       type: object
       required:
@@ -2703,9 +2718,12 @@ components:
         at: { type: string }
     TableChatInput:
       type: object
-      required: [text]
+      description: Either free text (moderated) or a quick phraseId (pre-approved, pack-scoped)
       properties:
         text: { type: string }
+        phraseId:
+          type: string
+          description: "Phase 26 quick phrase, format `<packId>:<index>` — only accepted from the pack the sender has equipped"
     TableSummary:
       type: object
       required: [id, roomName, code, mode, stake, status, playerNames, trick, teamScores]
@@ -2784,6 +2802,7 @@ components:
         - turnStartedAt
         - ranked
         - stake
+        - quickPhrases
       properties:
         id: { type: string }
         roomName: { type: string }
@@ -2792,6 +2811,11 @@ components:
         ranked: { type: integer }
         stake: { type: integer }
         isSpectator: { type: boolean }
+        quickPhrases:
+          type: array
+          description: Phase 26 — pre-approved quick phrases from the viewer's equipped pack (empty = none)
+          items:
+            type: string
         bidding:
           $ref: "#/components/schemas/ShelemBidding"
         chatMessages:
@@ -2916,7 +2940,7 @@ components:
             $ref: "#/components/schemas/ShopItem"
         equipped:
           type: object
-          required: [cardBack, table, frame, chatBubble, kootEffect]
+          required: [cardBack, table, frame, chatBubble, kootEffect, tableProp, phrasePack, banner]
           properties:
             cardBack:
               type: [string, "null"]
@@ -2927,5 +2951,11 @@ components:
             chatBubble:
               type: [string, "null"]
             kootEffect:
+              type: [string, "null"]
+            tableProp:
+              type: [string, "null"]
+            phrasePack:
+              type: [string, "null"]
+            banner:
               type: [string, "null"]
 

@@ -17,4 +17,10 @@ export type InventoryResponseEquipped = {
   chatBubble: string | null;
   /** @nullable */
   kootEffect: string | null;
+  /** @nullable */
+  tableProp: string | null;
+  /** @nullable */
+  phrasePack: string | null;
+  /** @nullable */
+  banner: string | null;
 };

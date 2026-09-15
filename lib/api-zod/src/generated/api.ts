@@ -41,7 +41,10 @@ export const AuthenticateTelegramResponse = zod.object({
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
   "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)'),
-  "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)')
+  "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)'),
+  "equippedTableProp": zod.string().nullish().describe('Phase 26 — equipped table prop decoration id (null = none)'),
+  "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — equipped quick-phrase pack id (null = no picker)'),
+  "equippedBanner": zod.string().nullish().describe('Phase 26 — equipped profile banner id (null = default)')
 }),
   "isGuest": zod.boolean()
 })
@@ -81,7 +84,10 @@ export const AuthenticateGuestResponse = zod.object({
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
   "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)'),
-  "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)')
+  "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)'),
+  "equippedTableProp": zod.string().nullish().describe('Phase 26 — equipped table prop decoration id (null = none)'),
+  "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — equipped quick-phrase pack id (null = no picker)'),
+  "equippedBanner": zod.string().nullish().describe('Phase 26 — equipped profile banner id (null = default)')
 }),
   "isGuest": zod.boolean()
 })
@@ -111,7 +117,10 @@ export const GetMySessionResponse = zod.object({
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
   "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)'),
-  "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)')
+  "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)'),
+  "equippedTableProp": zod.string().nullish().describe('Phase 26 — equipped table prop decoration id (null = none)'),
+  "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — equipped quick-phrase pack id (null = no picker)'),
+  "equippedBanner": zod.string().nullish().describe('Phase 26 — equipped profile banner id (null = default)')
 })
 
 
@@ -162,8 +171,9 @@ export const SendTableChatParams = zod.object({
 })
 
 export const SendTableChatBody = zod.object({
-  "text": zod.string()
-})
+  "text": zod.string().optional(),
+  "phraseId": zod.string().optional().describe('Phase 26 quick phrase, format `<packId>:<index>` — only accepted from the pack the sender has equipped')
+}).describe('Either free text (moderated) or a quick phraseId (pre-approved, pack-scoped)')
 
 export const SendTableChatResponse = zod.object({
   "id": zod.string(),
@@ -173,6 +183,7 @@ export const SendTableChatResponse = zod.object({
   "ranked": zod.number().int(),
   "stake": zod.number().int(),
   "isSpectator": zod.boolean(),
+  "quickPhrases": zod.array(zod.string()).describe('Phase 26 — pre-approved quick phrases from the viewer\'s equipped pack (empty = none)'),
   "bidding": zod.object({
   "status": zod.enum(['open', 'concluded']),
   "currentBidderId": zod.string().nullable(),
@@ -221,7 +232,9 @@ export const SendTableChatResponse = zod.object({
   "isBot": zod.boolean().describe('Seat played by the server bot (unranked only)'),
   "disconnectedAt": zod.string().nullable().describe('Since when this seat\'s human is offline inside the grace window'),
   "cardCount": zod.number().int(),
-  "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)')
+  "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)'),
+  "equippedTableProp": zod.string().nullish().describe('Phase 26 — table prop decoration this player has equipped (null = none)'),
+  "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — quick-phrase pack this player has equipped (null = no picker)')
 })),
   "trumpSuit": zod.string().nullable(),
   "currentTurn": zod.string().nullable(),
@@ -341,7 +354,10 @@ export const EquipItemResponse = zod.object({
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
   "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)'),
-  "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)')
+  "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)'),
+  "equippedTableProp": zod.string().nullish().describe('Phase 26 — equipped table prop decoration id (null = none)'),
+  "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — equipped quick-phrase pack id (null = no picker)'),
+  "equippedBanner": zod.string().nullish().describe('Phase 26 — equipped profile banner id (null = default)')
 })
 
 
@@ -367,7 +383,10 @@ export const GetMyInventoryResponse = zod.object({
   "table": zod.string().nullable(),
   "frame": zod.string().nullable(),
   "chatBubble": zod.string().nullable(),
-  "kootEffect": zod.string().nullable()
+  "kootEffect": zod.string().nullable(),
+  "tableProp": zod.string().nullable(),
+  "phrasePack": zod.string().nullable(),
+  "banner": zod.string().nullable()
 })
 })
 
@@ -957,6 +976,7 @@ export const ChooseTrumpResponse = zod.object({
   "ranked": zod.number().int(),
   "stake": zod.number().int(),
   "isSpectator": zod.boolean(),
+  "quickPhrases": zod.array(zod.string()).describe('Phase 26 — pre-approved quick phrases from the viewer\'s equipped pack (empty = none)'),
   "bidding": zod.object({
   "status": zod.enum(['open', 'concluded']),
   "currentBidderId": zod.string().nullable(),
@@ -1005,7 +1025,9 @@ export const ChooseTrumpResponse = zod.object({
   "isBot": zod.boolean().describe('Seat played by the server bot (unranked only)'),
   "disconnectedAt": zod.string().nullable().describe('Since when this seat\'s human is offline inside the grace window'),
   "cardCount": zod.number().int(),
-  "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)')
+  "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)'),
+  "equippedTableProp": zod.string().nullish().describe('Phase 26 — table prop decoration this player has equipped (null = none)'),
+  "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — quick-phrase pack this player has equipped (null = no picker)')
 })),
   "trumpSuit": zod.string().nullable(),
   "currentTurn": zod.string().nullable(),
@@ -1066,6 +1088,7 @@ export const PlaceBidResponse = zod.object({
   "ranked": zod.number().int(),
   "stake": zod.number().int(),
   "isSpectator": zod.boolean(),
+  "quickPhrases": zod.array(zod.string()).describe('Phase 26 — pre-approved quick phrases from the viewer\'s equipped pack (empty = none)'),
   "bidding": zod.object({
   "status": zod.enum(['open', 'concluded']),
   "currentBidderId": zod.string().nullable(),
@@ -1114,7 +1137,9 @@ export const PlaceBidResponse = zod.object({
   "isBot": zod.boolean().describe('Seat played by the server bot (unranked only)'),
   "disconnectedAt": zod.string().nullable().describe('Since when this seat\'s human is offline inside the grace window'),
   "cardCount": zod.number().int(),
-  "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)')
+  "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)'),
+  "equippedTableProp": zod.string().nullish().describe('Phase 26 — table prop decoration this player has equipped (null = none)'),
+  "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — quick-phrase pack this player has equipped (null = no picker)')
 })),
   "trumpSuit": zod.string().nullable(),
   "currentTurn": zod.string().nullable(),
@@ -1183,7 +1208,10 @@ export const GetMyProfileResponse = zod.object({
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
   "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)'),
-  "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)')
+  "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)'),
+  "equippedTableProp": zod.string().nullish().describe('Phase 26 — equipped table prop decoration id (null = none)'),
+  "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — equipped quick-phrase pack id (null = no picker)'),
+  "equippedBanner": zod.string().nullish().describe('Phase 26 — equipped profile banner id (null = default)')
 })
 
 
@@ -1215,7 +1243,10 @@ export const UpdateMyProfileResponse = zod.object({
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
   "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)'),
-  "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)')
+  "equippedKootEffect": zod.string().nullish().describe('Equipped koot celebration effect id (null = default celebration)'),
+  "equippedTableProp": zod.string().nullish().describe('Phase 26 — equipped table prop decoration id (null = none)'),
+  "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — equipped quick-phrase pack id (null = no picker)'),
+  "equippedBanner": zod.string().nullish().describe('Phase 26 — equipped profile banner id (null = default)')
 })
 
 
@@ -1758,6 +1789,7 @@ export const GetTableStateResponse = zod.object({
   "ranked": zod.number().int(),
   "stake": zod.number().int(),
   "isSpectator": zod.boolean(),
+  "quickPhrases": zod.array(zod.string()).describe('Phase 26 — pre-approved quick phrases from the viewer\'s equipped pack (empty = none)'),
   "bidding": zod.object({
   "status": zod.enum(['open', 'concluded']),
   "currentBidderId": zod.string().nullable(),
@@ -1806,7 +1838,9 @@ export const GetTableStateResponse = zod.object({
   "isBot": zod.boolean().describe('Seat played by the server bot (unranked only)'),
   "disconnectedAt": zod.string().nullable().describe('Since when this seat\'s human is offline inside the grace window'),
   "cardCount": zod.number().int(),
-  "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)')
+  "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)'),
+  "equippedTableProp": zod.string().nullish().describe('Phase 26 — table prop decoration this player has equipped (null = none)'),
+  "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — quick-phrase pack this player has equipped (null = no picker)')
 })),
   "trumpSuit": zod.string().nullable(),
   "currentTurn": zod.string().nullable(),
@@ -1867,6 +1901,7 @@ export const RematchTableResponse = zod.object({
   "ranked": zod.number().int(),
   "stake": zod.number().int(),
   "isSpectator": zod.boolean(),
+  "quickPhrases": zod.array(zod.string()).describe('Phase 26 — pre-approved quick phrases from the viewer\'s equipped pack (empty = none)'),
   "bidding": zod.object({
   "status": zod.enum(['open', 'concluded']),
   "currentBidderId": zod.string().nullable(),
@@ -1915,7 +1950,9 @@ export const RematchTableResponse = zod.object({
   "isBot": zod.boolean().describe('Seat played by the server bot (unranked only)'),
   "disconnectedAt": zod.string().nullable().describe('Since when this seat\'s human is offline inside the grace window'),
   "cardCount": zod.number().int(),
-  "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)')
+  "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)'),
+  "equippedTableProp": zod.string().nullish().describe('Phase 26 — table prop decoration this player has equipped (null = none)'),
+  "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — quick-phrase pack this player has equipped (null = no picker)')
 })),
   "trumpSuit": zod.string().nullable(),
   "currentTurn": zod.string().nullable(),
@@ -1973,6 +2010,7 @@ export const PlayCardResponse = zod.object({
   "ranked": zod.number().int(),
   "stake": zod.number().int(),
   "isSpectator": zod.boolean(),
+  "quickPhrases": zod.array(zod.string()).describe('Phase 26 — pre-approved quick phrases from the viewer\'s equipped pack (empty = none)'),
   "bidding": zod.object({
   "status": zod.enum(['open', 'concluded']),
   "currentBidderId": zod.string().nullable(),
@@ -2021,7 +2059,9 @@ export const PlayCardResponse = zod.object({
   "isBot": zod.boolean().describe('Seat played by the server bot (unranked only)'),
   "disconnectedAt": zod.string().nullable().describe('Since when this seat\'s human is offline inside the grace window'),
   "cardCount": zod.number().int(),
-  "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)')
+  "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)'),
+  "equippedTableProp": zod.string().nullish().describe('Phase 26 — table prop decoration this player has equipped (null = none)'),
+  "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — quick-phrase pack this player has equipped (null = no picker)')
 })),
   "trumpSuit": zod.string().nullable(),
   "currentTurn": zod.string().nullable(),

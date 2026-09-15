@@ -26,4 +26,14 @@ export interface TablePlayer {
      * @nullable
      */
   equippedCardBack?: string | null;
+  /**
+     * Phase 26 — table prop decoration this player has equipped (null = none)
+     * @nullable
+     */
+  equippedTableProp?: string | null;
+  /**
+     * Phase 26 — quick-phrase pack this player has equipped (null = no picker)
+     * @nullable
+     */
+  equippedPhrasePack?: string | null;
 }

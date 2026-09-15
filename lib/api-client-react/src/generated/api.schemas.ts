@@ -192,6 +192,21 @@ export interface PlayerProfile {
      * @nullable
      */
   equippedKootEffect?: string | null;
+  /**
+     * Phase 26 — equipped table prop decoration id (null = none)
+     * @nullable
+     */
+  equippedTableProp?: string | null;
+  /**
+     * Phase 26 — equipped quick-phrase pack id (null = no picker)
+     * @nullable
+     */
+  equippedPhrasePack?: string | null;
+  /**
+     * Phase 26 — equipped profile banner id (null = default)
+     * @nullable
+     */
+  equippedBanner?: string | null;
 }
 
 export interface AuthSession {
@@ -435,6 +450,16 @@ export interface TablePlayer {
      * @nullable
      */
   equippedCardBack?: string | null;
+  /**
+     * Phase 26 — table prop decoration this player has equipped (null = none)
+     * @nullable
+     */
+  equippedTableProp?: string | null;
+  /**
+     * Phase 26 — quick-phrase pack this player has equipped (null = no picker)
+     * @nullable
+     */
+  equippedPhrasePack?: string | null;
 }
 
 export interface MatchHistoryEntry {
@@ -888,8 +913,13 @@ export interface TableChatMessage {
   at: string;
 }
 
+/**
+ * Either free text (moderated) or a quick phraseId (pre-approved, pack-scoped)
+ */
 export interface TableChatInput {
-  text: string;
+  text?: string;
+  /** Phase 26 quick phrase, format `<packId>:<index>` — only accepted from the pack the sender has equipped */
+  phraseId?: string;
 }
 
 export type TableSummaryTeamScores = {
@@ -949,6 +979,8 @@ export interface GameTableState {
   ranked: number;
   stake: number;
   isSpectator: boolean;
+  /** Phase 26 — pre-approved quick phrases from the viewer's equipped pack (empty = none) */
+  quickPhrases: string[];
   bidding?: ShelemBidding;
   chatMessages: TableChatMessage[];
   handNumber: number;
@@ -1028,6 +1060,12 @@ export type InventoryResponseEquipped = {
   chatBubble: string | null;
   /** @nullable */
   kootEffect: string | null;
+  /** @nullable */
+  tableProp: string | null;
+  /** @nullable */
+  phrasePack: string | null;
+  /** @nullable */
+  banner: string | null;
 };
 
 export interface InventoryResponse {

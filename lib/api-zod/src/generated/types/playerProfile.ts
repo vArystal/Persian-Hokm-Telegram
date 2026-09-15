@@ -55,4 +55,19 @@ export interface PlayerProfile {
      * @nullable
      */
   equippedKootEffect?: string | null;
+  /**
+     * Phase 26 — equipped table prop decoration id (null = none)
+     * @nullable
+     */
+  equippedTableProp?: string | null;
+  /**
+     * Phase 26 — equipped quick-phrase pack id (null = no picker)
+     * @nullable
+     */
+  equippedPhrasePack?: string | null;
+  /**
+     * Phase 26 — equipped profile banner id (null = default)
+     * @nullable
+     */
+  equippedBanner?: string | null;
 }

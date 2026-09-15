@@ -119,6 +119,7 @@ const EN: Record<string, string> = {
   'shop.limited_desc': "Grab today's limited items to set your table apart from every other one.",
   'shop.cat_card_back': 'Card back',
   'shop.owned': 'Owned',
+  'shop.banner_title': 'Profile banner',
   'shop.wear': 'Wear',
   'shop.worn': '✓ Worn',
   'shop.star_invoice': 'Star invoice created — complete the payment in Telegram.',
@@ -157,6 +158,7 @@ const EN: Record<string, string> = {
   'table.chat_title': 'Table chat',
   'table.chat_empty': 'No messages yet — say hello first.',
   'table.chat_placeholder': 'Type your message...',
+  'table.quick_phrases': 'Quick phrases',
   'table.presence': 'Player presence',
   'table.select_first': 'Select a card from your hand first.',
   'table.card_played': 'Played card {rank}.',
@@ -239,6 +241,8 @@ const EN: Record<string, string> = {
 /** Phase 21: hand-written fa strings for keys added after the fa catalog was
  * generated. Merged over the generated file so we never edit generated code. */
 const FA_EXTRA: Record<string, string> = {
+  'table.quick_phrases': 'جمله‌های سریع',
+  'shop.banner_title': 'بنر پروفایل',
   'room.mode_shelem': 'شلم',
   'status.در مزایده': 'در مزایده',
   'shelem.auction_title': 'مزایده شلم',

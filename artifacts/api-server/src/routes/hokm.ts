@@ -351,6 +351,14 @@ const shopItems: ShopItemDef[] = [
   // Phase 24: VIP-exclusive items — visible + purchasable only with an active VIP subscription.
   { id: "frame-peacock", name: "قاب طاووس سلطنتی", category: "قاب آواتار", rarity: "حماسی", price: 3000, currency: "coins", featured: true, vipOnly: true, description: "قاب ویژه‌ی VIP با نقش طاووس و رنگ‌های لاک‌ورنی." },
   { id: "table-persian-garden", name: "باغ ایرانی", category: "میز", rarity: "افسانه‌ای", price: 90, currency: "gems", featured: true, vipOnly: true, description: "میز ویژه‌ی VIP با چشمه‌وسط و پرچم‌های چهارباغ." },
+  // Phase 26: table props / quick-phrase packs / profile banners (content-only,
+  // same equip pattern as the Phase 13 cosmetics; phrases live in lib/quickphrases.ts).
+  { id: "prop-samovar", name: "سماور و قوری", category: "لوازم میز", rarity: "معمولی", price: 600, currency: "coins", featured: false, description: "سماوری بر سر میز که عطر چای تازه سرایت می‌کند." },
+  { id: "prop-tea-glass", name: "استکان چای", category: "لوازم میز", rarity: "معمولی", price: 450, currency: "coins", featured: false, description: "یک استکان کمرباری برای دست‌های خسته‌ی حکم." },
+  { id: "phrases-friendly", name: "جمله‌های رفیقانه", category: "بسته‌ی جمله‌ها", rarity: "معمولی", price: 800, currency: "coins", featured: true, description: "شش جمله‌ی کوتاه و گرم برای سر میز، بدون نیاز به تایپ." },
+  { id: "phrases-competitive", name: "جمله‌های میدانی", category: "بسته‌ی جمله‌ها", rarity: "کمیاب", price: 1200, currency: "coins", featured: false, description: "جمله‌های هیجانی برای بازی‌های نفس‌گیر." },
+  { id: "banner-takht", name: "بنر تخت جمشید", category: "بنر پروفایل", rarity: "کمیاب", price: 30, currency: "gems", featured: false, description: "ستون‌های تخت جمشید، پس‌زمینه‌ی نام تو." },
+  { id: "banner-naqsh", name: "بنر نقش جهان", category: "بنر پروفایل", rarity: "افسانه‌ای", price: 85, currency: "gems", featured: true, starsPrice: 35, description: "نقش جهان اصفهان برای پروفایلی که می‌درخشد." },
 ];
 
 /** Real rooms created by authenticated players. */
@@ -552,6 +560,9 @@ function profileResponse(player: Player) {
     equippedFrame: player.equippedFrame ?? null,
     equippedChatBubble: player.equippedChatBubble ?? null,
     equippedKootEffect: player.equippedKootEffect ?? null,
+    equippedTableProp: player.equippedTableProp ?? null,
+    equippedPhrasePack: player.equippedPhrasePack ?? null,
+    equippedBanner: player.equippedBanner ?? null,
     locale: player.locale ?? "fa",
     vipActive: isVipActive(player),
     vipUntil: player.vipUntil ?? null,
@@ -809,6 +820,8 @@ async function startRoomMatch(room: Room): Promise<void> {
       room.members.map(async (member) => ({
         ...member,
         equippedCardBack: (await playerStore.get(member.playerId))?.equippedCardBack ?? null,
+        equippedTableProp: (await playerStore.get(member.playerId))?.equippedTableProp ?? null,
+        equippedPhrasePack: (await playerStore.get(member.playerId))?.equippedPhrasePack ?? null,
       })),
     ),
   });
@@ -1796,12 +1809,16 @@ router.post("/shop/items/:itemId/purchase", requireAuth, rateLimit({ name: "shop
 // --- Equipped cosmetics ------------------------------------------------------
 
 /** Shop categories that map onto a profile equip slot. */
-const EQUIP_SLOTS: Record<string, "equippedCardBack" | "equippedTable" | "equippedFrame" | "equippedChatBubble" | "equippedKootEffect"> = {
+const EQUIP_SLOTS: Record<string, "equippedCardBack" | "equippedTable" | "equippedFrame" | "equippedChatBubble" | "equippedKootEffect" | "equippedTableProp" | "equippedPhrasePack" | "equippedBanner"> = {
   "پشت کارت": "equippedCardBack",
   "میز": "equippedTable",
   "قاب آواتار": "equippedFrame",
   "حباب گفتگو": "equippedChatBubble",
   "جشن کوت": "equippedKootEffect",
+  // Phase 26 slots
+  "لوازم میز": "equippedTableProp",
+  "بسته‌ی جمله‌ها": "equippedPhrasePack",
+  "بنر پروفایل": "equippedBanner",
 };
 
 router.post(
@@ -1846,6 +1863,9 @@ router.get("/profile/inventory", requireAuth, async (req, res) => {
         frame: player.equippedFrame ?? null,
         chatBubble: player.equippedChatBubble ?? null,
         kootEffect: player.equippedKootEffect ?? null,
+        tableProp: player.equippedTableProp ?? null,
+        phrasePack: player.equippedPhrasePack ?? null,
+        banner: player.equippedBanner ?? null,
       },
     }),
   );
@@ -1872,6 +1892,8 @@ router.get("/tables", requireAuth, (_req, res) => {
 });
 
 // --- Table chat --------------------------------------------------------------
+
+import { resolveQuickPhrase } from "../lib/quickphrases";
 
 const chatRate = new Map<string, number[]>();
 const CHAT_WINDOW_MS = 10_000;
@@ -1900,7 +1922,16 @@ router.post("/tables/:tableId/chat", requireAuth, async (req, res) => {
     res.status(403).json({ error: "Only seated players can chat at this table" });
     return;
   }
-  const text = (body.text ?? "").trim().slice(0, CHAT_MAX_LENGTH);
+  const typed = (body.text ?? "").trim().slice(0, CHAT_MAX_LENGTH);
+  // Phase 26: quick phrases are pre-approved canned text from the player's own
+  // equipped pack — they bypass moderation by construction (server-authored).
+  const seat = match.players.find((entry) => entry.playerId === player.id);
+  const quick = body.phraseId ? resolveQuickPhrase(body.phraseId, seat?.equippedPhrasePack) : null;
+  if (body.phraseId && !quick) {
+    res.status(400).json({ error: "این جمله در بسته‌ی جمله‌های شما نیست." });
+    return;
+  }
+  const text = quick ?? typed;
   if (!text) {
     res.status(400).json({ error: "Chat message cannot be empty" });
     return;
@@ -1909,7 +1940,8 @@ router.post("/tables/:tableId/chat", requireAuth, async (req, res) => {
     res.status(429).json({ error: "آهسته‌تر! چند لحظه صبر کن و دوباره بنویس." });
     return;
   }
-  const moderated = moderateText(text);
+  // Pre-approved quick phrases skip the profanity filter (server-authored text).
+  const moderated = quick ? { text: quick, blocked: false } : moderateText(text);
   if (moderated.blocked) {
     res.status(400).json({ error: "پیام شما شامل الفاظ نامناسب است و ارسال نشد." });
     return;
@@ -1971,6 +2003,8 @@ async function tryQuickMatch() {
         room.members.map(async (member) => ({
           ...member,
           equippedCardBack: (await playerStore.get(member.playerId))?.equippedCardBack ?? null,
+          equippedTableProp: (await playerStore.get(member.playerId))?.equippedTableProp ?? null,
+          equippedPhrasePack: (await playerStore.get(member.playerId))?.equippedPhrasePack ?? null,
         })),
       ),
     });

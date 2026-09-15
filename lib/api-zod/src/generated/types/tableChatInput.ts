@@ -6,6 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * Either free text (moderated) or a quick phraseId (pre-approved, pack-scoped)
+ */
 export interface TableChatInput {
-  text: string;
+  text?: string;
+  /** Phase 26 quick phrase, format `<packId>:<index>` — only accepted from the pack the sender has equipped */
+  phraseId?: string;
 }

@@ -6,6 +6,7 @@ import {
   placeShelemCard,
   startShelemBidding,
 } from "./shelem";
+import { quickPhrasesFor } from "../lib/quickphrases";
 import type { BiddingState } from "./shelem";
 
 /**
@@ -52,6 +53,10 @@ export type MatchPlayer = {
   disconnectedAt?: string | null;
   /** Cosmetic card back this player has equipped (null = default). */
   equippedCardBack?: string | null;
+  /** Phase 26: table prop decoration this player has equipped (null = none). */
+  equippedTableProp?: string | null;
+  /** Phase 26: quick-phrase pack this player has equipped (null = no picker). */
+  equippedPhrasePack?: string | null;
 };
 
 export type TableChatMessage = {
@@ -123,6 +128,8 @@ export type MatchView = Omit<MatchState, "hands" | "chat" | "playLog"> & {
   hand: Card[];
   you: string;
   isSpectator: boolean;
+  /** Phase 26: pre-approved quick phrases from the viewer's equipped pack. */
+  quickPhrases: string[];
   chatMessages: TableChatMessage[];
   awaitingTrump: boolean;
   handCounts: Array<{ playerId: string; seat: number; count: number }>;
@@ -185,6 +192,8 @@ export function createMatch(input: {
     displayName: string;
     seat: number;
     equippedCardBack?: string | null;
+    equippedTableProp?: string | null;
+    equippedPhrasePack?: string | null;
     isBot?: boolean;
   }>;
   previousHakemSeat?: number;
@@ -205,6 +214,8 @@ export function createMatch(input: {
     isBot: member.isBot ?? false,
     disconnectedAt: null,
     equippedCardBack: member.equippedCardBack ?? null,
+    equippedTableProp: member.equippedTableProp ?? null,
+    equippedPhrasePack: member.equippedPhrasePack ?? null,
   }));
   const hakem = players[hakemIndex];
 
@@ -453,6 +464,8 @@ export function rematch(match: MatchState): MatchState {
     displayName: player.name,
     seat: player.seat,
     equippedCardBack: player.equippedCardBack ?? null,
+    equippedTableProp: player.equippedTableProp ?? null,
+    equippedPhrasePack: player.equippedPhrasePack ?? null,
   }));
   const previousHakemSeat = match.players.find((player) => player.playerId === match.hakemId)?.seat;
   const fresh = createMatch({
@@ -487,7 +500,10 @@ export function viewFor(
   isConnected: (playerId: string) => boolean,
 ): MatchView {
   const hand = viewerId && match.hands[viewerId] ? [...match.hands[viewerId]] : [];
+  const viewer = viewerId ? match.players.find((player) => player.playerId === viewerId) : undefined;
   return {
+    // Phase 26: one-tap chat phrases come from the viewer's own equipped pack.
+    quickPhrases: quickPhrasesFor(viewer?.equippedPhrasePack),
     id: match.id,
     roomId: match.roomId,
     roomName: match.roomName,

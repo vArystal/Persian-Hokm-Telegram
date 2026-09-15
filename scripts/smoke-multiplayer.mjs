@@ -2122,6 +2122,138 @@ var pass24A = null; // shared with Phase 25's GDPR export check (block scope)
       ok("GDPR checks skipped (no admin env)");
     }
   }
+
+  // --- Phase 26: table props + quick-phrase packs + profile banners ----------
+  checkpoint("Phase 26: table props / quick phrases / banners");
+  console.log("\nPhase 26: table props / quick phrases / banners (buy → equip → table state → canned chat)");
+  {
+    const propShopper = await loginGuest("خریدار دکور میز");
+
+    // 1. fresh inventory: the three new slots exist and are empty
+    {
+      const inv = await api("/profile/inventory", { token: propShopper.token });
+      const eq = inv.data?.equipped ?? {};
+      if (inv.status === 200 && ["tableProp", "phrasePack", "banner"].every((slot) => eq[slot] == null))
+        ok("inventory exposes the three Phase 26 slots (all empty)");
+      else fail("inventory Phase 26 slots", JSON.stringify(eq));
+      const prop = (inv.data?.items ?? []).find((item) => item.id === "prop-tea-glass");
+      if (prop && prop.owned === false && prop.price === 450) ok("shop lists prop-tea-glass (450 coins, not owned)");
+      else fail("prop-tea-glass catalog entry", JSON.stringify(prop));
+    }
+
+    // 2. equipping an unowned prop is rejected
+    {
+      const denied = await api("/profile/equip", { method: "POST", token: propShopper.token, body: { itemId: "prop-samovar" } });
+      if (denied.status === 403) ok("equipping unowned table prop rejected with 403");
+      else fail("unowned prop equip should 403", `got ${denied.status}`);
+    }
+
+    // 3. buy + equip the tea-glass prop (500 → 50 coins), persists on reload
+    {
+      const buy = await api("/shop/items/prop-tea-glass/purchase", { method: "POST", token: propShopper.token, body: { currency: "coins" } });
+      if (buy.status === 200 && buy.data.coins === 50) ok("bought prop-tea-glass (500 → 50 coins)");
+      else fail("prop-tea-glass purchase", JSON.stringify(buy.data));
+      const equip = await api("/profile/equip", { method: "POST", token: propShopper.token, body: { itemId: "prop-tea-glass" } });
+      if (equip.status === 200 && equip.data.equippedTableProp === "prop-tea-glass") ok("equipped prop-tea-glass");
+      else fail("prop equip", JSON.stringify(equip.data));
+      const me = await api("/auth/me", { token: propShopper.token });
+      if (me.status === 200 && me.data.equippedTableProp === "prop-tea-glass") ok("table prop persists across reload (/auth/me)");
+      else fail("table prop persistence", JSON.stringify(me.data));
+    }
+
+    if (adminToken) {
+      // 4. grant coins, buy + equip the phrase pack BEFORE the table starts
+      //    (seat snapshots — like card backs — are taken when the match begins)
+      const grant = await api(`/admin/players/${propShopper.player.id}/grant`, { method: "POST", token: adminToken, body: { coins: 2000, reason: "خرید بسته جمله و دکور" } });
+      if (grant.status === 200) ok("admin granted coins for the phrase pack");
+      else fail("admin coins grant", `${grant.status}: ${JSON.stringify(grant.data).slice(0, 120)}`);
+      const buyPack = await api("/shop/items/phrases-friendly/purchase", { method: "POST", token: propShopper.token, body: { currency: "coins" } });
+      if (buyPack.status === 200) ok("bought phrases-friendly pack");
+      else fail("phrases-friendly purchase", JSON.stringify(buyPack.data));
+      const equipPack = await api("/profile/equip", { method: "POST", token: propShopper.token, body: { itemId: "phrases-friendly" } });
+      if (equipPack.status === 200 && equipPack.data.equippedPhrasePack === "phrases-friendly") ok("equipped phrases-friendly pack");
+      else fail("phrase pack equip", JSON.stringify(equipPack.data));
+
+      // 5. seat the shopper: state snapshot carries prop + pack
+      const decorMates = [];
+      for (let i = 0; i < 3; i++) decorMates.push(await loginGuest(`هم‌بازی دکور ${i + 1}`));
+      const decorRoom = await api("/rooms", { method: "POST", token: propShopper.token, body: { name: "میز دکور", mode: "کلاسیک ۲ در برابر ۲", stake: 0 } });
+      const decorRoomId = decorRoom.data?.id;
+      if (decorRoom.status === 201 && decorRoomId) ok("Phase 26 room created");
+      else fail("Phase 26 room creation", JSON.stringify(decorRoom.data));
+      for (const mate of decorMates) await api(`/rooms/${decorRoomId}/join`, { method: "POST", token: mate.token });
+      for (const p of [propShopper, ...decorMates]) await api(`/rooms/${decorRoomId}/ready`, { method: "POST", token: p.token, body: { ready: true } });
+      const decorStarted = await api(`/rooms/${decorRoomId}/start`, { method: "POST", token: propShopper.token });
+      if (decorStarted.status === 200) ok("Phase 26 table started");
+      else fail("Phase 26 table start", JSON.stringify(decorStarted.data));
+      {
+        const state = await api(`/tables/${decorRoomId}/state`, { token: propShopper.token });
+        const mine = (state.data?.players ?? []).find((p) => p.playerId === propShopper.player.id);
+        if (state.status === 200 && mine?.equippedTableProp === "prop-tea-glass") ok("table state carries the equipped table prop");
+        else fail("table prop missing from state", JSON.stringify(mine));
+        const qp = state.data?.quickPhrases ?? [];
+        if (qp.length === 6 && qp[0] === "سلام به همه!") ok("quickPhrases exposes the 6 friendly phrases to the viewer");
+        else fail("quickPhrases content", JSON.stringify(qp));
+        const mateState = await api(`/tables/${decorRoomId}/state`, { token: decorMates[0].token });
+        if (Array.isArray(mateState.data?.quickPhrases) && mateState.data.quickPhrases.length === 0)
+          ok("a seat with no pack sees empty quickPhrases");
+        else fail("no-pack viewer should see []", JSON.stringify(mateState.data?.quickPhrases));
+      }
+
+      // 6. quick phrases: canned text lands in the chat feed, foreign packs rejected
+      {
+        const chat = await api(`/tables/${decorRoomId}/chat`, { method: "POST", token: propShopper.token, body: { phraseId: "phrases-friendly:0" } });
+        if (chat.status === 200) ok("quick phrase posted (phraseId only, no text field)");
+        else fail("quick phrase post", `${chat.status}: ${JSON.stringify(chat.data).slice(0, 150)}`);
+        const feed = chat.data?.chatMessages ?? [];
+        const lastMsg = feed[feed.length - 1];
+        if (lastMsg?.text === "سلام به همه!") ok("chat feed carries the canned phrase text");
+        else fail("canned phrase missing from feed", JSON.stringify(lastMsg));
+        const foreign = await api(`/tables/${decorRoomId}/chat`, { method: "POST", token: propShopper.token, body: { phraseId: "phrases-competitive:0" } });
+        if (foreign.status === 400) ok("foreign pack phraseId rejected with 400");
+        else fail("foreign pack phrase should 400", `got ${foreign.status}`);
+        const junk = await api(`/tables/${decorRoomId}/chat`, { method: "POST", token: propShopper.token, body: { phraseId: "phrases-friendly:99" } });
+        if (junk.status === 400) ok("out-of-range phrase index rejected with 400");
+        else fail("bad index should 400", `got ${junk.status}`);
+        const mateChat = await api(`/tables/${decorRoomId}/chat`, { method: "POST", token: decorMates[0].token, body: { phraseId: "phrases-friendly:0" } });
+        if (mateChat.status === 400) ok("phrase from a seat with no pack rejected with 400");
+        else fail("no-pack seat phrase should 400", `got ${mateChat.status}`);
+      }
+
+      // 7. profile banner: grant gems, buy, equip, verify persistence
+      {
+        const gemGrant = await api(`/admin/players/${propShopper.player.id}/grant`, { method: "POST", token: adminToken, body: { gems: 40, reason: "خرید بنر" } });
+        const buyBanner = await api("/shop/items/banner-takht/purchase", { method: "POST", token: propShopper.token, body: { currency: "gems" } });
+        const equipBanner = await api("/profile/equip", { method: "POST", token: propShopper.token, body: { itemId: "banner-takht" } });
+        if (gemGrant.status === 200 && buyBanner.status === 200 && equipBanner.status === 200 && equipBanner.data.equippedBanner === "banner-takht")
+          ok("bought + equipped banner-takht (gems granted by admin)");
+        else fail("banner buy/equip", `grant ${gemGrant.status}, buy ${buyBanner.status}, equip ${equipBanner.status}`);
+        const meB = await api("/auth/me", { token: propShopper.token });
+        if (meB.status === 200 && meB.data.equippedBanner === "banner-takht" && meB.data.equippedPhrasePack === "phrases-friendly")
+          ok("banner + phrase pack persist across reload (/auth/me)");
+        else fail("banner persistence", JSON.stringify({ b: meB.data?.equippedBanner, p: meB.data?.equippedPhrasePack }));
+      }
+
+      // 8. switch the table prop mid-match: inventory updates, the live snapshot
+      //    keeps the match-start prop (same snapshot semantics as card backs)
+      {
+        const buySamovar = await api("/shop/items/prop-samovar/purchase", { method: "POST", token: propShopper.token, body: { currency: "coins" } });
+        const equipSamovar = await api("/profile/equip", { method: "POST", token: propShopper.token, body: { itemId: "prop-samovar" } });
+        if (buySamovar.status === 200 && equipSamovar.status === 200 && equipSamovar.data.equippedTableProp === "prop-samovar")
+          ok("switched table prop to prop-samovar");
+        else fail("samovar buy/equip", `${buySamovar.status}/${equipSamovar.status}`);
+        const state3 = await api(`/tables/${decorRoomId}/state`, { token: propShopper.token });
+        const mine3 = (state3.data?.players ?? []).find((p) => p.playerId === propShopper.player.id);
+        if (mine3?.equippedTableProp === "prop-tea-glass") ok("live table keeps its match-start prop snapshot (tea-glass)");
+        else fail("live table should keep the match-start prop snapshot", JSON.stringify(mine3));
+        const inv3 = await api("/profile/inventory", { token: propShopper.token });
+        if (inv3.data?.equipped?.tableProp === "prop-samovar") ok("inventory reflects the samovar switch");
+        else fail("inventory after prop switch", JSON.stringify(inv3.data?.equipped));
+      }
+    } else {
+      ok("Phase 26 admin-gated checks skipped (no admin env)");
+    }
+  }
 }
 
 }

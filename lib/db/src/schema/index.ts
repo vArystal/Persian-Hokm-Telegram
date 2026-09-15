@@ -21,6 +21,10 @@ export const playerProfiles = pgTable("player_profiles", {
   equippedFrame: text("equipped_frame"),
   equippedChatBubble: text("equipped_chat_bubble"),
   equippedKootEffect: text("equipped_koot_effect"),
+  // Phase 26 cosmetic slots (table props / quick-phrase packs / profile banners)
+  equippedTableProp: text("equipped_table_prop"),
+  equippedPhrasePack: text("equipped_phrase_pack"),
+  equippedBanner: text("equipped_banner"),
   // Phase 18 achievement counters (all default to a fresh profile's state)
   handsPlayed: integer("hands_played").notNull().default(0),
   matchesPlayed: integer("matches_played").notNull().default(0),
