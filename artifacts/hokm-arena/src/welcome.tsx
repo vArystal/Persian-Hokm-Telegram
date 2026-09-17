@@ -13,7 +13,7 @@
  *     → done            — hand over to the main application.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion, type Variants } from 'framer-motion';
 import {
   BadgeCheck,
   ChevronLeft,
@@ -108,6 +108,14 @@ function useTypewriter(text: string, enabled: boolean) {
 // ---------------------------------------------------------------------------
 
 type Step = { icon: typeof Swords; titleKey: string; bodyKey: string };
+
+/* Deterministic motes so the weave always looks composed, never random noise. */
+const MOTES = [
+  { l: '6%', d: 15, w: 3, o: .7 }, { l: '14%', d: 11, w: 2, o: .5 }, { l: '22%', d: 17, w: 3, o: .65 },
+  { l: '33%', d: 12, w: 2, o: .5 }, { l: '41%', d: 19, w: 3, o: .7 }, { l: '52%', d: 13, w: 2, o: .45 },
+  { l: '61%', d: 16, w: 3, o: .6 }, { l: '70%', d: 12, w: 2, o: .5 }, { l: '79%', d: 18, w: 3, o: .7 },
+  { l: '88%', d: 14, w: 2, o: .55 }, { l: '95%', d: 20, w: 3, o: .65 }, { l: '47%', d: 21, w: 2, o: .45 },
+];
 
 const STEPS: Step[] = [
   { icon: Swords, titleKey: 'onboarding.s1_title', bodyKey: 'onboarding.s1_body' },
@@ -253,6 +261,14 @@ export function WelcomeFlow({ startAt }: { startAt: 'intro' | 'onboarding' }) {
 
   const typed = useTypewriter(t('welcome.typed'), !reduced);
 
+  // Cinematic staggered entrance; collapses to instant fade under reduced motion.
+  const riseStagger: Variants = reduced
+    ? { hidden: {}, show: { transition: { staggerChildren: 0 } } }
+    : { hidden: {}, show: { transition: { staggerChildren: 0.13, delayChildren: 0.15 } } };
+  const rise: Variants = reduced
+    ? { hidden: { opacity: 0 }, show: { opacity: 1, transition: { duration: 0 } } }
+    : { hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: [0.22, 1, 0.36, 1] } } };
+
   // Where "Enter Game" routes: Telegram accounts are already authenticated
   // silently; the choice is only about WHICH name step to show.
   const enter = () => {
@@ -274,6 +290,16 @@ export function WelcomeFlow({ startAt }: { startAt: 'intro' | 'onboarding' }) {
         <div className="absolute inset-0 carpet-vignette" />
         <div className="absolute inset-3 carpet-border" />
         <div className="medallion absolute left-1/2 top-[30%] -translate-x-1/2" />
+        {/* gold motes drifting up through the weave */}
+        <div className="absolute inset-0 overflow-hidden">
+          {MOTES.map((m, i) => (
+            <span
+              key={i}
+              className="carpet-mote"
+              style={{ left: m.l, width: m.w, height: m.w, opacity: m.o, animationDuration: `${m.d}s`, animationDelay: `${-i * 1.7}s` }}
+            />
+          ))}
+        </div>
       </div>
     ),
     [],
@@ -287,32 +313,32 @@ export function WelcomeFlow({ startAt }: { startAt: 'intro' | 'onboarding' }) {
         {phase === 'intro' && (
           <motion.div
             key="intro"
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial="hidden"
+            animate="show"
             exit={{ opacity: 0, y: -14 }}
-            transition={{ duration: 0.3 }}
+            variants={riseStagger}
             className="relative z-10 flex w-full max-w-md flex-col items-center text-center"
           >
-            <div className="eyebrow mb-3 text-[10px] font-bold tracking-[.4em] text-[hsl(42_82%_58%)]">
+            <motion.div variants={rise} className="eyebrow mb-3 text-[10px] font-bold tracking-[.4em] text-[hsl(42_82%_58%)]">
               {t('welcome.kicker')}
-            </div>
-            <h1 className="font-display text-[64px] leading-none drop-shadow-[0_6px_30px_hsl(351_60%_4%/.9)]">
+            </motion.div>
+            <motion.h1 variants={rise} className="font-display text-[64px] leading-none drop-shadow-[0_6px_30px_hsl(351_60%_4%/.9)]">
               حُکم آرنا
-            </h1>
-            <div className="title-rule mt-4 mb-7 h-px w-40" />
-            <p className={`min-h-[56px] text-[15px] leading-8 text-[hsl(42_45%_93%/.85)] ${typed.done ? '' : 'type-caret'}`}>
+            </motion.h1>
+            <motion.div variants={rise} className="title-rule mt-4 mb-7 h-px w-40" />
+            <motion.p variants={rise} className={`min-h-[56px] text-[15px] leading-8 text-[hsl(42_45%_93%/.85)] ${typed.done ? '' : 'type-caret'}`}>
               {typed.shown}
-            </p>
+            </motion.p>
+            <motion.div variants={rise} className="mt-9 flex w-full flex-col items-center gap-3">
             <motion.div
               initial={false}
               animate={{ opacity: typed.done ? 1 : 0, y: typed.done ? 0 : 10 }}
               transition={{ duration: 0.35 }}
-              className="mt-9 flex flex-col items-center gap-3"
             >
               <button
                 data-testid="button-enter-game"
                 onClick={enter}
-                className="group flex items-center gap-3 rounded-2xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-10 py-4 text-base font-extrabold text-[hsl(350_55%_12%)] shadow-[0_18px_50px_-12px_hsl(42_80%_50%/.55),inset_0_1px_0_hsl(45_90%_75%/.8)] transition-transform active:scale-[.97]"
+                className="btn-shine group flex items-center gap-3 rounded-2xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-10 py-4 text-base font-extrabold text-[hsl(350_55%_12%)] shadow-[0_18px_50px_-12px_hsl(42_80%_50%/.55),inset_0_1px_0_hsl(45_90%_75%/.8)] transition-transform active:scale-[.97]"
               >
                 <Play size={19} className="transition-transform group-hover:-translate-x-0.5" fill="currentColor" />
                 {t('welcome.enter')}
@@ -320,6 +346,7 @@ export function WelcomeFlow({ startAt }: { startAt: 'intro' | 'onboarding' }) {
               <div className="text-[11px] text-[hsl(42_45%_93%/.55)]">
                 {status === 'authenticated' ? t('welcome.hint') : t('welcome.hint_guest')}
               </div>
+            </motion.div>
             </motion.div>
           </motion.div>
         )}
