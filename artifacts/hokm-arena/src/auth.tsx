@@ -65,7 +65,10 @@ const AuthContext = createContext<AuthContextValue>({
 
 const TOKEN_KEY = 'hokm_session_token';
 const GUEST_NAME_KEY = 'hokm_guest_name';
-const ONBOARDED_KEY = 'hokm_onboarded_v1';
+// v2 (2026-09-17): v1 was set on devices that clicked through the onboarding
+// while its text was still invisible (the dropped-Tailwind-class build) — the
+// bump re-shows the walkthrough once, with visible text.
+const ONBOARDED_KEY = 'hokm_onboarded_v2';
 
 export function readStoredToken(): string | null {
   try {
