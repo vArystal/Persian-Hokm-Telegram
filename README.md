@@ -5,7 +5,7 @@
 This document is the **complete source of truth and implementation specification** for the project. It is written so that an AI agent or a developer who has never seen the codebase can understand (a) what the product is, (b) exactly how every system is designed to behave, (c) what is already implemented and where, and (d) what remains to be built. Nothing in this document is aspirational fluff: every "implemented" claim is backed by the smoke suite, load test, Playwright DOM probes, or phase reports referenced in §23.
 
 - **Live deployment:** https://hokm-arena-production.up.railway.app (Railway, auto-deploys on push to `main`, Postgres on Neon)
-- **Current state (as of Phase 29, 2026-09-15):** full smoke suite **308/308 on a fresh database**, typecheck clean, load test 897 req/s at p95 127 ms with 0 transport errors, ~42% of the 200-item wishlist fully implemented and verified (up from 33% at Phase 7), the rest honestly tracked.
+- **Current state (as of Phase 29, 2026-09-15):** full smoke suite **308/308 on a fresh database**, typecheck clean, load test 897 req/s at p95 127 ms with 0 transport errors. Against the verbatim 200-item wishlist (§20, `docs/wishlist-200.md`): **61 fully implemented ✅ / 32 partial 🟡 / 107 planned ❌** — the same codebase the Phase-28 audit scored 84/6/110 under a looser reconstructed item mapping; the verbatim slots are more specific, so the honest number is tighter.
 
 ---
 
@@ -517,259 +517,259 @@ bash scripts/backup-db.sh             # DB backup/restore
 
 ---
 
-## 20. The Complete 200-Feature Wishlist Catalog
+## 20. The Complete 200-Feature Wishlist Catalog (verbatim names, current status)
 
-**Provenance & honesty note — read this first.** The project was specced against a 200-item wishlist shared with a parallel Python implementation. The stored audit artifact (`FEATURE_AUDIT_200_PHASE7.md`) names ~60 items verbatim and **compressed the remaining items into ranges** ("All others ❌") without storing individual names; the original wishlist text itself was never committed. In the tables below:
-- Unmarked names are **verbatim from the audit**.
-- **▸** marks a slot whose name was never stored; the name given is a faithful reconstruction from the category definition, the audit's parenthetical hints (e.g. "Sheikh Lotfollah, Eslimi, Simorgh, Kashan — real Iranian references"), and the implemented codebase. Anyone extending this catalog should treat ▸ names as descriptive slots, not gospel.
-- **Status is current (Phase 29, 2026-09-15)** — not the Phase-7 snapshot. ✅ implemented & verified · 🟡 partial/deferred · ❌ planned/not built. The Phase-28 re-audit scored the catalog 84 ✅ / 6 🟡 / 110 ❌ (42% fully verified); Phase 29 additionally closed item 37/30 (illegal-card dimming) and most of A/B's animation slots.
+**Provenance:** the original wishlist was recovered and committed verbatim as `docs/wishlist-200.md` (2026-09-17). Every name below is **verbatim from that document** — including the ten ⭐ signature items. Status is current as of Phase 29 + hardening (2026-09-15), re-verified against the codebase (greps for unconfirmed items: card sorting, last-trick review, MainButton, bot difficulty, kick, streak-multiplier/first-win/hourly-chest all confirmed absent).
 
-### A. Iranian Visual Identity (1–22)
+- ✅ implemented & verified · 🟡 partial/deferred · ❌ planned/not built
+- **Score under verbatim mapping: ✅ 61 | 🟡 32 | ❌ 107** (of 200). The Phase-28 audit reported 84/6/110 — it used a reconstructed mapping that credited one implementation against several slots; the verbatim slots are stricter (e.g. bots exist but not "4 difficulty levels", card backs exist but not "50+ designs"). Both describe the same codebase; this table is the honest one.
+
+### A. Iranian Visual Identity & Theming (1–22)
 
 | # | Feature | Status | Notes / where |
 |---|---|---|---|
-| 1 | Persian color palette | ✅ | Lapis night / saffron / turquoise / cream token system in `index.css` (Phases 14, 29) |
-| 2 | ▸ Persian texture & pattern backgrounds (khatam/Eslimi) | 🟡 | khatam CSS pattern on card backs; full-page Eslimi texture not built |
-| 3 | ▸ Persian night-garden theme | ✅ | The core visual system (night-garden felt + night sky) |
-| 4 | ▸ Persian typographic scale | ✅ | `.t-*` utilities, 12→64 (Phase 29) |
-| 5 | ▸ Iranian motif & place naming in content | ✅ | Sheikh Lotfollah, Kashan, Eslimi, Simorgh across shop/table content |
-| 6 | Persian font | ✅ | Vazirmatn body + Lalezar display (Phase 29) |
-| 7 | Tile-work card backs | ✅ | Named/sellable AND rendered in-game (wired in Phase 8) |
-| 8 | ▸ Persian suit system (دل/پیک/خشت/گیشنیز) | ✅ | Persian keys are the wire format & DB keys; suit-tinted cards |
-| 9 | ▸ Persian rank labels on cards | ❌ | Cards show Latin ranks (A/K/Q/J/10…) — Persian rank labels not built |
-| 10 | ▸ Miniature-style card face art | ❌ | Planned — no illustrated card faces yet |
-| 11 | ▸ Simorgh motif in game feel | 🟡 | Simorgh names a celebration item + skins; no dedicated animation |
-| 12 | ▸ Kashan carpet table felt | ✅ | Kashan table skin, rendered |
-| 13 | ▸ Persian-first microcopy | ✅ | All default copy is natural Persian |
-| 14 | Persian numerals | ✅ | `Intl.NumberFormat('fa-IR')` everywhere (verified) |
-| 15 | Full RTL | ✅ | `dir="rtl"` root, RTL-aware transforms |
-| 16 | Bilingual | ✅ | Runtime fa/en toggle + `profile.locale` (Phase 20) |
-| 17 | ▸ Persian achievement titles | ✅ | Generated fa-numeral tier titles (Phase 27) |
-| 18 | ▸ Persian seasonal content | ✅ | 4 Tehran-season achievement defs; `Intl` Asia/Tehran month |
-| 19 | ▸ Persian rarity names | ✅ | عادی / کمیاب / حماسی / افسانه‌ای |
-| 20 | ▸ Culturally-correct iconography | ✅ | lucide icon set; distinct currency icons; no functional emoji |
-| 21 | ▸ RTL-safe animations | ✅ | Phase-29 motion is transform-based and direction-agnostic |
-| 22 | ▸ Persian calendar/timezone handling | ✅ | Tehran-day analytics (+03:30), ISO-week seasons, Tehran-season defs |
+| 1 | Persian color palette (turquoise/lapis/saffron/pomegranate/ivory) | ✅ | Token system: turquoise primary, saffron accent, lapis bg, cream text (Phases 14/29). Pomegranate-red not a named token |
+| 2 | Eslimi/Arabesque borders on cards, buttons, panels | ❌ | Deliberate minimal-border design; art pass planned |
+| 3 | Girih tile patterns as felt textures | 🟡 | Felt skin system real; geometric girih texture not built |
+| 4 | Persian carpet table themes (Tabriz/Kashan/Nain/Qom) | 🟡 | Kashan design live; full regional carpet set not built |
+| 5 | Muqarnas/mirror-work lobby backgrounds | ❌ | Planned |
+| 6 | Nastaliq titles; Vazirmatn body | 🟡 | Vazirmatn body ✅; Lalezar chosen over Nastaliq for UI readability (Phase 29) |
+| 7 | Tile-work card backs (Sheikh Lotfollah, Nasir-al-Mulk) | ✅ | back-sheikh-lotfollah sellable AND rendered in-game (wired Phase 8) |
+| 8 | ⭐ Iranian card faces (Shah/Vazir/Sarbaz, Ganjifeh art) | ❌ | Planned — the big art item |
+| 9 | Regional table skins (Isfahan/Shiraz/Yazd/…) | 🟡 | 2 table themes seeded; city-named set not built |
+| 10 | Seasonal themes (Nowruz/Yalda/Mehregan) | ❌ | Tehran-season achievements exist; visual themes planned |
+| 11 | Miniature illustrations for tutorials/loading | ❌ | Planned |
+| 12 | Shamseh central marker where tricks land | 🟡 | `.felt-landing` breathing landing zone exists; Shamseh medallion art not built |
+| 13 | Tea glass & samovar table props | ✅ | Phase 26 props (estekan/qalyan) rendered on felt |
+| 14 | Persian numerals option | ✅ | `fa-IR` numerals system-wide (no separate toggle needed) |
+| 15 | Full RTL; LTR for English | ✅ | RTL root + en locale; en LTR layout unverified but strings complete |
+| 16 | Bilingual fa/en (+ Azeri/Kurdish/Arabic) | ✅ | fa/en runtime toggle (Phase 20); extra locales planned |
+| 17 | Persian proverbs as loading tips | ❌ | Planned — cheap, delightful |
+| 18 | Traditional music loops | ❌ | No music by design (synth SFX only, §15.1) |
+| 19 | Iranian voice packs | ❌ | Planned |
+| 20 | Hakem Persian Kiani-crown icon | 🟡 | Crown badge exists (lucide chip on seats + own bar); Kiani-style art planned |
+| 21 | Trump indicator as ornate tile plaque | 🟡 | Trump indicator exists; ornate plaque styling planned |
+| 22 | Persian-style avatars (Rostam, Sohrab, …) | ❌ | Planned |
 
-### B. 3D Cards & Table (23–48)
+### B. 3D Cards & Game Table (23–48)
 
 | # | Feature | Status | Notes |
 |---|---|---|---|
-| 23 | ▸ True 3D card engine | ❌ | 2.5D CSS approach chosen; no three.js |
-| 24 | ▸ 3D card flip animation | 🟡 | Reveal/transition effects exist; no true 3D flip |
-| 25 | ▸ Deal animation | ✅ | Staggered `.card-deal` (45 ms/card) |
-| 26 | ▸ Card throw motion to trick zone | ✅ | Flying-card animation with owner-side offsets |
-| 27 | ▸ Trick sweep-to-winner animation | ✅ | `setSweep` collect animation |
-| 28 | ▸ Fanned arc hand layout | ✅ | `--arc-y`/`--arc-r` per card (Phase 29) |
-| 29 | ▸ Playable-card raise affordance | ✅ | Legal −10px raise vs illegal +6px drop (Phase 29) |
-| 30 | ▸ Illegal-card dimming affordance | ✅ | 60% opacity + grayscale (Phase 29; server always enforced legality) |
-| 31 | ▸ Felt vignette & depth | ✅ | `.felt-vignette` (Phase 29) |
-| 32 | ▸ Breathing landing zone | ✅ | `.felt-landing` 3.4s breathe (collapses under reduced-motion) |
-| 33 | ▸ Active-turn pulse ring | ✅ | `.turn-pulse` 1.6s glow on seat avatar |
-| 34 | ▸ Score pip tallies | ✅ | 7-slot `Pips` per team with aria labels (Phase 29) |
-| 35 | ▸ Hakem crown badge | ✅ | Saffron lucide crown chip on seats + own bar (Phase 29) |
-| 36 | ▸ Animated score counters | ✅ | `AnimatedNumber` count-up + tabular-nums (Phase 29) |
-| 37 | Illegal-card dimming | ✅ | (= slot 30; the named audit item, closed by Phase 29) |
-| 38 | ▸ Turn countdown UI | ✅ | Countdown bar + clock icon, auto-play warning |
-| 39 | ▸ Card backs rendered in-game | ✅ | Wired Phase 8 |
-| 40 | ▸ Table skins rendered in-game | ✅ | Wired Phase 8 |
-| 41 | ▸ Avatar frames rendered everywhere | ✅ | Wired Phase 8 |
-| 42 | ▸ Simorgh Koot celebration flight | 🟡 | Item sold + CSS effect; full flight deferred (see 104) |
-| 43 | ▸ Win celebration (confetti) | 🟡 | Result banners + sweep; no confetti burst yet |
-| 44 | ▸ Flying-card trick collection | ✅ | Cards fan toward their owner's side |
-| 45 | ▸ Card play SFX | ✅ | Synthesized cue (Phase 29 `sfx.ts`) |
-| 46 | ▸ Trick collect SFX | ✅ | Synthesized cue (Phase 29) |
-| 47 | Haptic feedback | ❌ | Not built (web + Telegram WebView limits noted) |
-| 48 | ▸ Camera/parallax table tilt | ❌ | Planned polish |
+| 23 | True 3D cards | ❌ | 2.5D CSS approach (deliberate) |
+| 24 | PBR card materials | ❌ | Planned |
+| 25 | Card fan with arc + perspective tilt | ✅ | `--arc-y`/`--arc-r` fan (Phase 29) |
+| 26 | Card-hover/touch lift & glow | 🟡 | Playable cards raise on turn; touch-glow not built |
+| 27 | Drag-and-drop or tap-to-play | ✅ | Tap-to-play |
+| 28 | Flick-to-play gesture | ❌ | Planned |
+| 29 | Dealing animation + stack sound | ✅ | Staggered deal (45 ms) + `deal` SFX (Phase 29) |
+| 30 | 5-card Hakem peek spotlight | ❌ | Planned |
+| 31 | Trick-collection sweep | ✅ | Sweep-to-winner animation |
+| 32 | Cut/Boresh trump-beat effect | ❌ | Planned |
+| 33 | Koot celebration + Hakem-Koot shame | 🟡 | Celebration item + partial effects; fireworks/shame moment planned |
+| 34 | Camera angles / cinematic replay | ❌ | Planned |
+| 35 | Dynamic lighting | ❌ | Static vignette only |
+| 36 | Auto-sort hand by suit | ❌ | Confirmed absent (only seat-order sorting exists) |
+| 37 | Illegal-card dimming (follow-suit) | ✅ | Server-enforced + client dim affordance (Phase 29) |
+| 38 | Last-trick review mini-window | ❌ | Confirmed absent; replay log would feed it |
+| 39 | Ornate 7-slot tally per team | ✅ | Pips system (Phase 29); tile-piece styling is polish |
+| 40 | 7-round scoreboard tracker | ✅ | Same pip tally tracks hands won |
+| 41 | Circular depleting turn-timer ring | 🟡 | Countdown bar exists; Shamseh ring + last-5s pulse planned |
+| 42 | Auto-play on timeout with warning | ✅ | Phase 9 + countdown UI |
+| 43 | Chat bubbles above avatars in 3D | ❌ | Side chat panel instead |
+| 44 | Emote wheel | 🟡 | Quick-phrase text chips cover the spirit; animated emotes planned |
+| 45 | No partner private chat (anti-cheat) | ✅ | No private channel exists at all — enforced by design |
+| 46 | Slow-mo winning-card replay | ❌ | Planned |
+| 47 | Telegram haptic feedback | ❌ | Planned (WebApp HapticFeedback API) |
+| 48 | Performance modes (Ultra/Lite/2D) | 🟡 | 2D + reduced-motion; tiered quality modes planned |
 
 ### C. Game Modes & Rules (49–72)
 
 | # | Feature | Status | Notes |
 |---|---|---|---|
 | 49 | Classic 4-player Hokm | ✅ | Smoke-tested end to end |
-| 50 | ▸ 3-player Hokm | ❌ | Planned |
-| 51 | ▸ 2-player Hokm | ❌ | Planned |
-| 52 | ▸ Shelem (شلم) variant | ✅ | Phase 21 auction mode, full rules (§4.3) |
-| 53 | ▸ Hokm-e-Nares | ❌ | Planned |
-| 54 | ▸ Custom rule toggles | ❌ | Planned |
-| 55 | ▸ Invite code / link sharing | ✅ | `POST /rooms/:id/invite` |
-| 56 | Quick Match | ✅ | `POST /quick-match/join`, auto-start |
-| 57 | Private rooms + invite | ✅ | Smoke-tested |
-| 58 | ▸ Rematch flow | ✅ | Same room, fresh match, re-snapshot |
-| 59 | Bot/AI opponents | ✅ | Phase 16 bot fill (unanimous vote), bots excluded from pass points |
-| 60 | AI partner fill-in on disconnect | ✅ | Phase 17 |
-| 61 | Reconnect grace period | ✅ | Phase 17 (held + auto-played seats) |
-| 62 | Spectator mode | ✅ | `isSpectator`, chat/play/bid/trump all rejected |
-| 63 | Ranked ladder | ✅ | Verified rating changes (1000→1027) |
-| 64 | ▸ Unranked casual mode | ✅ | Stakeless rooms |
-| 65 | Bet/stake tables | ✅ | Escrowed entry fee, verified debit |
-| 66 | ▸ Spectate from lobby | 🟡 | Spectator via table URL works; lobby spectate list not built |
-| 67 | Tournaments | ✅ | Weekly, entry fees, standings |
-| 68 | ▸ Tournament standings page | ✅ | On Rankings |
-| 69 | ▸ Fixed-partner team mode | ✅ | Yar system (Phase 23) + partner seating in ranked quick-match |
-| 70 | ▸ Server-side replay log | ✅ | 540+ logged plays verified |
-| 71 | ▸ Turn timers | ✅ | Phase 9 + timer suite |
-| 72 | ▸ Auto-trump / auto-play AFK handling | ✅ | Deterministic, timer-driven |
+| 50 | 3-player Hokm | ❌ | Planned |
+| 51 | 2-player Hokm | ❌ | Planned |
+| 52 | Nares (reverse Hokm) | ❌ | Planned |
+| 53 | Shelem (شلم) mode | ✅ | Phase 21 auction variant, full rules (§4.3) |
+| 54 | Hokm-e Lazem / Sar Hokm | ❌ | Planned |
+| 55 | Custom rule toggles | ❌ | `HANDS_TO_WIN` is server env only, not a room setting |
+| 56 | Quick Match (auto matchmaking) | ✅ | Pool-based auto-start; rating-based pairing not verified |
+| 57 | Private rooms with code/link | ✅ | Codes real; t.me deep link ❌ planned |
+| 58 | Invite Telegram contacts | ❌ | Planned |
+| 59 | Bots with 4 difficulty levels | 🟡 | Bots real (best-legal-move only, by design); difficulty tiers planned |
+| 60 | AI partner fill on disconnect | ✅ | Phase 17 |
+| 61 | Reconnect grace + "returning" indicator | ✅ | Configurable grace, held/auto-played seats |
+| 62 | Spectator mode (with delay) | ✅ | Instant spectator, all actions rejected; anti-cheat delay not built |
+| 63 | Ranked ladder (ELO/Glicko) | ✅ | Custom rating, verified changes |
+| 64 | Casual unranked | ✅ | |
+| 65 | Bet/stake tables | ✅ | Escrowed stakes verified; fixed 100/1K/10K/100K tiers not built |
+| 66 | High-roller VIP tables | ❌ | VIP items exist; VIP tables planned |
+| 67 | Tournaments (Swiss/knockout/weekly) | ✅ | Weekly tournaments live; Swiss/knockout formats planned |
+| 68 | Team tournaments with fixed partner | ❌ | Yar pairs exist; team tournaments planned |
+| 69 | Daily Challenge (fixed deal) | ❌ | Planned (server-side deal determinism is easy here) |
+| 70 | Solo puzzle mode | ❌ | Planned |
+| 71 | Practice mode with hints/undo | ❌ | Planned |
+| 72 | Interactive tutorial | ❌ | Planned |
 
 ### D. Economy (73–95)
 
 | # | Feature | Status | Notes |
 |---|---|---|---|
-| 73 | Coins | ✅ | Soft currency, ledger-backed |
-| 74 | Stars | ✅ | VIP (500/30d) + Pass Premium (250) via real Telegram invoices (Phase 24) |
-| 75 | Gems | ✅ | Third currency, gem-priced items |
-| 76 | Daily login bonus | ✅ | 7-day escalating, idempotent |
-| 77 | ▸ Reward escalation & streaks | ✅ | Wheel streak history + daily array |
-| 78 | ▸ Tournament prize pools | ✅ | Prize-entry ledger |
-| 79 | ▸ Stake escrow & payout | ✅ | Verified |
-| 80 | ▸ Win/loss payout formula | ✅ | Coins/XP at settlement |
-| 81 | Lucky wheel | ✅ | Phase 19, daily free spin, VIP 2× |
-| 82 | ▸ VIP membership | ✅ | Phase 24 (`vip_until` now persists correctly) |
-| 83 | Coin packages via Stars | 🟡 | Invoice links minted; no live-purchase end-to-end verification |
-| 84 | ▸ Currency conversion | ❌ | Planned |
-| 85 | ▸ Currency gifting | ❌ | Planned |
-| 86 | ▸ Trading | ❌ | Planned |
-| 87 | Referral program | ✅ | Phase 19 + poison fix (2026-09-15) |
-| 88 | ▸ Spend caps / fair-play limits | ❌ | Planned |
+| 73 | Coins | ✅ | Ledger-backed |
+| 74 | Telegram Stars purchases | ✅ | VIP (500 XTR/30d) + Pass Premium (250 XTR), real invoices |
+| 75 | Gems | ✅ | Gem-priced items live |
+| 76 | Daily login bonus (7-day) | ✅ | Escalating, idempotent; Haft-sin theming not built |
+| 77 | Hourly free coin chest | ❌ | Planned |
+| 78 | Win rewards scaled by stake | ✅ | Stake escrow + payouts; Koot bonus not built |
+| 79 | First-win-of-day bonus | ❌ | Planned |
+| 80 | Streak multiplier | 🟡 | Streaks tracked in stats; payout multiplier not built |
+| 81 | Lucky wheel (Charkh-e Falak) | ✅ | Phase 19, daily spin, VIP 2×; Stars extra-spins planned |
+| 82 | Coin gifting between friends | ❌ | Planned |
+| 83 | Coin packages via Stars (5 tiers) | 🟡 | Invoice minting verified; tiered packages + live purchase unverified |
+| 84 | VIP subscription | ✅ | Phase 24: wheel 2×, VIP items, admin grants; 2× XP/ad-free/VIP badge not built |
+| 85 | Bankruptcy relief | ❌ | Planned |
+| 86 | Table rake (economy sink) | ❌ | Planned |
+| 87 | Referral program | ✅ | Phase 19, both-sides rewards + poison fix; 5/10/50 tiers planned |
+| 88 | Rewarded ads | ❌ | Planned (policy-permitting) |
 | 89 | Transaction history | ✅ | Ledger in-app |
-| 90 | ▸ Double-spend-safe purchases | ✅ | `purchaseInFlight` lock + idempotency (verified live) |
-| 91 | ▸ Payment verification / recovery | 🟡 | Server-minted payload verification; no refund flow |
-| 92 | ▸ Economy audit logging | ✅ | Audit entries for grants/economy actions |
-| 93 | ▸ Bot-economy exclusion | ✅ | Bots excluded from pass points/leaderboards |
-| 94 | ▸ Admin currency grants | ✅ | Audit-logged |
-| 95 | ▸ Anti-farm guards | ❌ | Planned (see 169–170) |
+| 90 | Anti-farming detection | ❌ | Planned (ledger + bot exclusions are the current floor) |
+| 91 | Gift/promo codes | ❌ | Planned |
+| 92 | Stars refunds & receipts | 🟡 | `successful_payment` handled with server-minted payloads; refund flow planned |
+| 93 | Season Pass (free & premium) | ✅ | Phase 24, 18 tiers (wishlist said 50) |
+| 94 | Flash sales | ❌ | Planned |
+| 95 | Bundle offers | ❌ | Planned |
 
 ### E. Shop & Cosmetics (96–120)
 
 | # | Feature | Status | Notes |
 |---|---|---|---|
-| 96 | Card back skins | ✅ | Wired Phase 8 |
-| 97 | ▸ Multiple card-back designs | ✅ | Sheikh Lotfollah tile, khatam, … |
-| 98 | Table themes | ✅ | Kashan carpet, Persian night, … |
-| 99 | Avatar frames | ✅ | Wired |
-| 100 | ▸ Profile banners | ✅ | Phase 26 |
-| 101 | ▸ Table props | ✅ | Phase 26 (qalyan/chai/nuts chips on felt) |
-| 102 | ▸ Quick-phrase packs | ✅ | Phase 26 |
-| 103 | ▸ Pack equip + snapshot semantics | ✅ | Snapshot at match start |
-| 104 | Koot celebration effects | 🟡 | Simorgh item sells; full animation deferred |
-| 105 | ▸ Quick-chat emote chips | ✅ | Covered by quick phrases (152) |
-| 106 | ▸ Shop catalog browsing | ✅ | Shop screen, skeletons, error+retry |
-| 107 | ▸ Item previews in shop | 🟡 | Named previews; no 3D preview |
-| 108 | ▸ VIP-only items | ✅ | Hidden + 403 (Phase 24) |
-| 109 | ▸ Featured/rotating shop rows | ❌ | Planned |
-| 110 | ▸ Bundles | ❌ | Planned |
-| 111 | ▸ Cosmetic gifting | ❌ | Planned |
-| 112 | ▸ Profile showcase | ✅ | Equipped banner/frame showcase |
-| 113 | ▸ Collection tracking % | ✅ | Exact % on profile (4/201 = ۲٪ verified) |
-| 114 | ▸ Inventory listing | ✅ | `GET /profile/inventory` |
-| 115 | ▸ Equip/unequip flow | ✅ | 6 equip slots |
-| 116 | ▸ Cosmetic snapshot at match start | ✅ | Same semantics as card backs |
-| 117 | Rarity tiers | ✅ | کمیاب/حماسی/افسانه‌ای consistent |
-| 118 | ▸ Multi-currency pricing | ✅ | Coin/gem/Stars per item |
-| 119 | ▸ Purchase race-safety | ✅ | Double-click safe (verified: 200+400 pair) |
-| 120 | ▸ Seasonal/limited cosmetics | ❌ | Planned |
+| 96 | Card back skins (50+) | 🟡 | System live & wired; 1 seeded design today |
+| 97 | ⭐ Full 52-card deck themes | ❌ | Planned — pairs with item 8 |
+| 98 | Table/room themes | 🟡 | 2 seeded designs, rendered |
+| 99 | Avatar frames | 🟡 | 2 seeded designs, rendered |
+| 100 | Avatars & character skins | ❌ | Planned |
+| 101 | Emote packs (regional slang) | 🟡 | Quick-phrase packs ship the text-slang version (Phase 26) |
+| 102 | Voice line packs | ❌ | Planned |
+| 103 | Trick-win effects | ❌ | Planned |
+| 104 | Koot celebration effects | 🟡 | Simorgh item sells; full flight animation deferred |
+| 105 | Hakem crown sets | ❌ | Single crown badge today |
+| 106 | Table props (samovar/hookah/tea/backgammon) | ✅ | Phase 26, 2 props rendered on felt |
+| 107 | Card-play particle trails | ❌ | Planned |
+| 108 | Profile banners | ✅ | Phase 26 |
+| 109 | Name colors/animated nameplates | ❌ | Planned |
+| 110 | Chat bubble styles | 🟡 | 1 sellable item; visible styling minimal |
+| 111 | Loading screen skins | ❌ | Planned |
+| 112 | Music packs | ❌ | Planned (no music today) |
+| 113 | 3D shop preview | ❌ | Planned |
+| 114 | Try-before-buy | ❌ | Planned |
+| 115 | Wishlist + sale notifications | ❌ | Planned |
+| 116 | Gifting items via Stars | ❌ | Planned |
+| 117 | Rarity tiers & collection book | ✅ | Rarity consistent + exact collection % on profile |
+| 118 | Numbered limited editions | ❌ | Planned |
+| 119 | Duplicate conversion to gems | ❌ | Planned |
+| 120 | Rotating daily shop | ❌ | Planned |
 
 ### F. XP, Levels & Progression (121–140)
 
 | # | Feature | Status | Notes |
 |---|---|---|---|
-| 121 | XP per match | ✅ | Per-hand deltas verified |
-| 122 | Rank titles | ✅ | `levelTitleFor`, تازه‌وارد → شاهنشاه (L40) |
-| 123 | ▸ XP curve by level | ✅ | Level curve in progression.ts |
-| 124 | ▸ Level-up rewards | 🟡 | Payouts exist; explicit level-up grant ceremony not built |
-| 125 | Achievements | ✅ | **201 definitions** (Phase 27) |
-| 126 | ▸ Achievement tier families | ✅ | 30 families, generated fa titles, scaled rewards |
-| 127 | ▸ Per-suit trump achievements | ✅ | trump-{suit}-{5,25,100} + win tiers (Phase 27) |
-| 128 | ▸ Trump declaration/win achievements | ✅ | Counted async + at settle |
-| 129 | ▸ Achievement rewards | ✅ | `min(5000, base×(i+1))` coins |
-| 130 | Detailed stats | ✅ | Hakem wins, streaks, per-suit trump metrics (Phase 27) |
-| 131 | ▸ Match history | ✅ | History endpoint + profile |
-| 132 | Match history + replay | ✅ | Full server-side play log |
-| 133 | ▸ Replay playback UI | ❌ | Log complete; theater not built |
-| 134 | Leaderboards | ✅ | Player + partner (top 12) + tournament |
+| 121 | XP per trick/hand/match + Koot bonus | ✅ | Per-hand XP verified; Koot bonus not built |
+| 122 | 100 levels with rank titles | 🟡 | Rank titles live (تازه‌وارد → شاهنشاه); 40-level curve, naming differs from نوآموز set |
+| 123 | Level-up rewards | 🟡 | Payouts exist; explicit level-grant ceremony planned |
+| 124 | Prestige after level 100 | ❌ | Planned |
+| 125 | Achievements (200+) | ✅ | **201 definitions** (Phase 27). Note: "Hakem for 10 straight hands" is unreachable by design (hakem never repeats — §4.1); same-seat-streak achievements intentionally omitted |
+| 126 | Titles displayed under name | ❌ | Rank title shows; achievement titles planned |
+| 127 | Tournament/season badges | ❌ | Planned |
+| 128 | Seasonal leagues (Bronze→Simorgh) | ❌ | Season pass exists; leagues planned |
+| 129 | Season-end rank-exclusive rewards | ❌ | Pass claims exist; league rewards planned |
+| 130 | Detailed stats | ✅ | Win/Hakem rates, per-suit trump metrics, streaks; Koot given/received not tracked (no Koot-bonus system yet) |
+| 131 | Partner synergy stats | ✅ | Yar W-L per pair |
+| 132 | Match history with replay | ✅ | Full server-side play log; playback UI ❌ (see 133-era gap) |
+| 133 | Head-to-head records | ❌ | Planned |
+| 134 | Global/country/city/friends leaderboards | 🟡 | Global + partnership boards live; country/city/friends planned |
 | 135 | Weekly quests | ✅ | Calendar-week aligned |
-| 136 | Daily missions | ✅ | Idempotent claims (30/30, 1/1, 2/2 verified) |
-| 137 | ▸ Season pass | ✅ | Phase 24, ISO-week seasons |
-| 138 | ▸ Free + premium tracks | ✅ | 18 tiers |
-| 139 | ▸ Premium pass purchase | ✅ | 250 XTR; 403-before-400 ordering verified |
-| 140 | ▸ Weekly season rollover | ✅ | New season row per ISO week |
+| 136 | Daily missions + streak bonus | ✅ | Missions live; streak bonus planned |
+| 137 | Milestone chests | ❌ | Planned |
+| 138 | Skill rating confidence range | ❌ | Planned |
+| 139 | "Ostad" verified badge | ❌ | Planned |
+| 140 | Hall of Fame | ❌ | Planned |
 
 ### G. Social & Telegram (141–165)
 
 | # | Feature | Status | Notes |
 |---|---|---|---|
 | 141 | Telegram auto-auth | ✅ | initData HMAC accept + tamper-reject |
-| 142 | ▸ Guest/web auth fallback | ✅ | JWT guest tokens for browser/dev |
-| 143 | ▸ Telegram deep-link invites | ❌ | Codes exist; t.me deep links planned |
-| 144 | ▸ Telegram share buttons | 🟡 | Referral share exists; room share partial |
-| 145 | ▸ Mini App theme integration | ❌ | Custom theme by design; tg themeParams not wired |
-| 146 | ▸ Telegram-native haptics | ❌ | (see 47) |
-| 147 | Friends list | ✅ | Smoke-tested |
-| 148 | Clans/Guilds | ✅ | create/join/leave/roster |
-| 149 | ▸ Clan roster/roles | ✅ | Member listing |
-| 150 | ▸ Clan leaderboard | ❌ | Planned |
-| 151 | Table chat | ✅ | Rate-limited, profanity-filtered |
-| 152 | ▸ Quick phrases | ✅ | Phase 26, snapshot-validated (foreign pack ⇒ 400) |
-| 153 | ▸ Profanity filter | ✅ | Reject severe, mask mild (fa+en) |
-| 154 | ▸ Chat rate limit | ✅ | Per-endpoint bucket |
-| 155 | Report & block | ✅ | Admin resolve flow verified |
-| 156 | ▸ Admin resolution flow | ✅ | (=155 companion) |
-| 157 | ▸ Moderation audit trail | ✅ | Audit entries |
-| 158 | ▸ Yar fixed-partner system | ✅ | Phase 23 |
-| 159 | ▸ Partnership W-L records | ✅ | Tick once per ranked match |
-| 160 | ▸ Partnership rating | ✅ | +12/−8, floor 0 |
-| 161 | ▸ Partner invitations | ✅ | Rate-limited 10/min |
-| 162 | ▸ Online presence | ✅ | SSE/auth/heartbeat TTL |
-| 163 | ▸ In-app notifications | ✅ | Friends/match notifications |
-| 164 | ▸ Message reactions | ❌ | Planned |
-| 165 | ▸ Do-not-disturb mode | ❌ | Planned |
+| 142 | Bot commands | 🟡 | Optional polling bot live with core commands; full command set not verified |
+| 143 | Inline mode sharing | ❌ | Planned |
+| 144 | Group play (tables inside groups) | ❌ | Planned |
+| 145 | Deep links (rooms/tournaments/shop/referral) | ❌ | Codes exist; t.me deep links planned |
+| 146 | Push notifications via bot | ❌ | In-app notifications only today |
+| 147 | Friends list | ✅ | In-game list live; Telegram-contacts import planned |
+| 148 | Clubs/Guilds (Dowreh) | ✅ | Clans create/join/leave/roster; club chat/wars planned |
+| 149 | Club treasury & tournaments | ❌ | Planned |
+| 150 | Fixed partner "Yar" system | ✅ | Phase 23, shared pair rating |
+| 151 | Table chat + quick phrases + filter | ✅ | Rate-limited, profanity-filtered, snapshot-validated phrases |
+| 152 | Voice chat in rooms | ❌ | Planned (or Telegram voice-chat link) |
+| 153 | Share results card image | ❌ | Planned |
+| 154 | Share replays as GIF | ❌ | Planned (replay data is already complete) |
+| 155 | Player report & block | ✅ | Admin resolve flow verified |
+| 156 | Reputation score | ❌ | Planned |
+| 157 | Stars gifting premium items | ❌ | Planned |
+| 158 | Telegram Channel integration | ❌ | Planned |
+| 159 | Stories sharing | ❌ | Planned |
+| 160 | Birthday reward | ❌ | Planned |
+| 161 | Team name & emblem creator | ❌ | Planned |
+| 162 | Rematch button, same table | ✅ | Snapshot re-taken at rematch |
+| 163 | Kick/ban in private rooms | ❌ | Confirmed absent; planned |
+| 164 | Room settings (password/min-level/stake/variants/spectators) | 🟡 | Stake/mode/ranked ✅; password/min-level/spectator-toggle planned |
+| 165 | Live tournament brackets + spectate links | 🟡 | Standings live; bracket view planned |
 
-### H. Tech, UX, Trust (166–190)
+### H. Tech, UX Polish & Trust (166–190)
 
 | # | Feature | Status | Notes |
 |---|---|---|---|
-| 166 | Server-authoritative | ✅ | Opponent hands never leave the server (verified) |
-| 167 | ▸ Server-side legality enforcement | ✅ | Follow-suit 400s, engine guards |
-| 168 | WebSocket/real-time | ✅ | SSE by design (functionally real-time) |
-| 169 | Anti-collusion | ❌ | Planned |
-| 170 | Anti-farm | ❌ | Planned |
-| 171 | ▸ Strict request validation | ✅ | Generated zod schemas on every route |
-| 172 | ▸ Rate-limit profiles | ✅ | production/test, `reports.create` always strict |
-| 173 | ▸ Persistent match snapshots | ✅ | Survive restart (Postgres hydration) |
-| 174 | ▸ Mid-match reconnect/restore | ✅ | Snapshot restore + grace |
-| 175 | ▸ Idle room sweeping | ✅ | Finished/waiting/matched-room sweeps |
-| 176 | ▸ In-memory fallback mode | ✅ | Dev/no-DB operation |
-| 177 | ▸ Token auth & HMAC integrity | ✅ | Bearer JWTs; tamper-reject |
-| 178 | ▸ Structured error discipline | ✅ | 400/403/404/409/429 with Persian messages |
-| 179 | Accessibility | ✅ | Colorblind + left-handed + reduced-motion + SFX toggle (Phases 21/29) |
-| 180 | ▸ Admin analytics | ✅ | Phase 25 (DAU/matches/sessions, Tehran-day) |
-| 181 | ▸ GDPR export & delete | ✅ | Phase 25, transactional, audit-logged |
-| 182 | ▸ Data retention policy | ❌ | Planned |
-| 183 | ▸ Audit log | ✅ | Full admin/economy audit trail |
-| 184 | ▸ Health/stats endpoints | ✅ | `/healthz` + `/health/stats` (config introspection) |
-| 185 | Admin panel | ✅ | Ban/grant/close/audit, tested |
-| 186 | ▸ Structured logging | ✅ | pino, `[boot]` banner |
-| 187 | Rate limiting | ✅ | Global + per-endpoint sliding window, live-verified |
-| 188 | ▸ Migration discipline | ✅ | Numbered migrations, 1:1 with schema |
-| 189 | ▸ API contract codegen | ✅ | OpenAPI → zod + react hooks (Orval) |
-| 190 | ▸ Backup/restore tooling | ✅ | `backup-db.sh` / `restore-db.sh` + load-test harness |
+| 166 | Server-authoritative logic | ✅ | Opponent hands never leave the server (verified) |
+| 167 | Provably fair shuffle (seed hash) | ❌ | Planned |
+| 168 | Real-time <150 ms + reconnect recovery | ✅ | SSE by design (§8); snapshot recovery verified |
+| 169 | Anti-collusion detection | ❌ | Planned |
+| 170 | Anti-bot/farm detection | ❌ | Planned |
+| 171 | Offline vs-AI mode | ❌ | Server-authoritative requires connection |
+| 172 | <3 s load, asset streaming | ❌ | Not measured/optimized yet (bundle is small) |
+| 173 | Adaptive quality by FPS | ❌ | Planned |
+| 174 | Telegram theme sync | ❌ | Custom theme by design decision; planned as override support |
+| 175 | MainButton/BackButton native feel | ❌ | WebApp bridge used for initData only |
+| 176 | Full-screen & safe-area (notch) | ✅ | `viewport-fit=cover` + `env()` insets (Phase 29) |
+| 177 | Landscape & portrait | 🟡 | Portrait verified (375 px); landscape layout planned |
+| 178 | Tablet/desktop larger table | 🟡 | Renders at desktop width; dedicated large layout planned |
+| 179 | Accessibility (colorblind/large-card/high-contrast) | ✅ | Colorblind suits + left-handed + reduced-motion live; large-card & high-contrast modes planned |
+| 180 | Sound mixer (music/SFX/voices) | 🟡 | SFX toggle only (no music/voices exist) |
+| 181 | Left-handed mode | ✅ | Phase 21 |
+| 182 | Onboarding tutorial flow | ❌ | Planned |
+| 183 | Cloud-saved settings | 🟡 | Locale server-side; accessibility settings are localStorage |
+| 184 | Multi-device sync | ❌ | Unverified; token auth would allow it |
+| 185 | Admin panel | ✅ | Ban/grants/tournament control/audit; shop management planned |
+| 186 | A/B testing & analytics | 🟡 | DAU/matches/sessions analytics live; A/B + funnel planned |
+| 187 | Rate limiting & DDoS protection | ✅ | Global + per-endpoint sliding window, live-verified |
+| 188 | GDPR export/delete | ✅ | Phase 25, transactional + audit |
+| 189 | Version update prompt | ❌ | Planned |
+| 190 | Feedback/bug-report button | ❌ | Planned |
 
-### I. Signature "Wow" Features (191–200)
+### I. Signature "Wow" Features (191–200) — all ⭐, all planned
 
-The audit recorded this category as **0 implemented** and explicitly noted these are "large standalone efforts, not oversights" — the original wishlist never individually named them in any stored artifact. The reserved slots and current candidate directions:
+| # | Feature | Status | Notes |
+|---|---|---|---|
+| 191 | ⭐ Hakem's Choice Theater | ❌ | Suit tiles rise with drumroll; felt tints to trump suit — highest-leverage signature item (reuses felt tokens) |
+| 192 | ⭐ Live Nowruz Event | ❌ | 13-day countdown + Haft-sin table |
+| 193 | ⭐ Yalda Night Marathon | ❌ | Longest-night tournament + pomegranate coins |
+| 194 | ⭐ "Ostad Commentary" | ❌ | Persian AI commentator |
+| 195 | ⭐ Card Museum | ❌ | 3D gallery of Iranian card history |
+| 196 | ⭐ Regional Derby | ❌ | City leaderboards + winner banner |
+| 197 | ⭐ Family Table (kid-safe rooms) | ❌ | No chat, no betting |
+| 198 | ⭐ Mentor system | ❌ | Veterans earn coins partnering newcomers |
+| 199 | ⭐ Signature card editor | ❌ | Limited card-back designer + minting |
+| 200 | ⭐ Hokm Story Mode | ❌ | City campaign with boss AIs |
 
-| # | ▸ Candidate direction | Status |
-|---|---|---|
-| 191 | Simorgh victory flight (full framer-motion set piece) | ❌ planned |
-| 192 | Match replay theater (scrub a logged match end-to-end) | ❌ planned (log data already complete) |
-| 193 | Nowruz/Persian-holiday live events | ❌ planned |
-| 194 | Voice chat at the table | ❌ planned |
-| 195 | Live tournament broadcast/spectator cast | ❌ planned |
-| 196 | True 3D table with camera moves | ❌ planned |
-| 197 | Global daily challenge (everyone plays the same deal) | ❌ planned |
-| 198 | 3D collection album | ❌ planned |
-| 199 | Golden Koot jackpot wheel | ❌ planned |
-| 200 | Signature "Shahanshah" end-of-season ceremony | ❌ planned |
+**Score: ✅ 61 | 🟡 32 | ❌ 107.** The build strategy so far has been "correctness and depth first" (C/H categories are the strongest), with the art-heavy A/B/E slots and the signature I set deliberately deferred — they need illustration/3D investment, not more plumbing.
 
 ---
 
@@ -866,6 +866,6 @@ The audit recorded this category as **0 implemented** and explicitly noted these
 - `docs/shots-phase-29/` — compressed before/after UI screenshots (downscaled JPEGs).
 - `lib/api-spec/openapi.yaml` — the API contract (source of truth).
 - `lib/db/` — schema + migrations 0001–0009.
-- `FEATURE_AUDIT_200_PHASE7.md` (external upload) — the original 200-item audit baseline referenced by §20.
+- `docs/wishlist-200.md` — **the verbatim original 200-item wishlist** (recovered 2026-09-17; source of §20's names).
 
 *This README supersedes `replit.md` as the project's overview document. Last updated: Phase 29, 2026-09-15 (commit history on `main` reflects all changes).*
