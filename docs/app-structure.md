@@ -348,3 +348,30 @@ editor, and the Hokm story mode.
 | `/shop` | Shop & economy | session |
 | `/admin` | Admin panel | admin role |
 | `*` | 404 | public |
+
+
+## 10. Account Persistence & Linking (2026-09-17, spec §10)
+
+Hokm account = central entity; Telegram and Iranian phone number are pluggable
+identity providers (`player_identities` table: provider + provider_key unique).
+Telegram numeric user ID is the permanent identity key; username/first/last/
+photo are mutable metadata refreshed on every login. Phone numbers normalize to
+`+989xxxxxxxxx` (09…/98…/+989… accepted) and are OTP-verified (`otp_challenges`
+stores only sha256 hashes; 5-min TTL, max 5 attempts, previous OTPs invalidated;
+rate-limited; never returned by the API; anti-enumeration on the anonymous
+recovery request). SMS delivery is pluggable — Kavenegar wired via
+KAVENEGAR_API_KEY; without it the endpoint returns 503 and the code is only
+logged server-side.
+
+Routes: GET /account/identities, POST /account/telegram/link (explicit UI
+consent; never silent), POST /account/phone/request-otp, POST
+/account/phone/verify, DELETE /account/identities/:id (UI warns on the last
+recovery method), POST /auth/phone/request-otp + /auth/phone/verify
+(anonymous recovery → session token). Public profiles never expose phone
+numbers, Telegram IDs, or internal account IDs.
+
+Web: after the name choice the flow passes an Account Persistence screen
+(«حسابت را امن نگه دار» — link Telegram, verify phone, or skip) before
+onboarding; Settings → Account hosts the Connected Accounts panel with
+masked phone display and unlink-with-warning; the guest-name screen offers
+account recovery via verified phone.

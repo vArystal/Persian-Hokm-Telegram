@@ -71,6 +71,13 @@
       "when": 1789455702556,
       "tag": "0009_p27_achievements",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1789641630117,
+      "tag": "0010_account_identities",
+      "breakpoints": true
     }
   ]
 }

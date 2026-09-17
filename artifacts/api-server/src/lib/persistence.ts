@@ -121,6 +121,8 @@ export const EXPECTED_TABLES = [
   "player_notifications",
   "player_friends",
   "player_partnerships",
+  "player_identities",
+  "otp_challenges",
   "season_pass_progress",
   "season_pass_claims",
   "season_pass_premium",

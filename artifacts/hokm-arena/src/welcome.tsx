@@ -28,6 +28,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { useAuth, type NameOutcome } from '@/auth';
+import { AccountLinkPanel, AccountRecoveryInline } from '@/account-security';
 import { useT } from '@/i18n';
 
 // ---------------------------------------------------------------------------
@@ -250,7 +251,7 @@ function NameField({
 // Welcome flow root
 // ---------------------------------------------------------------------------
 
-type Phase = 'intro' | 'telegram-name' | 'guest-name' | 'onboarding';
+type Phase = 'intro' | 'telegram-name' | 'guest-name' | 'link-account' | 'onboarding';
 
 export function WelcomeFlow({
   startAt,
@@ -396,7 +397,7 @@ export function WelcomeFlow({
                     onClick={async () => {
                       if (suggestedName) {
                         const result = await chooseName(suggestedName);
-                        if (result.ok) setPhase('onboarding');
+                        if (result.ok) setPhase('link-account');
                       } else {
                         setCustomMode(true);
                       }
@@ -423,7 +424,7 @@ export function WelcomeFlow({
                   pending={false}
                   onSubmit={async (name) => {
                     const result = await chooseName(name);
-                    if (result.ok) setPhase('onboarding');
+                    if (result.ok) setPhase('link-account');
                     return result;
                   }}
                 />
@@ -452,11 +453,33 @@ export function WelcomeFlow({
               pending={guestPending}
               onSubmit={async (name) => {
                 const result = await loginGuest(name);
-                if (result.ok) setPhase('onboarding');
+                if (result.ok) setPhase('link-account');
                 return result;
               }}
             />
             <p className="mt-5 max-w-xs text-[11px] leading-6 text-[hsl(42_45%_93%/.5)]">{t('name.privacy_note')}</p>
+            <AccountRecoveryInline />
+          </motion.div>
+        )}
+
+        {phase === 'link-account' && (
+          <motion.div
+            key="link-account"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -14 }}
+            transition={{ duration: 0.3 }}
+            className="relative z-10 flex w-full max-w-md flex-col items-center text-center"
+          >
+            <h2 className="font-display text-3xl text-[hsl(42_45%_93%)]">{t('account.link_title')}</h2>
+            <p className="mb-6 mt-2 max-w-xs text-sm leading-7 text-[hsl(42_45%_93%/.7)]">{t('account.link_desc')}</p>
+            <AccountLinkPanel mode="entry" />
+            <button
+              onClick={() => setPhase('onboarding')}
+              className="mt-6 rounded-xl px-8 py-3 text-sm font-extrabold text-[hsl(42_45%_93%)] ring-1 ring-[hsl(42_70%_55%/.35)] transition-transform active:scale-[.97]"
+            >
+              {t('account.continue')}
+            </button>
           </motion.div>
         )}
 

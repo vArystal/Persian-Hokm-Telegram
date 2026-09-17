@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
 import hokmRouter from "./hokm";
+import accountRouter from "./account";
 import { rateLimit } from "../middlewares/rate-limit";
 import { extractToken } from "../middlewares/auth";
 import { verifySessionToken } from "../auth/tokens";
@@ -24,5 +25,6 @@ router.use(
 
 router.use(healthRouter);
 router.use(hokmRouter);
+router.use(accountRouter);
 
 export default router;

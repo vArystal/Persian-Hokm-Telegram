@@ -41,6 +41,7 @@ import {
 } from '@workspace/api-client-react';
 import { AuthProvider, readStoredToken, useAuth } from '@/auth';
 import { WelcomeFlow } from '@/welcome';
+import { AccountLinkPanel } from '@/account-security';
 import { LocaleProvider, useT } from '@/i18n';
 import { AccessibilitySettingsProvider, SUIT_SYMBOLS, useAccessibilitySettings, useUpdateAccessibilitySettings } from '@/settings';
 import { Switch as UiSwitch } from '@/components/ui/switch';
@@ -960,6 +961,10 @@ function Profile() {
         <SoundToggleRow label={t('settings.sfx')} hint={t('settings.sfx_hint')} />
       </section>
       <PrivacyCard onFeedback={(kind, message) => setFeedback({ kind, message })} />
+      <div className="mt-4">
+        <h3 className="mb-2 font-display text-lg text-foreground">حساب و امنیت</h3>
+        <AccountLinkPanel mode="settings" />
+      </div>
 <div className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-4">{[{ label: 'امتیاز', value: profile?.rating, icon: Trophy }, { label: 'بُردهای بازی', value: profile?.wins, icon: Swords }, { label: 'کوت', value: profile?.koots, icon: Target }, { label: 'زنجیره برد', value: profile?.streak, icon: Zap }].map(({ label, value, icon: Icon }) => <div key={label} className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4"><Icon size={17} className="mb-4 text-[hsl(var(--accent))]" /><div data-testid={`profile-stat-${label}`} className="text-xl font-extrabold">{query.isLoading ? <Skeleton className="h-6 w-14" /> : formatNumber(value)}</div><div className="mt-1 text-[11px] text-[hsl(var(--muted-foreground))]">{label}</div></div>)}</div>
       <div className="grid gap-7 lg:grid-cols-[1fr_1.3fr]">
         <ReferralCard onFeedback={(kind, message) => setFeedback({ kind, message })} />

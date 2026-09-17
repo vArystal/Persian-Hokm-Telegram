@@ -12,6 +12,11 @@ import type { Response, NextFunction } from "express";
 
 export type LimitName =
   | "global"
+  | "account.telegram_link"
+  | "account.phone_otp"
+  | "account.phone_verify"
+  | "auth.phone_otp"
+  | "auth.phone_verify"
   | "rooms.create"
   | "shop.purchase"
   | "quickMatch.join"
@@ -42,6 +47,11 @@ const PRODUCTION_BUDGETS: Record<LimitName, { windowMs: number; max: number }> =
   "pass.purchase": { windowMs: 60_000, max: 10 },
   "profile.export": { windowMs: 60_000, max: 10 },
   "profile.delete": { windowMs: 60_000, max: 3 },
+  "account.telegram_link": { windowMs: 60_000, max: 5 },
+  "account.phone_otp": { windowMs: 60_000, max: 3 },
+  "account.phone_verify": { windowMs: 60_000, max: 10 },
+  "auth.phone_otp": { windowMs: 60_000, max: 3 },
+  "auth.phone_verify": { windowMs: 60_000, max: 10 },
 };
 
 /**
@@ -65,6 +75,11 @@ const TEST_BUDGETS: Record<LimitName, { windowMs: number; max: number }> = {
   "pass.purchase": { windowMs: 60_000, max: 400 },
   "profile.export": { windowMs: 60_000, max: 400 },
   "profile.delete": { windowMs: 60_000, max: 400 },
+  "account.telegram_link": { windowMs: 60_000, max: 5 },
+  "account.phone_otp": { windowMs: 60_000, max: 3 },
+  "account.phone_verify": { windowMs: 60_000, max: 10 },
+  "auth.phone_otp": { windowMs: 60_000, max: 3 },
+  "auth.phone_verify": { windowMs: 60_000, max: 10 },
 };
 
 /** The active profile (production unless RATE_LIMIT_PROFILE=test). */

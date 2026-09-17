@@ -422,3 +422,37 @@ export type PlayerMissionWeekly = typeof playerMissionsWeekly.$inferSelect;
 export type Clan = typeof clans.$inferSelect;
 export type ClanMember = typeof clanMembers.$inferSelect;
 export type TournamentEntry = typeof tournamentEntries.$inferSelect;
+
+
+// ---- Account identity providers (2026-09-17, spec §10) ----
+// A Hokm account is the central entity; telegram/phone are pluggable
+// authentication providers attached to it. telegram_user_id (numeric) is the
+// permanent identity key; username/display fields are mutable metadata.
+export const playerIdentities = pgTable("player_identities", {
+  id: text("id").primaryKey(),
+  playerId: text("player_id").notNull(),
+  provider: text("provider").notNull(),
+  providerKey: text("provider_key").notNull(),
+  displayName: text("display_name"),
+  meta: jsonb("meta").default({}).notNull(),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }).defaultNow().notNull(),
+  createdDate: timestamp("created_date", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  uniqueIndex("player_identities_provider_key_uq").on(t.provider, t.providerKey),
+  index("player_identities_player_idx").on(t.playerId),
+]);
+
+// Phone-verification challenges. code_hash only — never plaintext.
+export const otpChallenges = pgTable("otp_challenges", {
+  id: text("id").primaryKey(),
+  playerId: text("player_id"),
+  purpose: text("purpose").notNull(),
+  phone: text("phone").notNull(),
+  codeHash: text("code_hash").notNull(),
+  attempts: integer("attempts").default(0).notNull(),
+  maxAttempts: integer("max_attempts").default(5).notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  consumedAt: timestamp("consumed_at", { withTimezone: true }),
+  createdDate: timestamp("created_date", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [index("otp_challenges_phone_idx").on(t.purpose, t.phone)]);

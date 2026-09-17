@@ -214,6 +214,7 @@ import { snapshot as statsSnapshot } from "../lib/stats";
 import { playerStore, referralCodeFor, type Player } from "../auth/players";
 import { createSessionToken } from "../auth/tokens";
 import { validateTelegramInitData } from "../auth/telegram";
+import { ensureTelegramIdentity } from "../lib/account-identity";
 import { InvalidNameError, validateGameName } from "../lib/moderation";
 import {
   isShelemMode,
@@ -620,6 +621,7 @@ router.post("/auth/telegram", async (req, res) => {
     return;
   }
   const { player, isNew, suggestedName } = await playerStore.upsertTelegramUser(identity.user);
+  void ensureTelegramIdentity(player.id, identity.user);
   pushActivity(`${player.displayName} وارد میدان شد`);
   await openSession(res, player, false, { nameGenerated: isNew, suggestedName });
 });
