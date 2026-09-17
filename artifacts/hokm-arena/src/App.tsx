@@ -128,7 +128,6 @@ function Avatar({ name, size = 'md', online = false }: { name?: string; size?: '
 
 function Shell({ children, onFeedback }: { children: React.ReactNode; onFeedback?: (kind: 'success' | 'error', message: string) => void }) {
   const [location] = useLocation();
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const profileQuery = useGetMyProfile();
   const profile = profileQuery.data;
@@ -142,37 +141,10 @@ function Shell({ children, onFeedback }: { children: React.ReactNode; onFeedback
   };
   return (
     <div dir="rtl" className="arena-shell grain text-[hsl(var(--foreground))]">
-      <aside className={`fixed inset-y-0 right-0 z-30 flex w-[252px] flex-col bg-[hsl(var(--sidebar))] px-5 py-6 text-[hsl(var(--sidebar-foreground))] transition-transform duration-300 md:translate-x-0 ${mobileOpen ? 'translate-x-0' : 'translate-x-full'}`}>
-        <div className="mb-11 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3" data-testid="link-logo">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[hsl(var(--primary)/.35)] bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]"><Swords size={23} /></div>
-            <div><div className="font-display text-2xl tracking-tight">حُکم</div><div className="text-[10px] font-bold tracking-[.28em] text-[hsl(var(--primary))]">ARENA</div></div>
-          </Link>
-          <button data-testid="button-close-mobile-nav" onClick={() => setMobileOpen(false)} className="md:hidden"><X size={19} /></button>
-        </div>
-        <nav className="space-y-1.5">
-          <div className="mb-3 px-3 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--sidebar-foreground)/.45)]">منوی بازی</div>
-          {navItems.map(({ href, label, icon: Icon }) => (
-            <Link key={href} href={href} data-testid={`link-nav-${href === '/' ? 'home' : href.slice(1)}`} onClick={() => setMobileOpen(false)} className={`nav-link flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold ${location === href ? 'bg-[hsl(var(--sidebar-primary)/.16)] text-[hsl(var(--primary))]' : 'text-[hsl(var(--sidebar-foreground)/.7)] hover:bg-[hsl(var(--sidebar-accent))] hover:text-[hsl(var(--sidebar-foreground))]'}`}>
-              <Icon size={18} strokeWidth={location === href ? 2.4 : 1.8} /><span>{label}</span>
-            </Link>
-          ))}
-        </nav>
-        <div className="mt-9 border-t border-[hsl(var(--sidebar-border))] pt-6">
-          <div className="mb-3 px-3 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--sidebar-foreground)/.45)]">سرویس</div>
-          <Link href="/rooms" data-testid="link-quick-match" className="nav-link flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-[hsl(var(--sidebar-foreground)/.7)] hover:bg-[hsl(var(--sidebar-accent))]"><Zap size={18} className="text-[hsl(var(--primary))]" /><span>بازی سریع</span></Link>
-          <button data-testid="button-help" onClick={() => onFeedback?.('success', 'راهنمای بازی به‌زودی در دسترس است.')} className="nav-link mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-[hsl(var(--sidebar-foreground)/.7)] hover:bg-[hsl(var(--sidebar-accent))]"><CircleHelp size={18} /><span>راهنما و قوانین</span></button>
-        </div>
-        <div className="mt-auto rounded-2xl border border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar-accent)/.7)] p-3">
-          <Link href="/profile" data-testid="link-settings" className="flex items-center gap-2.5"><Avatar name={profile?.displayName ?? 'بازیکن'} size="sm" online /><div className="min-w-0"><div className="truncate text-xs font-bold">{profile?.displayName ?? 'در حال ورود...'}</div><div className="text-[10px] text-[hsl(var(--sidebar-foreground)/.55)]">{profile ? `سطح ${formatNumber(profile.level)}` : 'عضو میدان'}</div></div><Settings size={15} className="mr-auto text-[hsl(var(--sidebar-foreground)/.45)]" /></Link>
-        </div>
-      </aside>
-      {mobileOpen && <button data-testid="button-mobile-overlay" onClick={() => setMobileOpen(false)} className="fixed inset-0 z-20 bg-[hsl(var(--sidebar)/.5)] md:hidden" aria-label="بستن منو" />}
-      <main className="min-h-[100dvh] md:mr-[252px]">
+      <main className="min-h-[100dvh] ">
         <header className="sticky top-0 z-10 flex h-[74px] items-center justify-between border-b border-[hsl(var(--border)/.65)] bg-[hsl(var(--background)/.88)] px-5 backdrop-blur-xl sm:px-8">
-          <button data-testid="button-open-mobile-nav" onClick={() => setMobileOpen(true)} className="rounded-xl border border-[hsl(var(--border))] p-2 md:hidden"><MoreHorizontal size={18} /></button>
           <div className="hidden text-sm font-semibold text-[hsl(var(--muted-foreground))] sm:block">چهارشنبه، شبِ بازی</div>
-          <div className="mr-auto flex items-center gap-2 sm:mr-0">
+          <div className="mr-auto flex items-center gap-2 sm:mr-0"><Link href="/shop" data-testid="link-shop-top" className="flex items-center gap-1.5 rounded-xl border border-[hsl(var(--primary)/.35)] bg-[hsl(var(--primary)/.1)] px-3 py-1.5 text-xs font-extrabold text-[hsl(var(--primary))]"><ShoppingBag size={14} /><span className="hidden sm:inline">بازارچه</span></Link><button data-testid="button-help" onClick={() => onFeedback?.('success', 'راهنمای بازی به‌زودی در دسترس است.')} className="rounded-xl border border-[hsl(var(--border))] p-2 text-[hsl(var(--muted-foreground))]" aria-label="راهنما"><CircleHelp size={15} /></button>
             <div className="relative">
             <button data-testid="button-notifications" onClick={toggleNotifications} className="relative rounded-xl p-2.5 text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))]"><Bell size={19} />{unread > 0 && <span data-testid="badge-notification-count" className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[hsl(var(--primary))] px-1 text-[9px] font-extrabold text-[hsl(var(--primary-foreground))]">{formatNumber(unread)}</span>}</button>
             {notifOpen && <div data-testid="panel-notifications" className="absolute left-0 top-12 z-30 w-80 max-h-96 overflow-y-auto rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3 shadow-2xl">
@@ -185,7 +157,7 @@ function Shell({ children, onFeedback }: { children: React.ReactNode; onFeedback
             <Link href="/profile" data-testid="link-header-profile" className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 hover:bg-[hsl(var(--muted))]"><div className="hidden text-left sm:block"><div className="text-xs font-bold">{profile?.displayName ?? 'بازیکن میدان'}</div><div className="text-[10px] text-[hsl(var(--muted-foreground))]">{profile?.handle ?? '@arena_player'}</div></div><Avatar name={profile?.displayName ?? 'بازیکن میدان'} size="sm" online /></Link>
           </div>
         </header>
-        <div className="mx-auto max-w-[1420px] px-5 py-7 sm:px-8 lg:px-10">{children}</div>
+        <div className="mx-auto max-w-[1420px] px-5 py-7 sm:px-8 lg:px-10"><div className="pb-24">{children}</div><BottomNav /></div>
       </main>
     </div>
   );
@@ -204,14 +176,14 @@ type QuickMatchShape = {
   joinedAt: string | null;
 };
 
-function QuickMatch({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {
+function QuickMatch({ onFeedback, variant = 'full' }: { onFeedback: (kind: 'success' | 'error', message: string) => void; variant?: 'full' | 'casual' | 'ranked' }) {
   const t = useT();
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const statusQuery = useGetQuickMatchStatus({ query: { queryKey: getGetQuickMatchStatusQueryKey(), refetchInterval: 10000 } as any });
   const join = useJoinQuickMatch();
   const leave = useLeaveQuickMatch();
-  const [ranked, setRanked] = useState(false);
+  const [ranked, setRanked] = useState(variant === 'ranked');
   const [live, setLive] = useState<QuickMatchShape | undefined>();
   const status: QuickMatchShape | undefined = live ?? statusQuery.data;
 
@@ -280,13 +252,13 @@ function QuickMatch({ onFeedback }: { onFeedback: (kind: 'success' | 'error', me
         <div className="space-y-3">
           <p className="text-xs leading-6 text-[hsl(var(--muted-foreground))]">{t('qm.desc')}</p>
           <label className="flex cursor-pointer items-center justify-between rounded-xl bg-[hsl(var(--muted))] px-3 py-2.5 text-xs font-bold">
-            <span className="flex items-center gap-2"><Swords size={14} className="text-[hsl(var(--primary))]" />{t('qm.ranked_full')}</span>
+            <span className={"flex items-center gap-2 " + (variant === 'full' ? '' : 'hidden')}><Swords size={14} className="text-[hsl(var(--primary))]" />{t('qm.ranked_full')}</span>
             <span
               data-testid="toggle-ranked"
               role="switch"
               aria-checked={ranked}
               onClick={() => setRanked((value) => !value)}
-              className={"relative h-5 w-9 rounded-full transition-colors " + (ranked ? "bg-[hsl(var(--primary))]" : "bg-[hsl(var(--border))]")}
+              className={"relative h-5 w-9 rounded-full transition-colors " + (variant === 'full' ? '' : 'hidden ') + (ranked ? "bg-[hsl(var(--primary))]" : "bg-[hsl(var(--border))]")}
             >
               <span className={"absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all " + (ranked ? "right-0.5" : "right-4.5")} />
             </span>
@@ -1834,9 +1806,162 @@ function Replay() {
   );
 }
 
+// ---- Phase 11: permanent five-tab bottom navigation ----
+const TABS = [
+  { href: '/', label: 'nav.tab_home', icon: 'home' },
+  { href: '/social', label: 'nav.tab_social', icon: 'social' },
+  { href: '/play', label: 'nav.tab_play', icon: 'play' },
+  { href: '/rankings', label: 'nav.tab_ranking', icon: 'ranking' },
+  { href: '/profile', label: 'nav.tab_profile', icon: 'profile' },
+];
+
+function BottomNav() {
+  const t = useT();
+  const [location] = useLocation();
+  return (
+    <nav dir="rtl" data-testid="bottom-nav" className="fixed inset-x-0 bottom-0 z-40 border-t border-[hsl(var(--border))] bg-[hsl(var(--card)/.92)] backdrop-blur-md" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div className="mx-auto flex max-w-xl items-end justify-between px-3 pt-1.5">
+        {TABS.map((tab, index) => {
+          const active = location === tab.href || (tab.href === '/' && (location.startsWith('/table') || location.startsWith('/replay')));
+          const center = index === 2;
+          const icon = tab.icon === 'home' ? <HomeIcon size={21} /> : tab.icon === 'social' ? <Users size={21} /> : tab.icon === 'play' ? <Swords size={25} /> : tab.icon === 'ranking' ? <Trophy size={21} /> : <Medal size={21} />;
+          if (center) {
+            return (
+              <Link key={tab.href} href={tab.href} data-testid="tab-play" className={`-mt-6 flex flex-col items-center gap-1 ${active ? '' : 'opacity-90'}`} aria-label={t(tab.label)}>
+                <span className={`flex h-16 w-16 items-center justify-center rounded-full border-2 border-[hsl(var(--card))] bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] text-[hsl(350_55%_12%)] shadow-[0_14px_34px_-8px_hsl(42_80%_50%/.75),inset_0_1px_0_hsl(45_90%_75%/.8)] transition-transform active:scale-95 ${active ? 'ring-4 ring-[hsl(42_82%_58%/.25)]' : ''}`}>{icon}</span>
+                <span className="text-[9px] font-extrabold text-[hsl(var(--primary))]">{t(tab.label)}</span>
+              </Link>
+            );
+          }
+          return (
+            <Link key={tab.href} href={tab.href} data-testid={`tab-${tab.href.slice(1) || 'home'}`} className="flex flex-1 flex-col items-center gap-1 py-1.5 transition-transform active:scale-95" aria-label={t(tab.label)}>
+              <span className={active ? 'text-[hsl(var(--primary))]' : 'text-[hsl(var(--muted-foreground))]'}>{icon}</span>
+              <span className={`text-[9px] font-bold ${active ? 'text-[hsl(var(--primary))]' : 'text-[hsl(var(--muted-foreground)/.8)]'}`}>{t(tab.label)}</span>
+            </Link>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
+// ---- Phase 11: PLAY — the center tab, three game modes (spec 11.5-11.18) ----
+function PlayPage() {
+  const t = useT();
+  const [mode, setMode] = useState<'idle' | 'quick' | 'ranked'>('idle');
+  const [confirmRanked, setConfirmRanked] = useState(false);
+  const create = useCreateRoom();
+  const roomsQuery = useListRooms();
+  const rooms = roomsQuery.data ?? [];
+  const profileQuery = useGetMyProfile();
+  const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | undefined>(undefined);
+  const createFriendly = () => {
+    const name = `دوستانهٔ ${profileQuery.data?.displayName ?? 'ما'}`;
+    create.mutate({ data: { name, mode: 'classic', stake: 0 } }, {
+      onSuccess: () => setFeedback({ kind: 'success', message: 'میز دوستانه رایگان ساخته شد؛ از بخش اتاق‌ها دعوت کن.' }),
+      onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
+    });
+  };
+  const cardBase = 'group relative flex w-full flex-col items-center gap-1 overflow-hidden rounded-3xl border p-6 text-center shadow-lg transition-transform active:scale-[.98]';
+  return (
+    <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}>
+      <div className="reveal relative -mx-4 -mt-4 mb-8 overflow-hidden carpet-night px-6 pb-8 pt-10 text-center">
+        <div className="title-rule absolute inset-x-10 top-5 h-px" />
+        <div className="mb-2 text-[10px] font-bold tracking-[.3em] text-[hsl(42_82%_58%)]">{t('play.kicker')}</div>
+        <h1 className="font-display text-5xl text-[hsl(42_45%_93%)] drop-shadow-[0_6px_24px_hsl(351_60%_4%/.9)]">{t('play.title')}</h1>
+        <p className="mx-auto mt-3 max-w-sm text-xs leading-6 text-[hsl(42_45%_93%/.7)]">{t('play.subtitle')}</p>
+      </div>
+      {mode === 'idle' ? (
+        <div className="reveal-2 grid gap-4">
+          <button data-testid="mode-quick-match" onClick={() => setMode('quick')} className={cardBase + ' border-[hsl(151_45%_40%/.4)] bg-gradient-to-b from-[hsl(var(--card))] to-[hsl(151_30%_16%)]'}>
+            <Zap size={26} className="text-emerald-300" />
+            <div className="mt-1 font-display text-2xl">{t('play.quick_title')}</div>
+            <div className="text-[11px] font-bold text-emerald-300/90">{t('play.quick_tag')}</div>
+            <p className="mt-2 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('play.quick_desc')}</p>
+          </button>
+          <button data-testid="mode-ranked" onClick={() => setConfirmRanked(true)} className={cardBase + ' border-[hsl(var(--primary)/.45)] bg-gradient-to-b from-[hsl(var(--card))] to-[hsl(42_60%_20%)]'}>
+            <Trophy size={26} className="text-[hsl(var(--primary))]" />
+            <div className="mt-1 font-display text-2xl">{t('play.ranked_title')}</div>
+            <div className="text-[11px] font-bold text-[hsl(var(--primary))]">{t('play.ranked_tag')}</div>
+            <p className="mt-2 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('play.ranked_desc')}</p>
+          </button>
+          <button data-testid="mode-friends" onClick={createFriendly} disabled={create.isPending} className={cardBase + ' border-[hsl(var(--accent)/.4)] bg-gradient-to-b from-[hsl(var(--card))] to-[hsl(351_45%_20%)]'}>
+            <Users size={26} className="text-[hsl(var(--accent))]" />
+            <div className="mt-1 font-display text-2xl">{t('play.friends_title')}</div>
+            <div className="text-[11px] font-bold text-[hsl(var(--accent))]">{t('play.friends_tag')}</div>
+            <p className="mt-2 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('play.friends_desc')}</p>
+          </button>
+        </div>
+      ) : (
+        <div className="reveal-2">
+          <button onClick={() => setMode('idle')} className="mb-4 flex items-center gap-1.5 text-xs font-bold text-[hsl(var(--muted-foreground))]"><span className="rotate-180">→</span>{t('play.back')}</button>
+          <QuickMatch onFeedback={(kind, message) => setFeedback({ kind, message })} variant={mode === 'ranked' ? 'ranked' : 'casual'} />
+        </div>
+      )}
+      {confirmRanked && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[hsl(var(--sidebar)/.6)] p-5 backdrop-blur-sm" onClick={() => setConfirmRanked(false)}>
+          <div className="w-full max-w-sm rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-1 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">{t('play.ranked_confirm_kicker')}</div>
+            <h2 className="font-display text-2xl">{t('play.ranked_confirm_title')}</h2>
+            <ul className="mt-4 space-y-2 text-xs leading-6 text-[hsl(var(--muted-foreground))]">
+              <li className="flex gap-2"><Trophy size={14} className="mt-1 shrink-0 text-[hsl(var(--primary))]" /><span>{t('play.ranked_line_rating')}</span></li>
+              <li className="flex gap-2"><Coins size={14} className="mt-1 shrink-0 text-[hsl(var(--primary))]" /><span>{t('play.ranked_line_coins')}</span></li>
+              <li className="flex gap-2"><Swords size={14} className="mt-1 shrink-0 text-[hsl(var(--accent))]" /><span>{t('play.ranked_line_loss')}</span></li>
+            </ul>
+            <div className="mt-5 flex gap-2">
+              <button data-testid="button-ranked-join" onClick={() => { setConfirmRanked(false); setMode('ranked'); }} className="flex-1 rounded-xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-4 py-2.5 text-sm font-extrabold text-[hsl(350_55%_12%)]">{t('play.ranked_join')}</button>
+              <button onClick={() => setConfirmRanked(false)} className="rounded-xl border border-[hsl(var(--border))] px-4 py-2.5 text-xs font-bold text-[hsl(var(--muted-foreground))]">{t('common.cancel')}</button>
+            </div>
+          </div>
+        </div>
+      )}
+      <div className="mt-10">
+        <div className="mb-4 flex items-end justify-between">
+          <div>
+            <div className="mb-1 text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]">{t('play.open_tables_kicker')}</div>
+            <h2 className="font-display text-3xl">{t('play.open_tables')}</h2>
+          </div>
+          <Link href="/rooms" className="rounded-xl border border-[hsl(var(--border))] px-3 py-2 text-xs font-bold text-[hsl(var(--muted-foreground))]">{t('play.all_rooms')}</Link>
+        </div>
+        {roomsQuery.isLoading ? <Skeleton className="h-24" /> : rooms.length === 0 ? <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 text-center text-sm text-[hsl(var(--muted-foreground))]">{t('play.no_rooms')}</div> : <div className="grid gap-3">{rooms.slice(0, 5).map((room: any) => <RoomRow key={room.id} room={room} onFeedback={(kind, message) => setFeedback({ kind, message })} />)}</div>}
+      </div>
+      {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
+    </Shell>
+  );
+}
+
+// ---- Phase 11: Social tab — consolidation of social features (spec 11.20) ----
+function Social() {
+  const t = useT();
+  const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | undefined>(undefined);
+  return (
+    <Shell>
+      <div className="reveal mb-8">
+        <div className="mb-2 text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]">{t('social.kicker')}</div>
+        <h1 className="font-display text-4xl">{t('social.title')}</h1>
+        <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">{t('social.subtitle')}</p>
+      </div>
+      <PartnerCard onFeedback={(kind, message) => setFeedback({ kind, message })} />
+      {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
+      <div className="reveal-2 mt-6 grid gap-3 sm:grid-cols-2">
+        <Link href="/play" className="rounded-2xl border border-[hsl(var(--accent)/.35)] bg-[hsl(var(--card))] p-5 shadow-sm transition-transform hover:-translate-y-0.5">
+          <Users size={20} className="mb-2 text-[hsl(var(--accent))]" />
+          <div className="text-sm font-extrabold">{t('social.private_title')}</div>
+          <p className="mt-1 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('social.private_desc')}</p>
+        </Link>
+        <Link href="/rankings" className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 shadow-sm transition-transform hover:-translate-y-0.5">
+          <Trophy size={20} className="mb-2 text-[hsl(var(--primary))]" />
+          <div className="text-sm font-extrabold">{t('social.rankings_title')}</div>
+          <p className="mt-1 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('social.rankings_desc')}</p>
+        </Link>
+      </div>
+    </Shell>
+  );
+}
+
 function Router() {
   const [location] = useLocation();
-  return <ErrorBoundary resetKey={location}><Switch><Route path="/" component={Home} /><Route path="/rooms" component={Rooms} /><Route path="/shop" component={Shop} /><Route path="/rankings" component={Rankings} /><Route path="/profile" component={Profile} /><Route path="/table/:id" component={Table} /><Route path="/replay/:id" component={Replay} /><Route component={NotFound} /></Switch></ErrorBoundary>;
+  return <ErrorBoundary resetKey={location}><Switch><Route path="/" component={Home} /><Route path="/play" component={PlayPage} /><Route path="/social" component={Social} /><Route path="/rooms" component={Rooms} /><Route path="/shop" component={Shop} /><Route path="/rankings" component={Rankings} /><Route path="/profile" component={Profile} /><Route path="/table/:id" component={Table} /><Route path="/replay/:id" component={Replay} /><Route component={NotFound} /></Switch></ErrorBoundary>;
 }
 
 function Gate() {

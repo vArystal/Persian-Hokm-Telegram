@@ -375,3 +375,26 @@ Web: after the name choice the flow passes an Account Persistence screen
 onboarding; Settings → Account hosts the Connected Accounts panel with
 masked phone display and unlink-with-warning; the guest-name screen offers
 account recovery via verified phone.
+
+
+## 11. Main Home Page & Persistent Bottom Navigation (2026-09-17, spec §11)
+
+Permanent five-tab bottom nav (Home, Social, PLAY center-emphasized gold
+orb, Ranking, Profile) — always visible, safe-area aware, active-state
+highlight, works on desktop too (identity kept bottom-oriented). The old
+hamburger + sidebar were removed; Shop and Help live in the topbar.
+
+Play tab (/play): carpet-night hero «بازی حُکم» + three game-mode cards.
+Quick Match = casual free (existing queue, ranked toggle hidden — variant
+'casual'). Ranked Match = ranked queue (variant 'ranked') behind an
+explicit confirm sheet; coin-stake fee tables remain the Rooms flow (the
+fee-based, server-atomic economy — stake debits at match start, settled
+server-side; the ranked queue itself is rating-only by design). Friends =
+creates a free private table (classic, stake 0) — zero-economy private
+play per spec 11.13/11.14; private-stakes escrow (11.15/11.16) is a
+documented future item. Open-tables list + link to full Rooms management
+below the cards.
+
+Social tab (/social): PartnerCard (Yar system) + private-games and
+rankings links. Home/Rooms/Shop/Rankings/Profile pages unchanged — this
+was a restructure, not a feature-removal pass.
