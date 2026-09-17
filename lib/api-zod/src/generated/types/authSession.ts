@@ -11,4 +11,8 @@ export interface AuthSession {
   token: string;
   player: PlayerProfile;
   isGuest: boolean;
+  /** True when this Telegram account was created just now with a generated HokmTestXXXXX identifier — the client should then walk the user through choosing their in-game name. */
+  nameGenerated?: boolean;
+  /** The Telegram display name, offered as a name suggestion (never auto-applied). */
+  suggestedName?: string | null;
 }

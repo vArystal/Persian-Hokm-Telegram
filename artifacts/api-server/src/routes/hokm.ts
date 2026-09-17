@@ -214,6 +214,7 @@ import { snapshot as statsSnapshot } from "../lib/stats";
 import { playerStore, referralCodeFor, type Player } from "../auth/players";
 import { createSessionToken } from "../auth/tokens";
 import { validateTelegramInitData } from "../auth/telegram";
+import { InvalidNameError, validateGameName } from "../lib/moderation";
 import {
   isShelemMode,
   placeBid,
@@ -575,7 +576,12 @@ async function profileResponse(player: Player) {
   });
 }
 
-async function openSession(res: Response, player: Player, isGuest: boolean) {
+async function openSession(
+  res: Response,
+  player: Player,
+  isGuest: boolean,
+  extras?: { nameGenerated?: boolean; suggestedName?: string | null },
+) {
   const { token, payload } = createSessionToken(player.id, isGuest);
   await saveSession({
     id: payload.jti,
@@ -588,6 +594,8 @@ async function openSession(res: Response, player: Player, isGuest: boolean) {
     token,
     player: await profileResponse(player),
     isGuest,
+    ...(extras?.nameGenerated !== undefined ? { nameGenerated: extras.nameGenerated } : {}),
+    ...(extras?.suggestedName !== undefined ? { suggestedName: extras.suggestedName } : {}),
   });
 }
 
@@ -611,9 +619,9 @@ router.post("/auth/telegram", async (req, res) => {
     res.status(401).json({ error: "Invalid Telegram identity" });
     return;
   }
-  const player = await playerStore.upsertTelegramUser(identity.user);
+  const { player, isNew, suggestedName } = await playerStore.upsertTelegramUser(identity.user);
   pushActivity(`${player.displayName} وارد میدان شد`);
-  await openSession(res, player, false);
+  await openSession(res, player, false, { nameGenerated: isNew, suggestedName });
 });
 
 router.post("/auth/guest", async (req, res) => {
@@ -622,7 +630,16 @@ router.post("/auth/guest", async (req, res) => {
     return;
   }
   const input = AuthenticateGuestBody.parse(req.body);
-  const player = await playerStore.createGuest(input.displayName);
+  let player;
+  try {
+    player = await playerStore.createGuest(input.displayName);
+  } catch (error) {
+    if (error instanceof InvalidNameError) {
+      res.status(400).json({ error: error.validation.message, reason: error.validation.reason });
+      return;
+    }
+    throw error;
+  }
   pushActivity(`${player.displayName} به‌عنوان مهمان وارد شد`);
   await openSession(res, player, true);
 });
@@ -656,7 +673,17 @@ router.patch(
     const request = req as AuthedRequest;
     const body = UpdateMyProfileBody.parse(req.body);
     const player = request.player!;
-    player.locale = body.locale;
+    if (body.name !== undefined) {
+      const validation = validateGameName(body.name);
+      if (!validation.ok) {
+        res.status(400).json({ error: validation.message, reason: validation.reason });
+        return;
+      }
+      player.displayName = body.name.trim().replace(/\s+/g, " ");
+    }
+    if (body.locale !== undefined) {
+      player.locale = body.locale;
+    }
     await saveProfile(player);
     res.json(GetMyProfileResponse.parse(await profileResponse(player)));
   },

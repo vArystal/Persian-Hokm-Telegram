@@ -8,5 +8,11 @@
 import type { UpdateProfileBodyLocale } from './updateProfileBodyLocale';
 
 export interface UpdateProfileBody {
-  locale: UpdateProfileBodyLocale;
+  locale?: UpdateProfileBodyLocale;
+  /**
+     * New in-game display name. Validated server-side (Persian/English letters, 2-24 chars, profanity rejected).
+     * @minLength 2
+     * @maxLength 24
+     */
+  name?: string;
 }

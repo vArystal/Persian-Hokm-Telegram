@@ -66,3 +66,41 @@ export function moderateText(input: string): ModerationResult {
 
   return { blocked, text, matched };
 }
+
+// ---------------------------------------------------------------------------
+// In-game display-name validation (welcome/name-choose flow)
+// ---------------------------------------------------------------------------
+
+export type NameValidation =
+  | { ok: true }
+  | { ok: false; reason: "short" | "long" | "chars" | "profane"; message: string };
+
+const NAME_MIN = 2;
+const NAME_MAX = 24;
+/**
+ * Persian + English letters, Persian ZWNJ (نیم‌فاصله), single spaces, and
+ * internal single hyphens/apostrophes (e.g. "م‌جد", "Ali-Reza"). No digits,
+ * no symbols, no emoji.
+ */
+const NAME_RE = /^[\p{L}\p{M}](?:[\p{L}\p{M}\u200c '’\-]{0,22}[\p{L}\p{M}])?$/u;
+
+export function validateGameName(raw: string): NameValidation {
+  const name = raw.trim().replace(/\s+/g, " ");
+  if (name.length < NAME_MIN) return { ok: false, reason: "short", message: "نام باید دست‌کم ۲ حرف داشته باشد." };
+  if (name.length > NAME_MAX) return { ok: false, reason: "long", message: "نام حداکثر می‌تواند ۲۴ حرف باشد." };
+  if (!NAME_RE.test(name)) return { ok: false, reason: "chars", message: "نام فقط می‌تواند حروف فارسی یا انگلیسی، فاصله و نیم‌فاصله داشته باشد؛ عدد و نماد مجاز نیست." };
+  const normalized = normalize(name);
+  for (const word of SEVERE) {
+    if (normalized.includes(normalize(word))) {
+      return { ok: false, reason: "profane", message: "این نام مناسب بازی نیست؛ لطفاً نام دیگری انتخاب کن." };
+    }
+  }
+  return { ok: true };
+}
+
+/** Error thrown by player-store name operations; routes translate it to a 400. */
+export class InvalidNameError extends Error {
+  constructor(public readonly validation: Extract<NameValidation, { ok: false }>) {
+    super(validation.message);
+  }
+}

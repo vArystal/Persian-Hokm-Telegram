@@ -4,6 +4,7 @@ import {
   saveProfile,
   type ProfileSnapshot,
 } from "../lib/persistence";
+import { InvalidNameError, validateGameName } from "../lib/moderation";
 
 export type Player = ProfileSnapshot & {
   isGuest: boolean;
@@ -140,35 +141,60 @@ export class PlayerStore {
     return player;
   }
 
+  /**
+   * Find-or-create the player bound to a Telegram identity.
+   *
+   * NEW accounts get a unique generated identifier `HokmTestXXXXX` (5 random
+   * digits) as their initial in-game name — never the Telegram name, which
+   * is returned separately as a *suggestion* the client confirms. Existing
+   * accounts keep their chosen name forever (the Telegram name no longer
+   * overwrites it).
+   */
   async upsertTelegramUser(user: {
     id: number;
     first_name?: string;
     last_name?: string;
     username?: string;
     photo_url?: string;
-  }): Promise<Player> {
+  }): Promise<{ player: Player; isNew: boolean; suggestedName: string | null }> {
     const id = `tg-${user.id}`;
+    const suggestedName = [user.first_name?.trim(), user.last_name?.trim()].filter(Boolean).join(" ") || user.username?.trim() || null;
     const existing = await this.get(id);
     if (existing) {
-      const nextName = user.first_name?.trim() || existing.displayName;
-      if (nextName !== existing.displayName) {
-        existing.displayName = nextName;
-        await this.persist(existing);
-      }
-      return existing;
+      return { player: existing, isNew: false, suggestedName };
     }
-    const displayName = user.first_name?.trim() || user.username || `بازیکن ${user.id}`;
-    const handle = user.username ? `@${user.username}` : `@tg_${user.id}`;
-    const player = freshProfile(id, displayName, handle);
+    const player = freshProfile(id, this.generateHokmTestId(), user.username ? `@${user.username}` : `@tg_${user.id}`);
     this.players.set(id, player);
     await this.persist(player);
-    return player;
+    return { player, isNew: true, suggestedName };
+  }
+
+  /**
+   * `HokmTest` + 5 random digits, unique against every profile currently in
+   * the store cache (12 tries, then a time-based suffix as a last resort).
+   * Designed to be replaced later by a full user-chosen-username system.
+   */
+  private generateHokmTestId(): string {
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      const candidate = `HokmTest${String(Math.floor(Math.random() * 100000)).padStart(5, "0")}`;
+      let taken = false;
+      for (const player of this.players.values()) {
+        if (player.displayName === candidate) {
+          taken = true;
+          break;
+        }
+      }
+      if (!taken) return candidate;
+    }
+    return `HokmTest${String(Date.now() % 100000).padStart(5, "0")}`;
   }
 
   async createGuest(displayName: string): Promise<Player> {
+    const validation = validateGameName(displayName);
+    if (!validation.ok) throw new InvalidNameError(validation);
     const suffix = randomBytes(3).toString("hex");
     const id = `guest-${suffix}`;
-    const player = freshProfile(id, displayName.trim().slice(0, 32), `@مهمان_${suffix}`);
+    const player = freshProfile(id, displayName.trim().replace(/\s+/g, " "), `@مهمان_${suffix}`);
     player.isGuest = true;
     this.players.set(id, player);
     await this.persist(player);

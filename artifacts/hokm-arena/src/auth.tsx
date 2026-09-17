@@ -4,6 +4,7 @@ import {
   useAuthenticateTelegram,
   useGetMySession,
   useSendHeartbeat,
+  useUpdateMyProfile,
 } from '@workspace/api-client-react';
 
 export type SessionPlayer = {
@@ -27,10 +28,24 @@ export type SessionPlayer = {
   equippedKootEffect?: string | null;
 };
 
+export type NameOutcome = { ok: true } | { ok: false; error: string };
+
 type AuthContextValue = {
   player: SessionPlayer | null;
   status: 'connecting' | 'anonymous' | 'authenticated';
-  loginGuest: (displayName: string) => void;
+  /**
+   * True right after a brand-new Telegram account is created with its
+   * generated HokmTestXXXXX identifier — the UI walks the user through
+   * choosing their real in-game name before entering the app.
+   */
+  needsNameChoice: boolean;
+  /** The Telegram display name, offered as a suggestion (never auto-applied). */
+  suggestedName: string | null;
+  /** True while the onboarding walkthrough has never been completed on this device. */
+  needsOnboarding: boolean;
+  loginGuest: (displayName: string) => Promise<NameOutcome>;
+  chooseName: (name: string) => Promise<NameOutcome>;
+  markOnboarded: () => void;
   guestPending: boolean;
   telegramFailed: boolean;
 };
@@ -38,13 +53,19 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue>({
   player: null,
   status: 'connecting',
-  loginGuest: () => undefined,
+  needsNameChoice: false,
+  suggestedName: null,
+  needsOnboarding: false,
+  loginGuest: async () => ({ ok: true }),
+  chooseName: async () => ({ ok: true }),
+  markOnboarded: () => undefined,
   guestPending: false,
   telegramFailed: false,
 });
 
 const TOKEN_KEY = 'hokm_session_token';
 const GUEST_NAME_KEY = 'hokm_guest_name';
+const ONBOARDED_KEY = 'hokm_onboarded_v1';
 
 export function readStoredToken(): string | null {
   try {
@@ -71,10 +92,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [player, setPlayer] = useState<SessionPlayer | null>(null);
   const [status, setStatus] = useState<'connecting' | 'anonymous' | 'authenticated'>('connecting');
   const [telegramFailed, setTelegramFailed] = useState(false);
+  const [needsNameChoice, setNeedsNameChoice] = useState(false);
+  const [suggestedName, setSuggestedName] = useState<string | null>(null);
+  const [needsOnboarding, setNeedsOnboarding] = useState(() => {
+    try {
+      return localStorage.getItem(ONBOARDED_KEY) !== '1';
+    } catch {
+      return true;
+    }
+  });
 
   const telegramAuth = useAuthenticateTelegram();
   const guestAuth = useAuthenticateGuest();
   const session = useGetMySession();
+  const updateProfile = useUpdateMyProfile();
 
   const adoptSession = useCallback((token: string, next: SessionPlayer) => {
     try {
@@ -97,7 +128,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (webApp?.initData) {
         try {
           const result = await telegramAuth.mutateAsync({ data: { initData: webApp.initData } });
-          if (!cancelled) adoptSession(result.token, result.player as SessionPlayer);
+          if (!cancelled) {
+            adoptSession(result.token, result.player as SessionPlayer);
+            // New Telegram account: name was generated (HokmTestXXXXX) —
+            // walk the user through choosing their in-game name.
+            if (result.nameGenerated) {
+              setSuggestedName(result.suggestedName ?? null);
+              setNeedsNameChoice(true);
+            } else {
+              setNeedsNameChoice(false);
+            }
+          }
           return;
         } catch {
           if (!cancelled) setTelegramFailed(true);
@@ -128,23 +169,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const loginGuest = useCallback(
-    (displayName: string) => {
-      guestAuth.mutate(
-        { data: { displayName: displayName.trim() } },
-        {
-          onSuccess: (result) => {
-            try {
-              localStorage.setItem(GUEST_NAME_KEY, displayName.trim());
-            } catch {
-              // ignore
-            }
-            adoptSession(result.token, result.player as SessionPlayer);
-          },
-        },
-      );
+    async (displayName: string): Promise<NameOutcome> => {
+      try {
+        const result = await guestAuth.mutateAsync({ data: { displayName: displayName.trim() } });
+        try {
+          localStorage.setItem(GUEST_NAME_KEY, displayName.trim());
+        } catch {
+          // ignore
+        }
+        adoptSession(result.token, result.player as SessionPlayer);
+        return { ok: true };
+      } catch (error: unknown) {
+        const message = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
+        return { ok: false, error: message ?? 'ورود ممکن نشد؛ دوباره امتحان کن.' };
+      }
     },
     [adoptSession, guestAuth],
   );
+
+  /** Confirm the in-game name (Telegram flow) or set the chosen one. */
+  const chooseName = useCallback(
+    async (name: string): Promise<NameOutcome> => {
+      try {
+        const result = await updateProfile.mutateAsync({ data: { name: name.trim() } });
+        setPlayer(result as SessionPlayer);
+        setNeedsNameChoice(false);
+        return { ok: true };
+      } catch (error: unknown) {
+        const message = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
+        return { ok: false, error: message ?? 'ثبت نام ممکن نشد؛ دوباره امتحان کن.' };
+      }
+    },
+    [updateProfile],
+  );
+
+  const markOnboarded = useCallback(() => {
+    try {
+      localStorage.setItem(ONBOARDED_KEY, '1');
+    } catch {
+      // ignore
+    }
+    setNeedsOnboarding(false);
+  }, []);
 
   // Keep presence alive for the whole session.
   const heartbeat = useSendHeartbeat();
@@ -162,11 +228,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () => ({
       player,
       status,
+      needsNameChoice,
+      suggestedName,
+      needsOnboarding,
       loginGuest,
+      chooseName,
+      markOnboarded,
       guestPending: guestAuth.isPending,
       telegramFailed,
     }),
-    [player, status, loginGuest, guestAuth.isPending, telegramFailed],
+    [player, status, needsNameChoice, suggestedName, needsOnboarding, loginGuest, chooseName, markOnboarded, guestAuth.isPending, telegramFailed],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -174,61 +245,4 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 export function useAuth() {
   return useContext(AuthContext);
-}
-
-/** Full-screen Persian login gate shown until a session exists. */
-export function LoginGate() {
-  const { loginGuest, guestPending, telegramFailed } = useAuth();
-  const [name, setName] = useState(() => {
-    try {
-      return localStorage.getItem(GUEST_NAME_KEY) ?? '';
-    } catch {
-      return '';
-    }
-  });
-
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!name.trim()) return;
-    loginGuest(name.trim());
-  };
-
-  return (
-    <div dir="rtl" className="arena-shell grain flex min-h-[100dvh] items-center justify-center px-6 text-[hsl(var(--foreground))]">
-      <div className="w-full max-w-md rounded-[28px] border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-8 shadow-2xl">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[hsl(var(--primary)/.35)] bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]">
-            <span className="font-display text-2xl">ح</span>
-          </div>
-          <div>
-            <div className="font-display text-3xl tracking-tight">حُکم</div>
-            <div className="text-[10px] font-bold tracking-[.3em] text-[hsl(var(--accent))]">ARENA</div>
-          </div>
-        </div>
-        <h1 className="mb-2 text-xl font-extrabold">به میدان خوش آمدی</h1>
-        <p className="mb-6 text-sm leading-7 text-[hsl(var(--muted-foreground))]">
-          داخل تلگرام به‌طور خودکار وارد می‌شوی. بیرون از تلگرام، با یک نام مهمان بازی کن.
-          {telegramFailed && <span className="mt-2 block text-xs text-amber-600">ورود تلگرام ممکن نشد؛ با نام مهمان ادامه بده.</span>}
-        </p>
-        <form onSubmit={submit} className="space-y-3">
-          <input
-            data-testid="input-guest-name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="نام نمایشی تو"
-            maxLength={32}
-            className="w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[hsl(var(--primary)/.5)]"
-          />
-          <button
-            data-testid="button-guest-login"
-            type="submit"
-            disabled={guestPending || !name.trim()}
-            className="w-full rounded-xl bg-[hsl(var(--primary))] px-4 py-3 text-sm font-extrabold text-[hsl(var(--primary-foreground))] disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            {guestPending ? 'در حال ورود...' : 'ورود به میدان'}
-          </button>
-        </form>
-      </div>
-    </div>
-  );
 }

@@ -39,7 +39,8 @@ import {
   useDeleteMyAccount, exportMyData,
   setBaseUrl, setAuthTokenGetter,
 } from '@workspace/api-client-react';
-import { AuthProvider, LoginGate, readStoredToken, useAuth } from '@/auth';
+import { AuthProvider, readStoredToken, useAuth } from '@/auth';
+import { WelcomeFlow } from '@/welcome';
 import { LocaleProvider, useT } from '@/i18n';
 import { AccessibilitySettingsProvider, SUIT_SYMBOLS, useAccessibilitySettings, useUpdateAccessibilitySettings } from '@/settings';
 import { Switch as UiSwitch } from '@/components/ui/switch';
@@ -1834,18 +1835,23 @@ function Router() {
 }
 
 function Gate() {
-  const { status } = useAuth();
+  const { status, needsNameChoice, needsOnboarding } = useAuth();
   if (status === 'connecting') {
     return (
-      <div dir="rtl" className="arena-shell grain flex min-h-[100dvh] items-center justify-center text-[hsl(var(--foreground))]">
+      <div dir="rtl" className="carpet-night grain flex min-h-[100dvh] items-center justify-center text-[hsl(var(--foreground))]">
         <div className="flex flex-col items-center gap-3">
-          <div className="font-display text-4xl">حُکم</div>
-          <div className="text-xs text-[hsl(var(--muted-foreground))]">در حال ورود به میدان...</div>
+          <div className="font-display text-4xl drop-shadow-[0_4px_24px_hsl(351_60%_4%)]">حُکم</div>
+          <div className="text-xs text-[hsl(var(--foreground)/.6)]">در حال ورود به میدان...</div>
         </div>
       </div>
     );
   }
-  if (status === 'anonymous') return <LoginGate />;
+  // First entry: the carpet welcome — for brand-new Telegram accounts too,
+  // so the first impression is the game, never a form.
+  if (status === 'anonymous') return <WelcomeFlow startAt="intro" />;
+  if (status === 'authenticated' && needsNameChoice) return <WelcomeFlow startAt="intro" />;
+  // Returning player on a fresh device: just the walkthrough.
+  if (status === 'authenticated' && needsOnboarding) return <WelcomeFlow startAt="onboarding" />;
   return <Router />;
 }
 

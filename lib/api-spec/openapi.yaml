@@ -1819,6 +1819,16 @@ components:
         player:
           $ref: "#/components/schemas/PlayerProfile"
         isGuest: { type: boolean }
+        nameGenerated:
+          type: boolean
+          description: >-
+            True when this Telegram account was created just now with a
+            generated HokmTestXXXXX identifier — the client should then walk
+            the user through choosing their in-game name.
+        suggestedName:
+          type: string
+          nullable: true
+          description: The Telegram display name, offered as a name suggestion (never auto-applied).
     HeartbeatResult:
       type: object
       required: [connected, onlinePlayers]
@@ -1880,11 +1890,17 @@ components:
           enum: [blue, red, null]
     UpdateProfileBody:
       type: object
-      required: [locale]
       properties:
         locale:
           type: string
           enum: [fa, en]
+        name:
+          type: string
+          minLength: 2
+          maxLength: 24
+          description: >-
+            New in-game display name. Validated server-side (Persian/English
+            letters, 2-24 chars, profanity rejected).
     PlayerProfile:
       type: object
       required:

@@ -49,7 +49,9 @@ export const AuthenticateTelegramResponse = zod.object({
   "achievementsTotal": zod.number().int().describe('Phase 27 — size of the full achievement catalog'),
   "achievementsPercent": zod.number().describe('Phase 27 — collection completion, 0–100 rounded to one decimal')
 }),
-  "isGuest": zod.boolean()
+  "isGuest": zod.boolean(),
+  "nameGenerated": zod.boolean().optional().describe('True when this Telegram account was created just now with a generated HokmTestXXXXX identifier — the client should then walk the user through choosing their in-game name.'),
+  "suggestedName": zod.string().nullish().describe('The Telegram display name, offered as a name suggestion (never auto-applied).')
 })
 
 
@@ -95,7 +97,9 @@ export const AuthenticateGuestResponse = zod.object({
   "achievementsTotal": zod.number().int().describe('Phase 27 — size of the full achievement catalog'),
   "achievementsPercent": zod.number().describe('Phase 27 — collection completion, 0–100 rounded to one decimal')
 }),
-  "isGuest": zod.boolean()
+  "isGuest": zod.boolean(),
+  "nameGenerated": zod.boolean().optional().describe('True when this Telegram account was created just now with a generated HokmTestXXXXX identifier — the client should then walk the user through choosing their in-game name.'),
+  "suggestedName": zod.string().nullish().describe('The Telegram display name, offered as a name suggestion (never auto-applied).')
 })
 
 
@@ -1233,8 +1237,14 @@ export const GetMyProfileResponse = zod.object({
 /**
  * @summary Update the current player's profile settings (e.g. locale)
  */
+export const updateMyProfileBodyNameMin = 2;
+export const updateMyProfileBodyNameMax = 24;
+
+
+
 export const UpdateMyProfileBody = zod.object({
-  "locale": zod.enum(['fa', 'en'])
+  "locale": zod.enum(['fa', 'en']).optional(),
+  "name": zod.string().min(updateMyProfileBodyNameMin).max(updateMyProfileBodyNameMax).optional().describe('New in-game display name. Validated server-side (Persian\/English letters, 2-24 chars, profanity rejected).')
 })
 
 export const UpdateMyProfileResponse = zod.object({
