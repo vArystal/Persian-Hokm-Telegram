@@ -39,7 +39,7 @@ The vision of this project is **a premium, culturally-authentic online Hokm expe
 The design pillars, in priority order:
 
 1. **Server-authoritative correctness.** The game must never be cheatable. All card logic, hands, legality, settlement, and economy run on the server; the client is a dumb renderer. Opponent hands are never sent to the client.
-2. **Iranian visual identity, done for real.** Not emoji and stock gradients: a Persian night-garden palette (lapis night blue, saffron gold, turquoise, cream felt), Vazirmatn body + Lalezar display typography, Persian numerals, full RTL, suit names Del/Pik/Khesht/Gishniz (دل، پیک، خشت، گیشنیز), rarity names (عادی/کمیاب/حماسی/افسانه‌ای), and Iranian cultural motifs (Sheikh Lotfollah dome tile-work, Kashan carpets, Eslimi ornament, the Simorgh bird) for cosmetics naming.
+2. **Iranian visual identity, done for real.** Not emoji and stock gradients: a Persian carpet-crimson palette (deep pomegranate red, saffron-gold ornament, ivory text) with woven lattice textures and a shamseh medallion on entry surfaces, Vazirmatn body + Lalezar display typography, Persian numerals, full RTL, suit names Del/Pik/Khesht/Gishniz (دل، پیک، خشت، گیشنیز), rarity names (عادی/کمیاب/حماسی/افسانه‌ای), and Iranian cultural motifs (Sheikh Lotfollah dome tile-work, Kashan carpets, Eslimi ornament, the Simorgh bird) for cosmetics naming.
 3. **A real competitive ladder with real stakes.** Ranked ratings, stake tables with escrowed entry fees, weekly tournaments, Yar fixed-partner ratings — with all the anti-double-spend, anti-duplication, and race-condition hardening that a real economy requires (even though the only hard currency is Telegram Stars, everything must be audit-grade correct).
 4. **Respect for the player's device and attention.** Turn timers keep games moving; bot fill and reconnect grace mean a match never dies because one player left; accessibility (colorblind mode, left-handed layout, reduced-motion, sound toggle) is a shipped feature, not an afterthought.
 5. **Honest engineering.** Every phase ends with a verification report that re-checks claims against the running system. Unverified things are marked unverified. Nothing is declared done because it looks done.
@@ -64,6 +64,12 @@ Hokm Arena is a monorepo containing two deployable artifacts and four supporting
 The API server is a single Node process (CJS bundle via esbuild) that hosts the API, serves the built web client statically, runs SSE streams, an optional Telegram polling bot, background timers (turn timers, sweeps), and Drizzle migrations at boot.
 
 **Both Postgres and in-memory modes are first-class.** If `DATABASE_URL` is absent the server runs entirely in memory (fine for tests; fatal in prod if unintended — the server logs a FATAL line; the smoke harness always sets an explicit `DATABASE_URL`).
+
+### Entry surfaces (pre-route, 2026-09-17 redesign)
+
+- **Welcome Carpet** - the first screen: carpet-crimson ground, woven lattice, ornamental gold border band, edge shadows, shamseh medallion, live-typing welcome line, then the gold Enter Game CTA. Clicking Enter is when Telegram-vs-browser identity is decided (in practice Telegram users are already silently authenticated; new accounts carry a generated `HokmTestXXXXX` identifier).
+- **Name choice** - Telegram users are asked to confirm or replace their Telegram name (never auto-applied); browsers are asked for a name directly (nothing auto-assigned). Validation on both client and server: 2-24 chars, Persian/English letters + ZWNJ, profanity rejected with a clear reason.
+- **Onboarding** - five-step walkthrough (field, modes, progression, social, start) with progress dots, skip, and reduced-motion support.
 
 ### Screens (web client routes)
 
@@ -252,7 +258,7 @@ All routes are prefixed `/api`. Auth = `Authorization: Bearer <jwt>` (Telegram-v
 
 **Health** — `GET /healthz`; `GET /health/stats` (uptime, `handsToWin`, rate-limit profile, turn timeout, bot timing, achievements count = 201).
 
-**Auth/profile** — `POST /auth/telegram` (initData HMAC accept + tamper-reject); `POST /auth/guest` (dev/web); `GET /auth/me`; `GET/PATCH /profile` (incl. `locale`); `GET /profile/inventory`; `GET /profile/export` (GDPR); `DELETE /profile/delete` (GDPR); `GET /profile/referral`; `POST /profile/referral/redeem`.
+**Auth/profile** — `POST /auth/telegram` (initData HMAC accept + tamper-reject); `POST /auth/guest` (dev/web); `GET /auth/me`; `GET/PATCH /profile` (incl. `locale` and the validated in-game `name`; new Telegram accounts start as `HokmTestXXXXX`); `GET /profile/inventory`; `GET /profile/export` (GDPR); `DELETE /profile/delete` (GDPR); `GET /profile/referral`; `POST /profile/referral/redeem`.
 
 **Rooms/matchmaking** — `GET/POST /rooms`; `POST /rooms/:id/join|ready|start|invite|bot-fill/vote|leave`; `POST /quick-match/join`; room options: `mode: classic|shelem`, `stake`, `ranked` flag.
 
@@ -408,8 +414,8 @@ The project deliberately uses **SSE event streams, not raw WebSockets** — func
 
 **Persian night-garden palette** (the Phase-14/29 token system; all UI colors reference tokens — no hardcoded hexes in components):
 
-- Background: lapis night blue → deep ink gradients; surfaces `--card` / `--sidebar` with warm cream text (`--foreground`, `--muted-foreground`).
-- `--primary` — turquoise (lapis-turquoise Persian blue) for team A / main actions.
+- Background: carpet crimson — deep pomegranate-red gradients (`--background: hsl(350 44% 10%)` dark mode) with a woven-lattice `.carpet-night` texture, `.medallion` shamseh, `.carpet-border` gold band and `.carpet-vignette` edge shadows on entry surfaces; surfaces `--card` / `--sidebar` with warm cream text (`--foreground`, `--muted-foreground`).
+- `--primary` — saffron gold: main actions and CTAs (carpet identity, 2026-09-17 — previously turquoise).
 - `--accent` — **saffron gold**, deliberately scarce: currency icons, rarity chips, eyebrows, the single CTA per screen, hakem crown.
 - Suits (Phase 29): `--suit-red: hsl(353 62% 46%)` (rose-red), `--suit-black: hsl(222 34% 27%)` (ink-navy) — cards never use pure red/black.
 - Elevation: `.elev-1/2/3` — lapis-tinted drop shadows with a top-edge inner highlight (colors carry the light; borders stay minimal).
