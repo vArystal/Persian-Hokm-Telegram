@@ -135,26 +135,26 @@ function Onboarding({ onFinish, onSkip }: { onFinish: () => void; onSkip: () => 
         {STEPS.map((_, i) => (
           <span
             key={i}
-            className={`h-1.5 rounded-full transition-all ${i === index ? 'w-6 bg-[hsl(42 82% 58%)]' : i < index ? 'w-1.5 bg-[hsl(42 82% 58%/.5)]' : 'w-1.5 bg-[hsl(349 28% 26%)]'}`}
+            className={`h-1.5 rounded-full transition-all ${i === index ? 'w-6 bg-[hsl(42_82%_58%)]' : i < index ? 'w-1.5 bg-[hsl(42_82%_58%/.5)]' : 'w-1.5 bg-[hsl(349_28%_26%)]'}`}
           />
         ))}
       </div>
-      <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-[26px] border border-[hsl(42 82% 58%/.3)] bg-[hsl(42 82% 58%/.12)] text-[hsl(42 82% 58%)] carpet-frame-icon">
+      <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-[26px] border border-[hsl(42_82%_58%/.3)] bg-[hsl(42_82%_58%/.12)] text-[hsl(42_82%_58%)] carpet-frame-icon">
         <Icon size={38} strokeWidth={1.6} />
       </div>
-      <h2 className="font-display text-3xl text-[hsl(42 45% 93%)]">{t(step.titleKey)}</h2>
-      <p className="mt-3 text-sm leading-8 text-[hsl(40 18% 70%)]">{t(step.bodyKey)}</p>
+      <h2 className="font-display text-3xl text-[hsl(42_45%_93%)]">{t(step.titleKey)}</h2>
+      <p className="mt-3 text-sm leading-8 text-[hsl(40_18%_70%)]">{t(step.bodyKey)}</p>
       <div className="mt-10 flex w-full items-center justify-between gap-3">
         <button
           onClick={onSkip}
-          className="rounded-xl px-4 py-3 text-xs font-bold text-[hsl(40 18% 70%)] transition-colors hover:text-[hsl(42 45% 93%)]"
+          className="rounded-xl px-4 py-3 text-xs font-bold text-[hsl(40_18%_70%)] transition-colors hover:text-[hsl(42_45%_93%)]"
         >
           {t('onboarding.skip')}
         </button>
         <button
           data-testid="button-onboarding-next"
           onClick={() => (last ? onFinish() : setIndex(index + 1))}
-          className="flex items-center gap-2 rounded-xl bg-[hsl(42 82% 58%)] px-6 py-3 text-sm font-extrabold text-[hsl(350 55% 12%)] shadow-[0_10px_30px_-8px_hsl(42 82% 58%/.55)] active:scale-[.97]"
+          className="flex items-center gap-2 rounded-xl bg-[hsl(42_82%_58%)] px-6 py-3 text-sm font-extrabold text-[hsl(350_55%_12%)] shadow-[0_10px_30px_-8px_hsl(42_82%_58%/.55)] active:scale-[.97]"
         >
           {last ? t('onboarding.start') : t('onboarding.next')}
           <ChevronLeft size={17} />
@@ -218,10 +218,10 @@ function NameField({
         }}
         maxLength={24}
         placeholder="مثلاً: سام یا Ali"
-        className={`w-full rounded-2xl border bg-[hsl(350 40% 14%/.7)] px-5 py-4 text-center text-lg font-bold text-[hsl(42 45% 93%)] outline-none backdrop-blur transition-colors focus:border-[hsl(42 82% 58%/.6)] ${error ? 'border-[hsl(353 75% 66%/.6)]' : 'border-[hsl(349 28% 26%)]'}`}
+        className={`w-full rounded-2xl border bg-[hsl(350_40%_14%/.7)] px-5 py-4 text-center text-lg font-bold text-[hsl(42_45%_93%)] outline-none backdrop-blur transition-colors focus:border-[hsl(42_82%_58%/.6)] ${error ? 'border-[hsl(353_75%_66%/.6)]' : 'border-[hsl(349_28%_26%)]'}`}
       />
       {error && (
-        <p data-testid="text-name-error" className="text-xs font-bold leading-6 text-[hsl(353 75% 66%)]">
+        <p data-testid="text-name-error" className="text-xs font-bold leading-6 text-[hsl(353_75%_66%)]">
           {error}
         </p>
       )}
@@ -229,7 +229,7 @@ function NameField({
         data-testid="button-submit-name"
         type="submit"
         disabled={busy || pending || name.trim().length < 2}
-        className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[hsl(42 82% 58%)] px-6 py-4 text-sm font-extrabold text-[hsl(350 55% 12%)] shadow-[0_14px_40px_-10px_hsl(42 82% 58%/.6)] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-45"
+        className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[hsl(42_82%_58%)] px-6 py-4 text-sm font-extrabold text-[hsl(350_55%_12%)] shadow-[0_14px_40px_-10px_hsl(42_82%_58%/.6)] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-45"
       >
         {busy || pending ? <Loader2 size={16} className="animate-spin" /> : null}
         {submitLabel}
@@ -280,7 +280,7 @@ export function WelcomeFlow({ startAt }: { startAt: 'intro' | 'onboarding' }) {
   );
 
   return (
-    <div dir="rtl" className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-x-hidden px-6 py-12 text-[hsl(42 45% 93%)]">
+    <div dir="rtl" className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-x-hidden px-6 py-12 text-[hsl(42_45%_93%)]">
       {shell}
 
       <AnimatePresence mode="wait">
@@ -293,14 +293,14 @@ export function WelcomeFlow({ startAt }: { startAt: 'intro' | 'onboarding' }) {
             transition={{ duration: 0.3 }}
             className="relative z-10 flex w-full max-w-md flex-col items-center text-center"
           >
-            <div className="eyebrow mb-3 text-[10px] font-bold tracking-[.4em] text-[hsl(42 82% 58%)]">
+            <div className="eyebrow mb-3 text-[10px] font-bold tracking-[.4em] text-[hsl(42_82%_58%)]">
               {t('welcome.kicker')}
             </div>
             <h1 className="font-display text-[64px] leading-none drop-shadow-[0_6px_30px_hsl(351_60%_4%/.9)]">
               حُکم آرنا
             </h1>
             <div className="title-rule mt-4 mb-7 h-px w-40" />
-            <p className={`min-h-[56px] text-[15px] leading-8 text-[hsl(42 45% 93%/.85)] ${typed.done ? '' : 'type-caret'}`}>
+            <p className={`min-h-[56px] text-[15px] leading-8 text-[hsl(42_45%_93%/.85)] ${typed.done ? '' : 'type-caret'}`}>
               {typed.shown}
             </p>
             <motion.div
@@ -317,7 +317,7 @@ export function WelcomeFlow({ startAt }: { startAt: 'intro' | 'onboarding' }) {
                 <Play size={19} className="transition-transform group-hover:-translate-x-0.5" fill="currentColor" />
                 {t('welcome.enter')}
               </button>
-              <div className="text-[11px] text-[hsl(42 45% 93%/.55)]">
+              <div className="text-[11px] text-[hsl(42_45%_93%/.55)]">
                 {status === 'authenticated' ? t('welcome.hint') : t('welcome.hint_guest')}
               </div>
             </motion.div>
@@ -335,13 +335,13 @@ export function WelcomeFlow({ startAt }: { startAt: 'intro' | 'onboarding' }) {
           >
             {!customMode ? (
               <>
-                <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-full border border-[hsl(42 82% 58%/.35)] bg-[hsl(42 82% 58%/.12)] text-[hsl(42 82% 58%)]">
+                <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-full border border-[hsl(42_82%_58%/.35)] bg-[hsl(42_82%_58%/.12)] text-[hsl(42_82%_58%)]">
                   <BadgeCheck size={30} strokeWidth={1.7} />
                 </div>
                 <h2 className="font-display text-3xl">{t('name.telegram_question')}</h2>
-                <div className="mt-5 w-full rounded-2xl border border-[hsl(349 28% 26%)] bg-[hsl(350 40% 14%/.7)] px-5 py-4 backdrop-blur">
-                  <div className="text-[10px] font-bold tracking-[.25em] text-[hsl(40 18% 70%)]">{t('name.telegram_found')}</div>
-                  <div data-testid="text-suggested-name" className="mt-1 text-xl font-extrabold text-[hsl(42 82% 58%)]">
+                <div className="mt-5 w-full rounded-2xl border border-[hsl(349_28%_26%)] bg-[hsl(350_40%_14%/.7)] px-5 py-4 backdrop-blur">
+                  <div className="text-[10px] font-bold tracking-[.25em] text-[hsl(40_18%_70%)]">{t('name.telegram_found')}</div>
+                  <div data-testid="text-suggested-name" className="mt-1 text-xl font-extrabold text-[hsl(42_82%_58%)]">
                     {suggestedName ?? t('name.no_telegram_name')}
                   </div>
                 </div>
@@ -357,14 +357,14 @@ export function WelcomeFlow({ startAt }: { startAt: 'intro' | 'onboarding' }) {
                         setCustomMode(true);
                       }
                     }}
-                    className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[hsl(42 82% 58%)] px-6 py-4 text-sm font-extrabold text-[hsl(350 55% 12%)] shadow-[0_14px_40px_-10px_hsl(42 82% 58%/.6)] active:scale-[.98] disabled:opacity-45"
+                    className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[hsl(42_82%_58%)] px-6 py-4 text-sm font-extrabold text-[hsl(350_55%_12%)] shadow-[0_14px_40px_-10px_hsl(42_82%_58%/.6)] active:scale-[.98] disabled:opacity-45"
                   >
                     <Crown size={17} />
                     {t('name.use_this')}
                   </button>
                   <button
                     onClick={() => setCustomMode(true)}
-                    className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[hsl(349 28% 26%)] px-6 py-4 text-sm font-bold text-[hsl(42 45% 93%)] active:scale-[.98]"
+                    className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[hsl(349_28%_26%)] px-6 py-4 text-sm font-bold text-[hsl(42_45%_93%)] active:scale-[.98]"
                   >
                     <Pencil size={15} />
                     {t('name.choose_other')}
@@ -412,7 +412,7 @@ export function WelcomeFlow({ startAt }: { startAt: 'intro' | 'onboarding' }) {
                 return result;
               }}
             />
-            <p className="mt-5 max-w-xs text-[11px] leading-6 text-[hsl(42 45% 93%/.5)]">{t('name.privacy_note')}</p>
+            <p className="mt-5 max-w-xs text-[11px] leading-6 text-[hsl(42_45%_93%/.5)]">{t('name.privacy_note')}</p>
           </motion.div>
         )}
 
