@@ -1836,6 +1836,10 @@ function Router() {
 
 function Gate() {
   const { status, needsNameChoice, needsOnboarding } = useAuth();
+  // Sticky while the welcome flow is mid-run: once it mounts, flag flips
+  // (login success, name choice) must not unmount it, or the onboarding
+  // chapter gets skipped on devices whose walkthrough flag is already set.
+  const [flowActive, setFlowActive] = useState(false);
   if (status === 'connecting') {
     return (
       <div dir="rtl" className="carpet-night grain flex min-h-[100dvh] items-center justify-center text-[hsl(var(--foreground))]">
@@ -1848,10 +1852,17 @@ function Gate() {
   }
   // First entry: the carpet welcome — for brand-new Telegram accounts too,
   // so the first impression is the game, never a form.
-  if (status === 'anonymous') return <WelcomeFlow startAt="intro" />;
-  if (status === 'authenticated' && needsNameChoice) return <WelcomeFlow startAt="intro" />;
-  // Returning player on a fresh device: just the walkthrough.
-  if (status === 'authenticated' && needsOnboarding) return <WelcomeFlow startAt="onboarding" />;
+  if (status === 'anonymous' || needsNameChoice || needsOnboarding || flowActive) {
+    const startAt =
+      status === 'authenticated' && !needsNameChoice && !flowActive ? 'onboarding' : 'intro';
+    return (
+      <WelcomeFlow
+        startAt={startAt}
+        onFlowStart={() => setFlowActive(true)}
+        onFlowDone={() => setFlowActive(false)}
+      />
+    );
+  }
   return <Router />;
 }
 

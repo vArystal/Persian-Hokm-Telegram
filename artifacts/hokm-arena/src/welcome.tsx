@@ -33,10 +33,10 @@ import { useT } from '@/i18n';
 // ---------------------------------------------------------------------------
 // Client-side name validation — mirrors the server rules exactly
 // (lib/moderation.ts): 2–24 chars, Persian/English letters + ZWNJ/space,
-// no digits/symbols, profanity rejected. Server remains the authority.
+// digits allowed (e.g. t54); symbols rejected; profanity rejected. Server remains the authority.
 // ---------------------------------------------------------------------------
 
-const NAME_RE = /^[\p{L}\p{M}](?:[\p{L}\p{M}\u200c '’\-]{0,22}[\p{L}\p{M}])?$/u;
+const NAME_RE = /^[\p{L}\p{M}\p{N}](?:[\p{L}\p{M}\p{N}\u200c '’\-]{0,22}[\p{L}\p{M}\p{N}])?$/u;
 
 // Mirror of the server SEVERE list (lib/moderation.ts). Keep in sync.
 const SEVERE_CLIENT = [
@@ -252,12 +252,28 @@ function NameField({
 
 type Phase = 'intro' | 'telegram-name' | 'guest-name' | 'onboarding';
 
-export function WelcomeFlow({ startAt }: { startAt: 'intro' | 'onboarding' }) {
+export function WelcomeFlow({
+  startAt,
+  onFlowStart,
+  onFlowDone,
+}: {
+  startAt: 'intro' | 'onboarding';
+  onFlowStart?: () => void;
+  onFlowDone?: () => void;
+}) {
   const t = useT();
   const reduced = useReducedMotion();
   const { status, needsNameChoice, suggestedName, telegramFailed, loginGuest, chooseName, markOnboarded, guestPending } = useAuth();
   const [phase, setPhase] = useState<Phase>(startAt === 'onboarding' ? 'onboarding' : 'intro');
   const [customMode, setCustomMode] = useState(false);
+
+  // Tell the Gate we are mid-flow the moment we mount, so it does not unmount
+  // us when auth flags flip during the sequence (e.g. onboarding would
+  // otherwise be skipped on a device whose walkthrough flag was already set).
+  useEffect(() => {
+    onFlowStart?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const typed = useTypewriter(t('welcome.typed'), !reduced);
 
@@ -278,6 +294,7 @@ export function WelcomeFlow({ startAt }: { startAt: 'intro' | 'onboarding' }) {
 
   const finishOnboarding = () => {
     markOnboarded();
+    onFlowDone?.();
   };
 
   // Decorative carpet layer — FIXED, so it never participates in layout.

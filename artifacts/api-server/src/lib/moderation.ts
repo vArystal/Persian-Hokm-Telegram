@@ -82,13 +82,13 @@ const NAME_MAX = 24;
  * internal single hyphens/apostrophes (e.g. "م‌جد", "Ali-Reza"). No digits,
  * no symbols, no emoji.
  */
-const NAME_RE = /^[\p{L}\p{M}](?:[\p{L}\p{M}\u200c '’\-]{0,22}[\p{L}\p{M}])?$/u;
+const NAME_RE = /^[\p{L}\p{M}\p{N}](?:[\p{L}\p{M}\p{N}\u200c '’\-]{0,22}[\p{L}\p{M}\p{N}])?$/u;
 
 export function validateGameName(raw: string): NameValidation {
   const name = raw.trim().replace(/\s+/g, " ");
   if (name.length < NAME_MIN) return { ok: false, reason: "short", message: "نام باید دست‌کم ۲ حرف داشته باشد." };
   if (name.length > NAME_MAX) return { ok: false, reason: "long", message: "نام حداکثر می‌تواند ۲۴ حرف باشد." };
-  if (!NAME_RE.test(name)) return { ok: false, reason: "chars", message: "نام فقط می‌تواند حروف فارسی یا انگلیسی، فاصله و نیم‌فاصله داشته باشد؛ عدد و نماد مجاز نیست." };
+  if (!NAME_RE.test(name)) return { ok: false, reason: "chars", message: "نام فقط می‌تواند حروف فارسی یا انگلیسی، عدد، فاصله و نیم‌فاصله داشته باشد؛ نماد مجاز نیست." };
   const normalized = normalize(name);
   for (const word of SEVERE) {
     if (normalized.includes(normalize(word))) {
