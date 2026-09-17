@@ -264,20 +264,23 @@ export function WelcomeFlow({ startAt }: { startAt: 'intro' | 'onboarding' }) {
     markOnboarded();
   };
 
+  // Decorative carpet layer — FIXED, so it never participates in layout.
+  // (An in-flow min-h-[100dvh] decorative sibling pushed the real content
+  //  below the fold — the scroll-to-see-content bug.)
   const shell = useMemo(
     () => (
-      <div className="carpet-night grain min-h-[100dvh] w-full">
+      <div aria-hidden className="carpet-night grain pointer-events-none fixed inset-0 z-0">
         {/* edge shadows + ornamental carpet border */}
-        <div className="pointer-events-none fixed inset-0 carpet-vignette" />
-        <div className="pointer-events-none fixed inset-3 carpet-border" />
-        <div className="medallion pointer-events-none fixed left-1/2 top-[30%] -translate-x-1/2" />
+        <div className="absolute inset-0 carpet-vignette" />
+        <div className="absolute inset-3 carpet-border" />
+        <div className="medallion absolute left-1/2 top-[30%] -translate-x-1/2" />
       </div>
     ),
     [],
   );
 
   return (
-    <div dir="rtl" className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden px-6 py-12 text-[hsl(var(--foreground))]">
+    <div dir="rtl" className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-x-hidden px-6 py-12 text-[hsl(var(--foreground))]">
       {shell}
 
       <AnimatePresence mode="wait">
