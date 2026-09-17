@@ -1840,8 +1840,8 @@ function Gate() {
     return (
       <div dir="rtl" className="carpet-night grain flex min-h-[100dvh] items-center justify-center text-[hsl(var(--foreground))]">
         <div className="flex flex-col items-center gap-3">
-          <div className="font-display text-4xl drop-shadow-[0_4px_24px_hsl(351_60%_4%)]">حُکم</div>
-          <div className="text-xs text-[hsl(var(--foreground)/.6)]">در حال ورود به میدان...</div>
+          <div className="font-display text-4xl text-[hsl(42_45%_93%)] drop-shadow-[0_4px_24px_hsl(351_60%_4%)]">حُکم</div>
+          <div className="text-xs text-[hsl(42_45%_93%/.6)]">در حال ورود به میدان...</div>
         </div>
       </div>
     );
