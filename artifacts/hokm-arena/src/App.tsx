@@ -1828,14 +1828,14 @@ function BottomNav() {
           if (center) {
             return (
               <Link key={tab.href} href={tab.href} data-testid="tab-play" className={`-mt-6 flex flex-col items-center gap-1 ${active ? '' : 'opacity-90'}`} aria-label={t(tab.label)}>
-                <span className={`flex h-16 w-16 items-center justify-center rounded-full border-2 border-[hsl(var(--card))] bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] text-[hsl(350_55%_12%)] shadow-[0_14px_34px_-8px_hsl(42_80%_50%/.75),inset_0_1px_0_hsl(45_90%_75%/.8)] transition-transform active:scale-95 ${active ? 'ring-4 ring-[hsl(42_82%_58%/.25)]' : ''}`}>{icon}</span>
+                <span className={`orb-halo flex h-16 w-16 items-center justify-center rounded-full border-2 border-[hsl(var(--card))] bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] text-[hsl(350_55%_12%)] shadow-[0_14px_34px_-8px_hsl(42_80%_50%/.75),inset_0_1px_0_hsl(45_90%_75%/.8)] transition-transform active:scale-95 ${active ? 'ring-4 ring-[hsl(42_82%_58%/.25)]' : ''}`}>{icon}</span>
                 <span className="text-[9px] font-extrabold text-[hsl(var(--primary))]">{t(tab.label)}</span>
               </Link>
             );
           }
           return (
             <Link key={tab.href} href={tab.href} data-testid={`tab-${tab.href.slice(1) || 'home'}`} className="flex flex-1 flex-col items-center gap-1 py-1.5 transition-transform active:scale-95" aria-label={t(tab.label)}>
-              <span className={active ? 'text-[hsl(var(--primary))]' : 'text-[hsl(var(--muted-foreground))]'}>{icon}</span>
+              <span className={active ? 'text-[hsl(var(--primary))] drop-shadow-[0_0_9px_hsl(42_82%_58%/.6)]' : 'text-[hsl(var(--muted-foreground))]'}>{icon}</span>
               <span className={`text-[9px] font-bold ${active ? 'text-[hsl(var(--primary))]' : 'text-[hsl(var(--muted-foreground)/.8)]'}`}>{t(tab.label)}</span>
             </Link>
           );
@@ -1846,6 +1846,11 @@ function BottomNav() {
 }
 
 // ---- Phase 11: PLAY — the center tab, three game modes (spec 11.5-11.18) ----
+const HERO_MOTES = [
+  { l: '12%', w: 5, o: 0.7, d: 9 }, { l: '30%', w: 3, o: 0.5, d: 12 }, { l: '52%', w: 6, o: 0.8, d: 10 },
+  { l: '68%', w: 3, o: 0.55, d: 13 }, { l: '82%', w: 5, o: 0.7, d: 11 }, { l: '45%', w: 2.5, o: 0.45, d: 14 },
+];
+
 function PlayPage() {
   const t = useT();
   const [mode, setMode] = useState<'idle' | 'quick' | 'ranked'>('idle');
@@ -1862,31 +1867,40 @@ function PlayPage() {
       onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
     });
   };
-  const cardBase = 'group relative flex w-full flex-col items-center gap-1 overflow-hidden rounded-3xl border p-6 text-center shadow-lg transition-transform active:scale-[.98]';
+  const cardBase = 'mode-card group relative flex w-full flex-col items-center gap-1 overflow-hidden rounded-3xl border p-6 text-center shadow-lg active:scale-[.98]';
   return (
     <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}>
       <div className="reveal relative -mx-4 -mt-4 mb-8 overflow-hidden carpet-night px-6 pb-8 pt-10 text-center">
+        <div className="play-aura absolute inset-0" />
         <div className="title-rule absolute inset-x-10 top-5 h-px" />
-        <div className="mb-2 text-[10px] font-bold tracking-[.3em] text-[hsl(42_82%_58%)]">{t('play.kicker')}</div>
-        <h1 className="font-display text-5xl text-[hsl(42_45%_93%)] drop-shadow-[0_6px_24px_hsl(351_60%_4%/.9)]">{t('play.title')}</h1>
-        <p className="mx-auto mt-3 max-w-sm text-xs leading-6 text-[hsl(42_45%_93%/.7)]">{t('play.subtitle')}</p>
+        <div className="medallion absolute left-1/2 top-[42%] -translate-x-1/2" />
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          {HERO_MOTES.map((m, i) => (
+            <span key={i} className="carpet-mote" style={{ left: m.l, width: m.w, height: m.w, opacity: m.o, animationDuration: `${m.d}s`, animationDelay: `${-i * 1.7}s` }} />
+          ))}
+        </div>
+        <div className="relative">
+          <div className="mb-2 text-[10px] font-bold tracking-[.3em] text-[hsl(42_82%_58%)]">{t('play.kicker')}</div>
+          <h1 className="foil-text font-display text-5xl drop-shadow-[0_6px_24px_hsl(351_60%_4%/.9)]">{t('play.title')}</h1>
+          <p className="mx-auto mt-3 max-w-sm text-xs leading-6 text-[hsl(42_45%_93%/.7)]">{t('play.subtitle')}</p>
+        </div>
       </div>
       {mode === 'idle' ? (
         <div className="reveal-2 grid gap-4">
           <button data-testid="mode-quick-match" onClick={() => setMode('quick')} className={cardBase + ' border-[hsl(151_45%_40%/.4)] bg-gradient-to-b from-[hsl(var(--card))] to-[hsl(151_30%_16%)]'}>
-            <Zap size={26} className="text-emerald-300" />
+            <Zap size={26} className="mode-icon float-soft text-emerald-300" />
             <div className="mt-1 font-display text-2xl">{t('play.quick_title')}</div>
             <div className="text-[11px] font-bold text-emerald-300/90">{t('play.quick_tag')}</div>
             <p className="mt-2 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('play.quick_desc')}</p>
           </button>
           <button data-testid="mode-ranked" onClick={() => setConfirmRanked(true)} className={cardBase + ' border-[hsl(var(--primary)/.45)] bg-gradient-to-b from-[hsl(var(--card))] to-[hsl(42_60%_20%)]'}>
-            <Trophy size={26} className="text-[hsl(var(--primary))]" />
+            <Trophy size={26} className="mode-icon float-soft text-[hsl(var(--primary))]" />
             <div className="mt-1 font-display text-2xl">{t('play.ranked_title')}</div>
             <div className="text-[11px] font-bold text-[hsl(var(--primary))]">{t('play.ranked_tag')}</div>
             <p className="mt-2 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('play.ranked_desc')}</p>
           </button>
           <button data-testid="mode-friends" onClick={createFriendly} disabled={create.isPending} className={cardBase + ' border-[hsl(var(--accent)/.4)] bg-gradient-to-b from-[hsl(var(--card))] to-[hsl(351_45%_20%)]'}>
-            <Users size={26} className="text-[hsl(var(--accent))]" />
+            <Users size={26} className="mode-icon float-soft text-[hsl(var(--accent))]" />
             <div className="mt-1 font-display text-2xl">{t('play.friends_title')}</div>
             <div className="text-[11px] font-bold text-[hsl(var(--accent))]">{t('play.friends_tag')}</div>
             <p className="mt-2 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('play.friends_desc')}</p>
@@ -1909,7 +1923,7 @@ function PlayPage() {
               <li className="flex gap-2"><Swords size={14} className="mt-1 shrink-0 text-[hsl(var(--accent))]" /><span>{t('play.ranked_line_loss')}</span></li>
             </ul>
             <div className="mt-5 flex gap-2">
-              <button data-testid="button-ranked-join" onClick={() => { setConfirmRanked(false); setMode('ranked'); }} className="flex-1 rounded-xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-4 py-2.5 text-sm font-extrabold text-[hsl(350_55%_12%)]">{t('play.ranked_join')}</button>
+              <button data-testid="button-ranked-join" onClick={() => { setConfirmRanked(false); setMode('ranked'); }} className="btn-shine flex-1 rounded-xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-4 py-2.5 text-sm font-extrabold text-[hsl(350_55%_12%)]">{t('play.ranked_join')}</button>
               <button onClick={() => setConfirmRanked(false)} className="rounded-xl border border-[hsl(var(--border))] px-4 py-2.5 text-xs font-bold text-[hsl(var(--muted-foreground))]">{t('common.cancel')}</button>
             </div>
           </div>
