@@ -267,6 +267,7 @@ export function WelcomeFlow({
   const { status, needsNameChoice, suggestedName, telegramFailed, loginGuest, chooseName, markOnboarded, guestPending } = useAuth();
   const [phase, setPhase] = useState<Phase>(startAt === 'onboarding' ? 'onboarding' : 'intro');
   const [customMode, setCustomMode] = useState(false);
+  const [nameActionError, setNameActionError] = useState<string | null>(null);
 
   // Tell the Gate we are mid-flow the moment we mount, so it does not unmount
   // us when auth flags flip during the sequence (e.g. onboarding would
@@ -395,9 +396,11 @@ export function WelcomeFlow({
                     data-testid="button-use-telegram-name"
                     disabled={guestPending}
                     onClick={async () => {
+                      setNameActionError(null);
                       if (suggestedName) {
                         const result = await chooseName(suggestedName);
                         if (result.ok) setPhase('link-account');
+                        else setNameActionError(result.error ?? t('name.client_fallback_error'));
                       } else {
                         setCustomMode(true);
                       }
@@ -414,6 +417,11 @@ export function WelcomeFlow({
                     <Pencil size={15} />
                     {t('name.choose_other')}
                   </button>
+                  {nameActionError && (
+                    <p data-testid="text-name-action-error" className="text-xs font-bold leading-6 text-[hsl(353_75%_66%)]">
+                      {nameActionError}
+                    </p>
+                  )}
                 </div>
               </>
             ) : (
