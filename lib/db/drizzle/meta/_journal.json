@@ -78,6 +78,14 @@
       "when": 1789641630117,
       "tag": "0010_account_identities",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1789839701968,
+      "tag": "0011_identity_updated_at",
+      "checksum": "",
+      "breakpoints": true
     }
   ]
 }
