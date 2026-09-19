@@ -398,3 +398,25 @@ below the cards.
 Social tab (/social): PartnerCard (Yar system) + private-games and
 rankings links. Home/Rooms/Shop/Rankings/Profile pages unchanged — this
 was a restructure, not a feature-removal pass.
+
+
+## 12. Unified Match Setup (2026-09-19, spec §12)
+
+All three Play mode cards now open ONE reusable GameSetup screen (initial
+mode = the card tapped). GameModeSelector at top: three compact pills
+(Zap/Trophy/Users), active = raised gold gradient + filled dot, inactive
+dimmed at 55% — switchable inline without going back. Mode-aware forms
+render with a keyed fade (key={mode}) so switching feels like the same
+table reconfiguring: Quick = casual info card; Ranked = real profile data
+(levelTitle + rating + coins balance) + rules; Friends = real friend list
+from GET /friends (search filter, online dots, tap-to-select) + room
+name + classic/shelem format + private/free privacy note. MatchSummary
+carpet-border panel shows Entry/Coins/XP/Rank rows per mode. Primary
+action relabels per mode (جست‌وجوی حریف / ورود به رتبه‌دار / ساخت میز
+دوستانه), disabled until Friends has name+friend. Quick/Ranked action →
+searching state: pulse banner + existing QuickMatch queue panel (variant
+casual/ranked) + back-to-config. Friends action → POST /rooms (stake 0)
+→ navigate /rooms. Input preserved across mode switches (state lives in
+GameSetup); no fee state exists to leak across modes (ranked queue is
+entry-free; coin-stake fee tables remain the Rooms flow per Phase 11).
+Old ranked confirm sheet removed (superseded by setup screen).

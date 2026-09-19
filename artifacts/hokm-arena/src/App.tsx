@@ -1855,20 +1855,10 @@ const HERO_MOTES = [
 // Rebuilt welcome-grade (2026-09-19): full-bleed carpet hero, token-free dark cards.
 function PlayPage() {
   const t = useT();
-  const [mode, setMode] = useState<'idle' | 'quick' | 'ranked'>('idle');
-  const [confirmRanked, setConfirmRanked] = useState(false);
-  const create = useCreateRoom();
+  const [mode, setMode] = useState<'idle' | 'quick' | 'ranked' | 'friends'>('idle');
   const roomsQuery = useListRooms();
   const rooms = roomsQuery.data ?? [];
-  const profileQuery = useGetMyProfile();
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | undefined>(undefined);
-  const createFriendly = () => {
-    const name = `دوستانهٔ ${profileQuery.data?.displayName ?? 'ما'}`;
-    create.mutate({ data: { name, mode: 'classic', stake: 0 } }, {
-      onSuccess: () => setFeedback({ kind: 'success', message: 'میز دوستانه رایگان ساخته شد؛ از بخش اتاق‌ها دعوت کن.' }),
-      onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
-    });
-  };
   const cardBase = 'mode-card group relative flex w-full flex-col items-center gap-1 overflow-hidden rounded-3xl border p-6 pt-7 text-center shadow-lg active:scale-[.98]';
   const titleCls = 'mt-2 font-display text-[26px] leading-tight text-[hsl(42_45%_93%)]';
   const descCls = 'mt-2 text-[11px] leading-6 text-[hsl(42_45%_93%/.62)]';
@@ -1903,7 +1893,7 @@ function PlayPage() {
             <div className="text-[11px] font-bold text-emerald-300/90">{t('play.quick_tag')}</div>
             <p className={descCls}>{t('play.quick_desc')}</p>
           </button>
-          <button data-testid="mode-ranked" onClick={() => setConfirmRanked(true)} className={'reveal-2 ' + cardBase + ' mode-bg-ranked border-[hsl(42_80%_55%/.4)] shadow-[0_24px_50px_-20px_hsl(42_88%_45%/.6)]'}>
+          <button data-testid="mode-ranked" onClick={() => setMode('ranked')} className={'reveal-2 ' + cardBase + ' mode-bg-ranked border-[hsl(42_80%_55%/.4)] shadow-[0_24px_50px_-20px_hsl(42_88%_45%/.6)]'}>
             <span className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.06]" />
             <Crown size={96} className="pointer-events-none absolute -right-4 -top-5 -rotate-12 text-[hsl(44_90%_60%/.12)]" strokeWidth={1.4} />
             <span className="mode-badge float-soft"><Trophy size={27} className="mode-icon text-[hsl(42_88%_62%)]" /></span>
@@ -1911,7 +1901,7 @@ function PlayPage() {
             <div className="text-[11px] font-bold text-[hsl(42_88%_62%)]">{t('play.ranked_tag')}</div>
             <p className={descCls}>{t('play.ranked_desc')}</p>
           </button>
-          <button data-testid="mode-friends" onClick={createFriendly} disabled={create.isPending} className={'reveal-3 ' + cardBase + ' mode-bg-friends border-[hsl(352_60%_50%/.4)] shadow-[0_24px_50px_-20px_hsl(351_60%_38%/.6)]'}>
+          <button data-testid="mode-friends" onClick={() => setMode('friends')} className={'reveal-3 ' + cardBase + ' mode-bg-friends border-[hsl(352_60%_50%/.4)] shadow-[0_24px_50px_-20px_hsl(351_60%_38%/.6)]'}>
             <span className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.06]" />
             <Users size={96} className="pointer-events-none absolute -left-4 -top-5 rotate-12 text-[hsl(352_70%_62%/.11)]" strokeWidth={1.4} />
             <span className="mode-badge float-soft"><Users size={27} className="mode-icon text-[hsl(352_70%_68%)]" /></span>
@@ -1921,28 +1911,13 @@ function PlayPage() {
           </button>
         </div>
       ) : (
-        <div className="reveal-2">
-          <button onClick={() => setMode('idle')} className="mb-4 flex items-center gap-1.5 text-xs font-bold text-[hsl(var(--muted-foreground))]"><span className="rotate-180">→</span>{t('play.back')}</button>
-          <QuickMatch onFeedback={(kind, message) => setFeedback({ kind, message })} variant={mode === 'ranked' ? 'ranked' : 'casual'} />
-        </div>
+        <GameSetup
+          initialMode={mode === 'friends' ? 'friends' : mode}
+          onBack={() => setMode('idle')}
+          onFeedback={(kind, message) => setFeedback({ kind, message })}
+        />
       )}
-      {confirmRanked && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[hsl(var(--sidebar)/.6)] p-5 backdrop-blur-sm" onClick={() => setConfirmRanked(false)}>
-          <div className="w-full max-w-sm rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-1 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">{t('play.ranked_confirm_kicker')}</div>
-            <h2 className="font-display text-2xl">{t('play.ranked_confirm_title')}</h2>
-            <ul className="mt-4 space-y-2 text-xs leading-6 text-[hsl(var(--muted-foreground))]">
-              <li className="flex gap-2"><Trophy size={14} className="mt-1 shrink-0 text-[hsl(var(--primary))]" /><span>{t('play.ranked_line_rating')}</span></li>
-              <li className="flex gap-2"><Coins size={14} className="mt-1 shrink-0 text-[hsl(var(--primary))]" /><span>{t('play.ranked_line_coins')}</span></li>
-              <li className="flex gap-2"><Swords size={14} className="mt-1 shrink-0 text-[hsl(var(--accent))]" /><span>{t('play.ranked_line_loss')}</span></li>
-            </ul>
-            <div className="mt-5 flex gap-2">
-              <button data-testid="button-ranked-join" onClick={() => { setConfirmRanked(false); setMode('ranked'); }} className="btn-shine flex-1 rounded-xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-4 py-2.5 text-sm font-extrabold text-[hsl(350_55%_12%)]">{t('play.ranked_join')}</button>
-              <button onClick={() => setConfirmRanked(false)} className="rounded-xl border border-[hsl(var(--border))] px-4 py-2.5 text-xs font-bold text-[hsl(var(--muted-foreground))]">{t('common.cancel')}</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {mode === 'idle' && (
       <div className="reveal-3 mt-10">
         <div className="mb-4 flex items-end justify-between">
           <div>
@@ -1953,8 +1928,221 @@ function PlayPage() {
         </div>
         {roomsQuery.isLoading ? <Skeleton className="h-24" /> : rooms.length === 0 ? <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 text-center text-sm text-[hsl(var(--muted-foreground))]">{t('play.no_rooms')}</div> : <div className="grid gap-3">{rooms.slice(0, 5).map((room: any) => <RoomRow key={room.id} room={room} onFeedback={(kind, message) => setFeedback({ kind, message })} />)}</div>}
       </div>
+      )}
       {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
     </Shell>
+  );
+}
+
+// ---- Phase 12: unified match setup (spec §12) ----
+type SetupMode = 'quick' | 'ranked' | 'friends';
+
+const SETUP_MODES: { id: SetupMode; label: string; Icon: typeof Zap }[] = [
+  { id: 'quick', label: 'play.quick_title', Icon: Zap },
+  { id: 'ranked', label: 'play.ranked_title', Icon: Trophy },
+  { id: 'friends', label: 'play.friends_title', Icon: Users },
+];
+
+function GameModeSelector({ mode, onChange }: { mode: SetupMode; onChange: (mode: SetupMode) => void }) {
+  const t = useT();
+  return (
+    <div data-testid="setup-mode-selector" className="grid grid-cols-3 gap-2 rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-2.5 shadow-lg">
+      {SETUP_MODES.map(({ id, label, Icon }) => {
+        const active = mode === id;
+        return (
+          <button
+            key={id}
+            data-testid={`setup-mode-${id}`}
+            onClick={() => onChange(id)}
+            className={
+              'group relative flex flex-col items-center gap-1.5 rounded-2xl px-2 py-3.5 transition-all duration-300 active:scale-95 ' +
+              (active
+                ? 'scale-[1.04] bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] text-[hsl(350_55%_12%)] shadow-[0_12px_28px_-10px_hsl(42_80%_50%/.75),inset_0_1px_0_hsl(45_90%_75%/.85)]'
+                : 'text-[hsl(var(--muted-foreground))] opacity-55 hover:bg-[hsl(var(--muted)/.5)] hover:opacity-90')
+            }
+          >
+            <Icon size={20} className={active ? 'drop-shadow-[0_2px_8px_hsl(350_55%_12%/.45)]' : ''} />
+            <span className="text-[10px] font-extrabold">{t(label)}</span>
+            <span className={'h-1.5 w-1.5 rounded-full transition-all duration-300 ' + (active ? 'bg-[hsl(350_55%_12%)] shadow-[0_0_6px_hsl(350_55%_12%/.6)]' : 'bg-[hsl(var(--border))]')} />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function MatchSummary({ mode }: { mode: SetupMode }) {
+  const t = useT();
+  const rows: { label: string; value: string }[] =
+    mode === 'quick'
+      ? [
+          { label: t('setup.row_entry'), value: t('setup.v_free') },
+          { label: t('setup.row_coins'), value: t('setup.v_none') },
+          { label: t('setup.row_xp'), value: t('setup.v_none') },
+          { label: t('setup.row_rank'), value: t('setup.v_no_impact') },
+        ]
+      : mode === 'ranked'
+        ? [
+            { label: t('setup.row_entry'), value: t('setup.v_free_queue') },
+            { label: t('setup.row_rewards'), value: t('setup.v_rating_xp') },
+            { label: t('setup.row_rank'), value: t('setup.v_real_impact') },
+          ]
+        : [
+            { label: t('setup.row_entry'), value: t('setup.v_free') },
+            { label: t('setup.row_coins'), value: t('setup.v_zero') },
+            { label: t('setup.row_xp'), value: t('setup.v_zero') },
+            { label: t('setup.row_rank'), value: t('setup.v_no_impact') },
+          ];
+  return (
+    <section data-testid="setup-summary" className="carpet-border bg-[hsl(var(--card))] p-4">
+      <div className="mb-3 text-center text-[10px] font-extrabold tracking-[.22em] text-[hsl(var(--accent))]">{t('setup.summary_kicker')}</div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {rows.map((row) => (
+          <div key={row.label} className="flex items-center justify-between gap-2 rounded-xl bg-[hsl(var(--muted)/.5)] px-3 py-2">
+            <span className="text-[11px] font-bold text-[hsl(var(--muted-foreground))]">{row.label}</span>
+            <span className="text-[11px] font-extrabold">{row.value}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function GameSetup({ initialMode, onBack, onFeedback }: { initialMode: SetupMode; onBack: () => void; onFeedback: (kind: 'success' | 'error', message: string) => void }) {
+  const t = useT();
+  const [, setLocation] = useLocation();
+  const [mode, setMode] = useState<SetupMode>(initialMode);
+  const [searching, setSearching] = useState(false);
+  const [roomName, setRoomName] = useState('');
+  const [format, setFormat] = useState<'classic' | 'shelem'>('classic');
+  const [friendSearch, setFriendSearch] = useState('');
+  const [selectedFriendIds, setSelectedFriendIds] = useState<string[]>([]);
+  const friendsQuery = useListMyFriends();
+  const profileQuery = useGetMyProfile();
+  const create = useCreateRoom();
+  const profile = profileQuery.data;
+  const friends = (friendsQuery.data ?? []).filter((friend: any) => !friendSearch.trim() || friend.displayName.includes(friendSearch.trim()));
+  const toggleFriend = (id: string) =>
+    setSelectedFriendIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const actionLabel = mode === 'quick' ? t('setup.action_find') : mode === 'ranked' ? t('setup.action_ranked') : t('setup.action_friends');
+  const actionDisabled = (mode === 'friends' && (!roomName.trim() || selectedFriendIds.length === 0)) || create.isPending;
+  const primaryAction = () => {
+    if (mode === 'friends') {
+      create.mutate({ data: { name: roomName.trim(), mode: format, stake: 0 } }, {
+        onSuccess: () => {
+          onFeedback('success', t('setup.friends_created'));
+          setLocation('/rooms');
+        },
+        onError: (error) => onFeedback('error', errorText(error)),
+      });
+    } else {
+      setSearching(true);
+    }
+  };
+  return (
+    <div className="reveal-2">
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <button data-testid="setup-back" onClick={onBack} className="flex items-center gap-1.5 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-2 text-xs font-bold text-[hsl(var(--muted-foreground))] transition-transform active:scale-95"><span className="rotate-180">→</span>{t('setup.back')}</button>
+        <div className="text-left">
+          <div className="text-[10px] font-extrabold tracking-[.18em] text-[hsl(var(--accent))]">{t('setup.kicker')}</div>
+          <h2 className="font-display text-2xl leading-tight">{t('setup.title')}</h2>
+        </div>
+      </div>
+      {!searching ? (
+        <>
+          <GameModeSelector mode={mode} onChange={setMode} />
+          <div key={mode} className="reveal mt-4 space-y-4">
+            {mode === 'quick' && (
+              <section data-testid="setup-quick-info" className="rounded-3xl border border-[hsl(151_45%_40%/.4)] bg-gradient-to-b from-[hsl(var(--card))] to-[hsl(151_30%_16%)] p-5 text-center">
+                <Zap size={26} className="mx-auto mode-icon text-emerald-300" />
+                <div className="mt-2 font-display text-2xl">{t('setup.quick_head')}</div>
+                <p className="mx-auto mt-2 max-w-sm text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('setup.quick_desc')}</p>
+              </section>
+            )}
+            {mode === 'ranked' && (
+              <section data-testid="setup-ranked-info" className="rounded-3xl border border-[hsl(var(--primary)/.45)] bg-gradient-to-b from-[hsl(var(--card))] to-[hsl(42_60%_20%)] p-5">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="mb-1 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">{t('setup.ranked_current')}</div>
+                    <div className="flex items-center gap-2"><Trophy size={18} className="text-[hsl(var(--primary))]" /><span className="font-display text-xl">{profile?.levelTitle ?? '—'}</span><span className="text-xs font-bold text-[hsl(var(--muted-foreground))]">· {formatNumber(profile?.rating ?? 0)}</span></div>
+                  </div>
+                  <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--muted)/.5)] px-4 py-2.5 text-center">
+                    <Coins size={16} className="mx-auto mb-1 text-[hsl(var(--primary))]" />
+                    <div className="text-sm font-extrabold">{formatNumber(profile?.coins ?? 0)}</div>
+                    <div className="text-[9px] text-[hsl(var(--muted-foreground))]">{t('setup.ranked_balance')}</div>
+                  </div>
+                </div>
+                <ul className="space-y-2 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">
+                  <li className="flex gap-2"><Swords size={14} className="mt-1 shrink-0 text-[hsl(var(--primary))]" /><span>{t('setup.ranked_rules_1')}</span></li>
+                  <li className="flex gap-2"><Coins size={14} className="mt-1 shrink-0 text-[hsl(var(--primary))]" /><span>{t('setup.ranked_stakes_note')}</span></li>
+                </ul>
+              </section>
+            )}
+            {mode === 'friends' && (
+              <>
+                <section data-testid="setup-friends-pick" className="rounded-3xl border border-[hsl(var(--accent)/.4)] bg-[hsl(var(--card))] p-5">
+                  <div className="mb-1 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">{t('setup.friends_pick_kicker')}</div>
+                  <div className="mb-3 font-display text-xl">{t('setup.friends_pick_title')}</div>
+                  <div className="relative mb-3">
+                    <Search size={15} className="absolute right-3 top-3 text-[hsl(var(--muted-foreground))]" />
+                    <input data-testid="input-friend-search" value={friendSearch} onChange={(event) => setFriendSearch(event.target.value)} placeholder={t('setup.friends_search')} className="h-10 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] pr-9 pl-3 text-xs outline-none focus:ring-2 focus:ring-[hsl(var(--primary)/.5)]" />
+                  </div>
+                  {friendsQuery.isLoading ? <Skeleton className="h-20" /> : friends.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-[hsl(var(--border))] p-4 text-center text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('setup.friends_empty')}</div>
+                  ) : (
+                    <div className="grid max-h-52 gap-2 overflow-y-auto scrollbar-thin pl-1">
+                      {friends.map((friend: any) => {
+                        const selected = selectedFriendIds.includes(friend.playerId);
+                        return (
+                          <button key={friend.playerId} data-testid={`setup-friend-${friend.playerId}`} onClick={() => toggleFriend(friend.playerId)} className={'flex items-center gap-3 rounded-2xl border p-2.5 text-right transition-all active:scale-[.98] ' + (selected ? 'border-[hsl(var(--primary)/.6)] bg-[hsl(var(--primary)/.1)] shadow-[0_6px_18px_-8px_hsl(42_80%_50%/.6)]' : 'border-[hsl(var(--border))] bg-[hsl(var(--background))]')}>
+                            <Avatar name={friend.displayName} size="sm" online={friend.online} />
+                            <span className="flex-1 text-xs font-extrabold">{friend.displayName}</span>
+                            <span className={'h-4 w-4 rounded-full border-2 transition-all ' + (selected ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))]' : 'border-[hsl(var(--border))]')} />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+                <section data-testid="setup-friends-room" className="rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5">
+                  <div className="mb-3 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">{t('setup.friends_room_kicker')}</div>
+                  <label className="mb-3 block text-xs font-bold">{t('setup.friends_room_name')}
+                    <input data-testid="input-setup-room-name" value={roomName} onChange={(event) => setRoomName(event.target.value)} maxLength={40} placeholder={t('setup.friends_room_placeholder')} className="mt-1.5 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm font-normal outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" />
+                  </label>
+                  <div className="mb-2 text-xs font-bold">{t('setup.friends_format')}</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(['classic', 'shelem'] as const).map((fmt) => (
+                      <button key={fmt} data-testid={`setup-format-${fmt}`} onClick={() => setFormat(fmt)} className={'rounded-xl border px-3 py-2.5 text-xs font-extrabold transition-all active:scale-[.98] ' + (format === fmt ? 'border-[hsl(var(--primary)/.6)] bg-[hsl(var(--primary)/.12)] text-[hsl(var(--primary))]' : 'border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))]')}>{fmt === 'classic' ? t('setup.format_classic') : t('setup.format_shelem')}</button>
+                    ))}
+                  </div>
+                  <div className="mt-3 flex items-center gap-2 rounded-xl bg-[hsl(var(--muted)/.5)] px-3 py-2 text-[10px] font-bold text-[hsl(var(--muted-foreground))]"><Eye size={13} />{t('setup.friends_privacy')}</div>
+                </section>
+              </>
+            )}
+            <MatchSummary mode={mode} />
+            <button
+              data-testid="setup-primary-action"
+              onClick={primaryAction}
+              disabled={actionDisabled}
+              className="btn-shine flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-5 py-3.5 text-sm font-extrabold text-[hsl(350_55%_12%)] shadow-[0_14px_36px_-10px_hsl(42_80%_50%/.65),inset_0_1px_0_hsl(45_90%_75%/.8)] transition-all active:scale-[.98] disabled:cursor-not-allowed disabled:from-[hsl(var(--muted))] disabled:to-[hsl(var(--muted))] disabled:text-[hsl(var(--muted-foreground))] disabled:shadow-none"
+            >
+              {mode === 'quick' ? <Zap size={17} /> : mode === 'ranked' ? <Trophy size={17} /> : <Users size={17} />}
+              {actionLabel}
+            </button>
+            {mode === 'friends' && actionDisabled && <p className="text-center text-[10px] text-[hsl(var(--muted-foreground))]">{t('setup.disabled_hint')}</p>}
+          </div>
+        </>
+      ) : (
+        <div className="reveal">
+          <div className="mb-4 flex items-center justify-center gap-2 rounded-2xl border border-[hsl(var(--primary)/.4)] bg-[hsl(var(--primary)/.08)] px-4 py-3 text-center text-xs font-extrabold text-[hsl(var(--primary))]">
+            <span className="pulse-dot h-2 w-2 rounded-full bg-[hsl(var(--primary))]" />
+            {mode === 'ranked' ? t('setup.searching_ranked') : t('setup.searching_quick')}
+          </div>
+          <QuickMatch onFeedback={onFeedback} variant={mode === 'ranked' ? 'ranked' : 'casual'} />
+          <button onClick={() => setSearching(false)} className="mx-auto mt-4 block rounded-xl border border-[hsl(var(--border))] px-4 py-2 text-xs font-bold text-[hsl(var(--muted-foreground))]">{t('setup.back_to_config')}</button>
+        </div>
+      )}
+    </div>
   );
 }
 
