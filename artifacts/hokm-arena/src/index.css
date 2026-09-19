@@ -851,3 +851,24 @@ button:not(:disabled):active { transform: scale(.96); }
     transition: none !important;
   }
 }
+
+/* --- Per-mode themed backgrounds (2026-09-19): garden-grove / shamseh rays / termeh rose --- */
+.mode-bg-quick {
+  background:
+    repeating-linear-gradient(105deg, transparent 0 30px, hsl(151 60% 62%/.05) 30px 33px),
+    radial-gradient(130% 95% at 50% 115%, hsl(153 42% 16%/.95) 0%, transparent 62%),
+    linear-gradient(180deg, hsl(var(--card)) 0%, hsl(158 32% 13%) 100%);
+}
+.mode-bg-ranked {
+  background:
+    repeating-conic-gradient(from 8deg at 50% 120%, hsl(44 85% 58%/.09) 0deg 7deg, transparent 7deg 21deg),
+    radial-gradient(130% 95% at 50% 115%, hsl(36 74% 24%/.95) 0%, transparent 62%),
+    linear-gradient(180deg, hsl(var(--card)) 0%, hsl(351 52% 15%) 100%);
+}
+.mode-bg-friends {
+  background:
+    repeating-radial-gradient(circle at 12px 12px, transparent 0 17px, hsl(352 62% 58%/.05) 17px 19px),
+    radial-gradient(120% 90% at 82% -8%, hsl(351 62% 48%/.16) 0%, transparent 55%),
+    radial-gradient(130% 95% at 50% 115%, hsl(12 42% 20%/.92) 0%, transparent 62%),
+    linear-gradient(180deg, hsl(var(--card)) 0%, hsl(9 38% 17%) 100%);
+}
