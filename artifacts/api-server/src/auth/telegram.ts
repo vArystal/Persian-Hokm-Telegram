@@ -45,6 +45,10 @@ export type TelegramValidationFailure = {
   reason: TelegramValidationResult["reason"];
   ageSeconds?: number;
   keys: string[];
+  /** TEMPORARY debug capture (hash_mismatch only): the raw initData string so
+   * the exact Telegram payload can be inspected from the admin endpoint.
+   * Contains user profile fields; remove once the login issue is diagnosed. */
+  raw?: string;
 };
 
 const recentFailures: TelegramValidationFailure[] = [];
@@ -54,8 +58,9 @@ function recordFailure(
   reason: TelegramValidationResult["reason"],
   keys: string[],
   ageSeconds?: number,
+  raw?: string,
 ): void {
-  recentFailures.unshift({ at: new Date().toISOString(), reason, keys, ...(ageSeconds !== undefined ? { ageSeconds } : {}) });
+  recentFailures.unshift({ at: new Date().toISOString(), reason, keys, ...(ageSeconds !== undefined ? { ageSeconds } : {}), ...(raw !== undefined ? { raw } : {}) });
   if (recentFailures.length > MAX_RECENT_FAILURES) recentFailures.length = MAX_RECENT_FAILURES;
 }
 
@@ -112,7 +117,7 @@ export function validateTelegramInitDataDetailed(
   if (a.length !== b.length || !timingSafeEqual(a, b)) {
     // Keys only — never log initData values (they contain user data).
     logger.warn({ reason: "hash_mismatch", keys: [...params.keys()] }, "Telegram initData rejected");
-    recordFailure("hash_mismatch", [...params.keys()]);
+    recordFailure("hash_mismatch", [...params.keys()], undefined, initData.slice(0, 2500));
     return { identity: null, reason: "hash_mismatch" };
   }
 
