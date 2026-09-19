@@ -1851,6 +1851,8 @@ const HERO_MOTES = [
   { l: '68%', w: 3, o: 0.55, d: 13 }, { l: '82%', w: 5, o: 0.7, d: 11 }, { l: '45%', w: 2.5, o: 0.45, d: 14 },
 ];
 
+// ---- Phase 11: PLAY — the center tab, three game modes (spec 11.5-11.18) ----
+// Rebuilt welcome-grade (2026-09-19): full-bleed carpet hero, token-free dark cards.
 function PlayPage() {
   const t = useT();
   const [mode, setMode] = useState<'idle' | 'quick' | 'ranked'>('idle');
@@ -1867,49 +1869,55 @@ function PlayPage() {
       onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
     });
   };
-  const cardBase = 'mode-card group relative flex w-full flex-col items-center gap-1 overflow-hidden rounded-3xl border p-6 text-center shadow-lg active:scale-[.98]';
+  const cardBase = 'mode-card group relative flex w-full flex-col items-center gap-1 overflow-hidden rounded-3xl border p-6 pt-7 text-center shadow-lg active:scale-[.98]';
+  const titleCls = 'mt-2 font-display text-[26px] leading-tight text-[hsl(42_45%_93%)]';
+  const descCls = 'mt-2 text-[11px] leading-6 text-[hsl(42_45%_93%/.62)]';
   return (
     <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}>
-      <div className="reveal relative -mx-4 -mt-4 mb-8 overflow-hidden carpet-night px-6 pb-8 pt-10 text-center">
+      {/* Full-bleed carpet hero (margins exactly cancel the Shell's px-5 py-7 / sm:px-8 / lg:px-10) */}
+      <div className="reveal carpet-night carpet-vignette relative -mx-5 -mt-7 mb-8 overflow-hidden px-6 pb-16 pt-12 text-center sm:-mx-8 lg:-mx-10">
         <div className="play-aura absolute inset-0" />
-        <div className="title-rule absolute inset-x-10 top-5 h-px" />
-        <div className="medallion absolute left-1/2 top-[42%] -translate-x-1/2" />
+        <div className="medallion absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           {HERO_MOTES.map((m, i) => (
             <span key={i} className="carpet-mote" style={{ left: m.l, width: m.w, height: m.w, opacity: m.o, animationDuration: `${m.d}s`, animationDelay: `${-i * 1.7}s` }} />
           ))}
         </div>
         <div className="relative">
-          <div className="mb-2 text-[10px] font-bold tracking-[.3em] text-[hsl(42_82%_58%)]">{t('play.kicker')}</div>
+          <div className="eyebrow mb-2 text-[10px] font-bold tracking-[.3em] text-[hsl(42_82%_58%)]">{t('play.kicker')}</div>
           <h1 className="foil-text font-display text-5xl drop-shadow-[0_6px_24px_hsl(351_60%_4%/.9)]">{t('play.title')}</h1>
-          <p className="mx-auto mt-3 max-w-sm text-xs leading-6 text-[hsl(42_45%_93%/.7)]">{t('play.subtitle')}</p>
+          <div className="title-rule mx-auto mt-4 h-px w-40" />
+          <p className="mx-auto mt-4 max-w-sm text-xs leading-6 text-[hsl(42_45%_93%/.7)]">{t('play.subtitle')}</p>
+        </div>
+        <div className="carpet-border absolute inset-x-5 bottom-4 flex h-10 items-center justify-center sm:inset-x-8 lg:inset-x-10">
+          <span className="text-[10px] font-bold tracking-[.22em] text-[hsl(42_70%_70%/.75)]">میدان همیشه باز است</span>
         </div>
       </div>
       {mode === 'idle' ? (
-        <div className="reveal-2 grid gap-4">
-          <button data-testid="mode-quick-match" onClick={() => setMode('quick')} className={cardBase + ' mode-bg-quick border-[hsl(151_45%_40%/.4)] shadow-[0_24px_50px_-20px_hsl(151_45%_35%/.55)]'}>
+        <div className="grid gap-4">
+          <button data-testid="mode-quick-match" onClick={() => setMode('quick')} className={'reveal ' + cardBase + ' mode-bg-quick border-[hsl(151_45%_40%/.45)] shadow-[0_24px_50px_-20px_hsl(151_45%_35%/.55)]'}>
             <span className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.06]" />
             <Zap size={96} className="pointer-events-none absolute -left-4 -top-5 rotate-12 text-emerald-300/10" strokeWidth={1.4} />
             <span className="mode-badge float-soft"><Zap size={27} className="mode-icon text-emerald-300" /></span>
-            <div className="mt-1 font-display text-2xl">{t('play.quick_title')}</div>
+            <div className={titleCls}>{t('play.quick_title')}</div>
             <div className="text-[11px] font-bold text-emerald-300/90">{t('play.quick_tag')}</div>
-            <p className="mt-2 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('play.quick_desc')}</p>
+            <p className={descCls}>{t('play.quick_desc')}</p>
           </button>
-          <button data-testid="mode-ranked" onClick={() => setConfirmRanked(true)} className={cardBase + ' mode-bg-ranked border-[hsl(var(--primary)/.45)] shadow-[0_24px_50px_-20px_hsl(42_88%_45%/.6)]'}>
+          <button data-testid="mode-ranked" onClick={() => setConfirmRanked(true)} className={'reveal-2 ' + cardBase + ' mode-bg-ranked border-[hsl(42_80%_55%/.4)] shadow-[0_24px_50px_-20px_hsl(42_88%_45%/.6)]'}>
             <span className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.06]" />
             <Crown size={96} className="pointer-events-none absolute -right-4 -top-5 -rotate-12 text-[hsl(44_90%_60%/.12)]" strokeWidth={1.4} />
             <span className="mode-badge float-soft"><Trophy size={27} className="mode-icon text-[hsl(42_88%_62%)]" /></span>
-            <div className="mt-1 font-display text-2xl">{t('play.ranked_title')}</div>
-            <div className="text-[11px] font-bold text-[hsl(var(--primary))]">{t('play.ranked_tag')}</div>
-            <p className="mt-2 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('play.ranked_desc')}</p>
+            <div className={titleCls}>{t('play.ranked_title')}</div>
+            <div className="text-[11px] font-bold text-[hsl(42_88%_62%)]">{t('play.ranked_tag')}</div>
+            <p className={descCls}>{t('play.ranked_desc')}</p>
           </button>
-          <button data-testid="mode-friends" onClick={createFriendly} disabled={create.isPending} className={cardBase + ' mode-bg-friends border-[hsl(var(--accent)/.4)] shadow-[0_24px_50px_-20px_hsl(351_60%_38%/.6)]'}>
+          <button data-testid="mode-friends" onClick={createFriendly} disabled={create.isPending} className={'reveal-3 ' + cardBase + ' mode-bg-friends border-[hsl(352_60%_50%/.4)] shadow-[0_24px_50px_-20px_hsl(351_60%_38%/.6)]'}>
             <span className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.06]" />
             <Users size={96} className="pointer-events-none absolute -left-4 -top-5 rotate-12 text-[hsl(352_70%_62%/.11)]" strokeWidth={1.4} />
             <span className="mode-badge float-soft"><Users size={27} className="mode-icon text-[hsl(352_70%_68%)]" /></span>
-            <div className="mt-1 font-display text-2xl">{t('play.friends_title')}</div>
-            <div className="text-[11px] font-bold text-[hsl(var(--accent))]">{t('play.friends_tag')}</div>
-            <p className="mt-2 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('play.friends_desc')}</p>
+            <div className={titleCls}>{t('play.friends_title')}</div>
+            <div className="text-[11px] font-bold text-[hsl(352_70%_68%)]">{t('play.friends_tag')}</div>
+            <p className={descCls}>{t('play.friends_desc')}</p>
           </button>
         </div>
       ) : (
@@ -1935,7 +1943,7 @@ function PlayPage() {
           </div>
         </div>
       )}
-      <div className="mt-10">
+      <div className="reveal-3 mt-10">
         <div className="mb-4 flex items-end justify-between">
           <div>
             <div className="mb-1 text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]">{t('play.open_tables_kicker')}</div>
