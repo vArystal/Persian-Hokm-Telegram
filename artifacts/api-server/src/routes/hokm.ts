@@ -213,7 +213,7 @@ import { moderateText } from "../lib/moderation";
 import { snapshot as statsSnapshot } from "../lib/stats";
 import { playerStore, referralCodeFor, type Player } from "../auth/players";
 import { createSessionToken } from "../auth/tokens";
-import { validateTelegramInitDataDetailed } from "../auth/telegram";
+import { validateTelegramInitDataDetailed, recentTelegramValidationFailures } from "../auth/telegram";
 import { ensureTelegramIdentity } from "../lib/account-identity";
 import { InvalidNameError, validateGameName } from "../lib/moderation";
 import {
@@ -2754,6 +2754,11 @@ router.post("/reports", requireAuth, rateLimit({ name: "reports.create", message
 });
 
 // Phase 25: retention/funnel counters computed from existing persistence data.
+/** Why recent Telegram initData validations failed (latest first) — admin only. */
+router.get("/admin/telegram-auth-diagnostics", requireAuth, requireAdmin, async (_req, res) => {
+  res.json({ failures: recentTelegramValidationFailures() });
+});
+
 router.get("/admin/analytics", requireAuth, requireAdmin, async (_req, res) => {
   const pool = persistencePool();
   if (!pool) {

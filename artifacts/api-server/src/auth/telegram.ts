@@ -35,6 +35,34 @@ const INIT_DATA_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
  * Returns the parsed identity on success, or null when the signature does not
  * match, the data is malformed, or the data is too old.
  */
+/**
+ * Recent validation failures (in-memory ring, latest first) for diagnosing
+ * real-device login issues. Records the reason and PARAM NAMES ONLY —
+ * never initData values or hashes (they contain user data / secrets).
+ */
+export type TelegramValidationFailure = {
+  at: string;
+  reason: TelegramValidationResult["reason"];
+  ageSeconds?: number;
+  keys: string[];
+};
+
+const recentFailures: TelegramValidationFailure[] = [];
+const MAX_RECENT_FAILURES = 50;
+
+function recordFailure(
+  reason: TelegramValidationResult["reason"],
+  keys: string[],
+  ageSeconds?: number,
+): void {
+  recentFailures.unshift({ at: new Date().toISOString(), reason, keys, ...(ageSeconds !== undefined ? { ageSeconds } : {}) });
+  if (recentFailures.length > MAX_RECENT_FAILURES) recentFailures.length = MAX_RECENT_FAILURES;
+}
+
+export function recentTelegramValidationFailures(): TelegramValidationFailure[] {
+  return [...recentFailures];
+}
+
 export type TelegramValidationResult = {
   identity: ValidatedTelegramIdentity | null;
   /** Why validation failed (null on success) — logged and returned to clients
@@ -84,6 +112,7 @@ export function validateTelegramInitDataDetailed(
   if (a.length !== b.length || !timingSafeEqual(a, b)) {
     // Keys only — never log initData values (they contain user data).
     logger.warn({ reason: "hash_mismatch", keys: [...params.keys()] }, "Telegram initData rejected");
+    recordFailure("hash_mismatch", [...params.keys()]);
     return { identity: null, reason: "hash_mismatch" };
   }
 
@@ -100,6 +129,7 @@ export function validateTelegramInitDataDetailed(
   if (!authDate) return { identity: null, reason: "missing_auth_date" };
   if (now - authDate > INIT_DATA_MAX_AGE_SECONDS) {
     logger.warn({ reason: "stale", ageSeconds: now - authDate }, "Telegram initData rejected");
+    recordFailure("stale", [...params.keys()], now - authDate);
     return { identity: null, reason: "stale" };
   }
 
