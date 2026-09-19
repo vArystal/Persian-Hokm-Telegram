@@ -1887,20 +1887,23 @@ function PlayPage() {
       </div>
       {mode === 'idle' ? (
         <div className="reveal-2 grid gap-4">
-          <button data-testid="mode-quick-match" onClick={() => setMode('quick')} className={cardBase + ' border-[hsl(151_45%_40%/.4)] bg-gradient-to-b from-[hsl(var(--card))] to-[hsl(151_30%_16%)]'}>
-            <Zap size={26} className="mode-icon float-soft text-emerald-300" />
+          <button data-testid="mode-quick-match" onClick={() => setMode('quick')} className={cardBase + ' border-[hsl(151_45%_40%/.4)] bg-gradient-to-b from-[hsl(var(--card))] to-[hsl(151_30%_16%)] shadow-[0_24px_50px_-20px_hsl(151_45%_35%/.55)]'}>
+            <span className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.06]" />
+            <span className="mode-badge float-soft"><Zap size={27} className="mode-icon text-emerald-300" /></span>
             <div className="mt-1 font-display text-2xl">{t('play.quick_title')}</div>
             <div className="text-[11px] font-bold text-emerald-300/90">{t('play.quick_tag')}</div>
             <p className="mt-2 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('play.quick_desc')}</p>
           </button>
-          <button data-testid="mode-ranked" onClick={() => setConfirmRanked(true)} className={cardBase + ' border-[hsl(var(--primary)/.45)] bg-gradient-to-b from-[hsl(var(--card))] to-[hsl(42_60%_20%)]'}>
-            <Trophy size={26} className="mode-icon float-soft text-[hsl(var(--primary))]" />
+          <button data-testid="mode-ranked" onClick={() => setConfirmRanked(true)} className={cardBase + ' border-[hsl(var(--primary)/.45)] bg-gradient-to-b from-[hsl(var(--card))] to-[hsl(42_60%_20%)] shadow-[0_24px_50px_-20px_hsl(42_88%_45%/.6)]'}>
+            <span className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.06]" />
+            <span className="mode-badge float-soft"><Trophy size={27} className="mode-icon text-[hsl(42_88%_62%)]" /></span>
             <div className="mt-1 font-display text-2xl">{t('play.ranked_title')}</div>
             <div className="text-[11px] font-bold text-[hsl(var(--primary))]">{t('play.ranked_tag')}</div>
             <p className="mt-2 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('play.ranked_desc')}</p>
           </button>
-          <button data-testid="mode-friends" onClick={createFriendly} disabled={create.isPending} className={cardBase + ' border-[hsl(var(--accent)/.4)] bg-gradient-to-b from-[hsl(var(--card))] to-[hsl(351_45%_20%)]'}>
-            <Users size={26} className="mode-icon float-soft text-[hsl(var(--accent))]" />
+          <button data-testid="mode-friends" onClick={createFriendly} disabled={create.isPending} className={cardBase + ' border-[hsl(var(--accent)/.4)] bg-gradient-to-b from-[hsl(var(--card))] to-[hsl(351_45%_20%)] shadow-[0_24px_50px_-20px_hsl(351_60%_38%/.6)]'}>
+            <span className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.06]" />
+            <span className="mode-badge float-soft"><Users size={27} className="mode-icon text-[hsl(352_70%_68%)]" /></span>
             <div className="mt-1 font-display text-2xl">{t('play.friends_title')}</div>
             <div className="text-[11px] font-bold text-[hsl(var(--accent))]">{t('play.friends_tag')}</div>
             <p className="mt-2 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('play.friends_desc')}</p>
