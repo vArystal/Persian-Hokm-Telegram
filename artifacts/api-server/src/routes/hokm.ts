@@ -213,7 +213,7 @@ import { moderateText } from "../lib/moderation";
 import { snapshot as statsSnapshot } from "../lib/stats";
 import { playerStore, referralCodeFor, type Player } from "../auth/players";
 import { createSessionToken } from "../auth/tokens";
-import { validateTelegramInitData } from "../auth/telegram";
+import { validateTelegramInitDataDetailed } from "../auth/telegram";
 import { ensureTelegramIdentity } from "../lib/account-identity";
 import { InvalidNameError, validateGameName } from "../lib/moderation";
 import {
@@ -615,9 +615,10 @@ router.post("/auth/telegram", async (req, res) => {
     res.status(401).json({ error: "Telegram login is not configured on this server" });
     return;
   }
-  const identity = validateTelegramInitData(input.initData, botToken);
+  const result = validateTelegramInitDataDetailed(input.initData, botToken);
+  const identity = result.identity;
   if (!identity) {
-    res.status(401).json({ error: "Invalid Telegram identity" });
+    res.status(401).json({ error: "Invalid Telegram identity", reason: result.reason });
     return;
   }
   const { player, isNew, suggestedName } = await playerStore.upsertTelegramUser(identity.user);

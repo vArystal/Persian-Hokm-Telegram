@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth";
 import { rateLimit } from "../middlewares/rate-limit";
-import { validateTelegramInitData } from "../auth/telegram";
+import { validateTelegramInitDataDetailed } from "../auth/telegram";
 import { createSessionToken } from "../auth/tokens";
 import {
   ensureTelegramIdentity,
@@ -37,9 +37,10 @@ router.post(
       res.status(400).json({ error: "اتصال تلگرام ممکن نیست؛ دوباره از داخل تلگرام باز کن." });
       return;
     }
-    const identity = validateTelegramInitData(initData, botToken);
+    const validation = validateTelegramInitDataDetailed(initData, botToken);
+    const identity = validation.identity;
     if (!identity) {
-      res.status(401).json({ error: "هویت تلگرام معتبر نیست." });
+      res.status(401).json({ error: `هویت تلگرام معتبر نیست. (کد: ${validation.reason})`, reason: validation.reason });
       return;
     }
     const result = await linkTelegramIdentity((req as AuthedRequest).player!.id, identity.user);

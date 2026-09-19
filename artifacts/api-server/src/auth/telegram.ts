@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { timingSafeEqual } from "node:crypto";
+import { logger } from "../lib/logger";
 
 export type TelegramWebAppUser = {
   id: number;
@@ -16,8 +17,13 @@ export type ValidatedTelegramIdentity = {
   startParam?: string;
 };
 
-/** Max age of initData before it is rejected (48 hours). */
-const INIT_DATA_MAX_AGE_SECONDS = 60 * 60 * 48;
+/**
+ * Max age of initData before it is rejected. 7 days: Telegram resumes Mini
+ * App webviews (background-kill + restore) with the auth_date of the ORIGINAL
+ * open, so a short window rejects users who merely re-opened the app after a
+ * couple of days. The HMAC check remains the real security boundary.
+ */
+const INIT_DATA_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 
 /**
  * Validate Telegram WebApp `initData` exactly as documented by Telegram:
@@ -29,21 +35,36 @@ const INIT_DATA_MAX_AGE_SECONDS = 60 * 60 * 48;
  * Returns the parsed identity on success, or null when the signature does not
  * match, the data is malformed, or the data is too old.
  */
-export function validateTelegramInitData(
+export type TelegramValidationResult = {
+  identity: ValidatedTelegramIdentity | null;
+  /** Why validation failed (null on success) — logged and returned to clients
+   * so signature/token issues can be diagnosed from a real device. */
+  reason:
+    | null
+    | "not_configured"
+    | "malformed"
+    | "missing_hash"
+    | "hash_mismatch"
+    | "bad_user"
+    | "missing_auth_date"
+    | "stale";
+};
+
+export function validateTelegramInitDataDetailed(
   initData: string,
   botToken: string,
-): ValidatedTelegramIdentity | null {
-  if (!initData || !botToken) return null;
+): TelegramValidationResult {
+  if (!initData || !botToken) return { identity: null, reason: "not_configured" };
 
   let params: URLSearchParams;
   try {
     params = new URLSearchParams(initData);
   } catch {
-    return null;
+    return { identity: null, reason: "malformed" };
   }
 
   const hash = params.get("hash");
-  if (!hash) return null;
+  if (!hash) return { identity: null, reason: "missing_hash" };
 
   const pairs: string[] = [];
   for (const [key, value] of params.entries()) {
@@ -60,25 +81,40 @@ export function validateTelegramInitData(
 
   const a = Buffer.from(hash, "utf8");
   const b = Buffer.from(expected, "utf8");
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    // Keys only — never log initData values (they contain user data).
+    logger.warn({ reason: "hash_mismatch", keys: [...params.keys()] }, "Telegram initData rejected");
+    return { identity: null, reason: "hash_mismatch" };
+  }
 
   let user: TelegramWebAppUser;
   try {
     user = JSON.parse(params.get("user") ?? "null") as TelegramWebAppUser;
   } catch {
-    return null;
+    return { identity: null, reason: "bad_user" };
   }
-  if (!user || typeof user.id !== "number") return null;
+  if (!user || typeof user.id !== "number") return { identity: null, reason: "bad_user" };
 
   const authDate = Number(params.get("auth_date") ?? 0);
   const now = Math.floor(Date.now() / 1000);
-  if (!authDate || now - authDate > INIT_DATA_MAX_AGE_SECONDS) return null;
+  if (!authDate) return { identity: null, reason: "missing_auth_date" };
+  if (now - authDate > INIT_DATA_MAX_AGE_SECONDS) {
+    logger.warn({ reason: "stale", ageSeconds: now - authDate }, "Telegram initData rejected");
+    return { identity: null, reason: "stale" };
+  }
 
   return {
-    user,
-    authDate,
-    startParam: params.get("start_param") ?? undefined,
+    identity: { user, authDate, startParam: params.get("start_param") ?? undefined },
+    reason: null,
   };
+}
+
+/** Back-compat wrapper. */
+export function validateTelegramInitData(
+  initData: string,
+  botToken: string,
+): ValidatedTelegramIdentity | null {
+  return validateTelegramInitDataDetailed(initData, botToken).identity;
 }
 
 /** Build a valid initData string and its hash — used by tests and local dev tools. */
