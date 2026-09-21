@@ -28,9 +28,10 @@ import {
   type ReportSnapshot,
   type AuditSnapshot,
   persistencePool,
+  listBotProfileIds,
 } from "../lib/persistence";
 import { computeAdminAnalytics } from "../lib/analytics";
-import { deletePlayerData, exportPlayerData } from "../lib/gdpr";
+import { deletePlayerData, exportPlayerData, purgeBotProfiles } from "../lib/gdpr";
 import {
   acceptPartnership,
   activePartnershipFor,
@@ -654,6 +655,18 @@ async function ownedItems(playerId: string): Promise<Set<string>> {
 
 export async function hydratePersistentState() {
   await initPersistence();
+  // bot seats are synthetic filler, not players — purge their orphaned
+  // persisted profiles at boot so they never surface as fake data.
+  {
+    const botIds = await listBotProfileIds();
+    if (botIds.length > 0) {
+      const pool = persistencePool();
+      if (pool) {
+        const purged = await purgeBotProfiles(pool, botIds);
+        logger.info({ purged }, "Purged persisted bot profiles");
+      }
+    }
+  }
   await hydratePartnerships();
   rooms = await hydrateRooms([]);
   await seedModerationState();

@@ -152,7 +152,7 @@ async function periodEntries(agg: PeriodAgg, prevAgg: PeriodAgg): Promise<Ladder
   const entries: LadderEntry[] = [];
   for (const [playerId, stats] of agg) {
     const player = await playerStore.get(playerId).catch(() => null);
-    if (!player || player.isBot || player.banned) continue;
+    if (!player || player.isBot || playerId.startsWith("bot-") || player.banned) continue;
     entries.push({
       playerId,
       displayName: player.displayName,
@@ -169,7 +169,7 @@ async function periodEntries(agg: PeriodAgg, prevAgg: PeriodAgg): Promise<Ladder
   const prevEntries: LadderEntry[] = [];
   for (const [playerId, stats] of prevAgg) {
     const player = await playerStore.get(playerId).catch(() => null);
-    if (!player || player.isBot) continue;
+    if (!player || player.isBot || playerId.startsWith("bot-")) continue;
     prevEntries.push({ playerId, periodWins: stats.periodWins, handsWon: stats.handsWon, rating: player.rating, displayName: "", levelTitle: "", wins: 0, trend: "" } as LadderEntry);
   }
   prevEntries.sort((a, b) => b.periodWins - a.periodWins || b.handsWon - a.handsWon || b.rating - a.rating);
@@ -187,7 +187,7 @@ async function periodEntries(agg: PeriodAgg, prevAgg: PeriodAgg): Promise<Ladder
 async function allTimeEntries(): Promise<LadderEntry[]> {
   const entries: LadderEntry[] = [];
   for (const player of playerStore.list()) {
-    if (player.isBot || player.banned) continue;
+    if (player.isBot || player.id.startsWith("bot-") || player.banned) continue;
     if (player.wins === 0 && player.rating === 1000) continue;
     entries.push({
       playerId: player.id,

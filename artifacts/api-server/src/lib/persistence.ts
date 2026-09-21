@@ -206,6 +206,22 @@ export function persistencePool(): {
   return database ? database.pool : null;
 }
 
+/** Ids of persisted bot-seat profiles (bot-%). These are synthetic filler
+ * accounts, not players: they are purged at boot so they can never surface
+ * on leaderboards or pile up as fake data. */
+export async function listBotProfileIds(): Promise<string[]> {
+  if (!database) return [];
+  try {
+    const rows = await database.pool.query<{ id: string }>(
+      "SELECT id FROM player_profiles WHERE id LIKE 'bot-%'",
+    );
+    return rows.rows.map((row) => row.id);
+  } catch (error) {
+    logger.warn({ err: error }, "Bot profile listing failed");
+    return [];
+  }
+}
+
 export async function initPersistence() {
   if (!process.env.DATABASE_URL) {
     if (isProduction()) {

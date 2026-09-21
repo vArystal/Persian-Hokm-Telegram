@@ -196,3 +196,28 @@ export async function deletePlayerData(pool: PoolLike, playerId: string): Promis
   await pool.query("DELETE FROM player_profiles WHERE id = $1", [playerId]);
   return { playerId, deletedAt: new Date().toISOString(), deleted };
 }
+
+
+/**
+ * Purge persisted bot-seat profiles (bot-%). Bots are synthetic filler, not
+ * players: settlement persists their profiles (coins/xp/rating), which used to
+ * leak onto leaderboards as fake data after every restart. Called at boot,
+ * before any live match can create fresh bots — so only orphan rows from
+ * finished matches are ever removed. Idempotent.
+ */
+export async function purgeBotProfiles(
+  pool: NonNullable<Parameters<typeof deletePlayerData>[0]>,
+  botIds: string[],
+): Promise<number> {
+  let purged = 0;
+  for (const botId of botIds) {
+    try {
+      await deletePlayerData(pool, botId);
+      purged += 1;
+    } catch (error) {
+      // a single stuck row must never block boot
+      console.warn("[gdpr] bot profile purge failed:", botId, error);
+    }
+  }
+  return purged;
+}

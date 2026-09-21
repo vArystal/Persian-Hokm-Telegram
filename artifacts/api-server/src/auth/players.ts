@@ -110,7 +110,8 @@ export class PlayerStore {
     return profile;
   }
 
-  /** Create a memory-only bot profile (never persisted, never rewarded). */
+  /** Create a runtime bot profile (isBot flag is derived from the bot- id on
+   * every load, so persisted bot rows can never pollute leaderboards). */
   createBot(displayName: string): Player {
     const id = `bot-${Date.now()}-${randomBytes(4).toString("hex")}`;
     const bot = freshProfile(id, displayName, `bot_${randomBytes(3).toString("hex")}`);
@@ -130,7 +131,10 @@ export class PlayerStore {
     if (cached) return cached;
     const persisted = await findProfile(playerId);
     if (!persisted) return null;
-    const player: Player = { ...this.normalizeCounters(persisted), isGuest: playerId.startsWith("guest-"), createdAt: "" };
+    // bot-* rows are persisted at settlement but the flag is runtime-only —
+    // always derive it from the id so restored bots can never leak onto
+    // leaderboards (they'd re-enter as "fake data" after every restart).
+    const player: Player = { ...this.normalizeCounters(persisted), isGuest: playerId.startsWith("guest-"), isBot: playerId.startsWith("bot-"), createdAt: "" };
     this.players.set(playerId, player);
     return player;
   }

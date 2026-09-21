@@ -2468,6 +2468,22 @@ checkpoint("friends-room lobby: private rooms, codes, deep links, host controls,
     const p34d = await loginGuest("مهمان چهارم");
     if (p34a?.token && p34b?.token && p34c?.token && p34d?.token) ok("phase-34 players minted");
     else fail("phase-34 player mint", "guest login failed");
+    // bots and fake data must NEVER pollute any board (2026-09-21 fix:
+    // persisted bot seats leaked onto the ladder after restarts)
+    {
+      let leaked = [];
+      for (const period of ["all", "daily", "weekly", "monthly"]) {
+        const board = await api(`/rankings?period=${period}`, { token: p34a.token });
+        if (board.status !== 200) continue;
+        leaked = leaked.concat(
+          (board.data ?? []).filter(
+            (entry) => String(entry.playerId ?? "").startsWith("bot-") || String(entry.player ?? "").startsWith("ربات"),
+          ),
+        );
+      }
+      if (leaked.length === 0) ok("ladder boards contain no bot seats");
+      else fail("ladder boards contain no bot seats", `${leaked.length} bot entries leaked: ${leaked[0]?.playerId}`);
+    }
     // period boards exist and are well-formed
     for (const period of ["all", "daily", "weekly", "monthly"]) {
       const board = await api(`/rankings?period=${period}`, { token: p34a.token });
