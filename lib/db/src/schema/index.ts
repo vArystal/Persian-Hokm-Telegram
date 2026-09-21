@@ -94,6 +94,24 @@ export const gameRooms = pgTable("game_rooms", {
   maxPlayers: integer("max_players").notNull().default(4),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  // --- Friends-room rewrite (2026-09-21) ------------------------------------
+  /** FRIENDS (browsable lobby room) | QUICK_MATCH | RANKED (queue-internal). */
+  roomType: text("room_type").notNull().default("FRIENDS"),
+  /** PUBLIC = listed in the Friends Rooms browser; PRIVATE = code/link only. */
+  visibility: text("visibility").notNull().default("PUBLIC"),
+  /** Cryptographically random deep-link token (null for queue rooms). */
+  joinToken: text("join_token"),
+  /** Optional short description shown on room cards. */
+  description: text("description").notNull().default(""),
+  /** Last genuine user action; drives waiting/empty expiry. */
+  lastActivityAt: timestamp("last_activity_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Lifecycle deadline (waiting expiry / finished-room close). */
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  /** HOST | INACTIVITY_TIMEOUT | EMPTY_TIMEOUT | FINISHED_TIMEOUT | ADMIN. */
+  closeReason: text("close_reason"),
 });
 
 export const roomMembers = pgTable(

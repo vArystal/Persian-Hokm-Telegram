@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Response } from "express";
+import { randomBytes as cryptoRandomBytes } from "node:crypto";
 import {
   deleteRoom,
   countReferralsByReferrer,
@@ -161,7 +162,22 @@ import {
   GetAdminAnalyticsResponse,
   ExportMyDataResponse,
   DeleteMyAccountResponse,
+  JoinRoomByCodeBody,
+  JoinRoomByCodeResponse,
+  JoinRoomByTokenParams,
+  JoinRoomByTokenResponse,
+  GetRoomInviteParams,
+  GetRoomInviteResponse,
+  CloseRoomParams,
+  CloseRoomResponse,
+  TransferRoomHostParams,
+  TransferRoomHostBody,
+  TransferRoomHostResponse,
+  KickRoomMemberParams,
+  KickRoomMemberBody,
+  KickRoomMemberResponse,
 } from "@workspace/api-zod";
+import { adminNotify } from "../lib/adminlog";
 import {
   awardTournamentPoints,
   currentSeason,
@@ -317,6 +333,26 @@ type Room = {
     connected: boolean;
     isBot?: boolean;
   }>;
+  // --- Friends-room lobby rewrite (2026-09-21) ----------------------------
+  /** FRIENDS = browsable lobby room; QUICK_MATCH/RANKED are queue-internal. */
+  roomType: "FRIENDS" | "QUICK_MATCH" | "RANKED";
+  /** PUBLIC = listed in the Friends Rooms browser; PRIVATE = code/link only. */
+  visibility: "PUBLIC" | "PRIVATE";
+  /** Cryptographically random deep-link token (FRIENDS rooms only). */
+  joinToken: string | null;
+  /** Short public description (moderated). */
+  description: string;
+  /** Last genuine user action — drives waiting/empty expiry (spec §21). */
+  lastActivityAt: string;
+  /** Lifecycle deadline: finished-room close or waiting expiry (ISO). */
+  expiresAt: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  closedAt: string | null;
+  /** HOST | INACTIVITY_TIMEOUT | EMPTY_TIMEOUT | FINISHED_TIMEOUT | ADMIN. */
+  closeReason: string | null;
+  /** Transient (never persisted): when the waiting room's host went offline. */
+  hostOfflineSince?: string | null;
 };
 
 type DailyRewardState = {
@@ -381,6 +417,193 @@ const pushActivity = (text: string) => {
 };
 
 const roomCode = () => Math.random().toString(36).slice(2, 8).toUpperCase();
+
+// --- Friends-room lobby rewrite (2026-09-21) --------------------------------
+//
+// Configurable lifecycle (spec §20): production defaults, overridable via env
+// so tests can shrink them. Never hard-coded into the frontend.
+const ROOM_WAITING_EXPIRY_MS = Number(process.env.ROOM_WAITING_EXPIRY_MS ?? 30 * 60_000);
+const ROOM_EMPTY_EXPIRY_MS = Number(process.env.ROOM_EMPTY_EXPIRY_MS ?? 5 * 60_000);
+const ROOM_FINISHED_CLOSE_MS = Number(process.env.ROOM_FINISHED_CLOSE_MS ?? 10 * 60_000);
+const ROOM_HOST_GRACE_MS = Number(process.env.ROOM_HOST_GRACE_MS ?? 90_000);
+const ROOM_MAX_ACTIVE_PER_HOST = Number(process.env.ROOM_MAX_ACTIVE_PER_HOST ?? 5);
+
+/** Unambiguous alphabet for human-typed codes (no O/0, I/1, L — spec §8). */
+const ROOM_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const roomCodeUnambiguous = () => {
+  let code = "";
+  const bytes = cryptoRandomBytes(6);
+  for (let index = 0; index < 6; index += 1) {
+    code += ROOM_CODE_ALPHABET[bytes[index] % ROOM_CODE_ALPHABET.length];
+  }
+  return code;
+};
+
+/** Cryptographically random deep-link token (never derived from ids). */
+const roomJoinToken = () => cryptoRandomBytes(24).toString("hex");
+
+const WAITING_STATUSES = ["در انتظار", "آماده‌ی شروع"];
+
+/** A room can accept new players only while pre-game, open and not full. */
+function roomJoinable(room: Room): boolean {
+  return (
+    room.roomType === "FRIENDS" &&
+    !room.closedAt &&
+    WAITING_STATUSES.includes(room.status) &&
+    room.members.length < room.maxPlayers
+  );
+}
+
+const roomNotExpired = (room: Room) =>
+  !room.expiresAt || new Date(room.expiresAt).getTime() > Date.now();
+
+/** Lobby browser list: public FRIENDS rooms in a joinable family only (spec §29). */
+function roomBrowseable(room: Room): boolean {
+  return (
+    room.roomType === "FRIENDS" &&
+    room.visibility === "PUBLIC" &&
+    !room.closedAt &&
+    roomNotExpired(room) &&
+    WAITING_STATUSES.includes(room.status)
+  );
+}
+
+/** Deep-link builder: bot username comes from getMe (never hard-coded). */
+let botUsernameCache: string | null | undefined;
+async function getBotUsername(): Promise<string | null> {
+  if (botUsernameCache !== undefined) return botUsernameCache;
+  const override = process.env.TELEGRAM_BOT_USERNAME?.trim();
+  if (override) {
+    botUsernameCache = override;
+    return override;
+  }
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) {
+    botUsernameCache = null;
+    return null;
+  }
+  try {
+    const response = await fetch(`https://api.telegram.org/bot${token}/getMe`);
+    const payload = (await response.json()) as { ok?: boolean; result?: { username?: string } };
+    botUsernameCache = payload.ok ? payload.result?.username ?? null : null;
+  } catch {
+    botUsernameCache = null;
+  }
+  return botUsernameCache;
+}
+
+/** Build the Telegram Mini App deep link for a private/public room token. */
+async function roomDeepLink(token: string): Promise<string> {
+  const username = await getBotUsername();
+  return username ? `https://t.me/${username}?startapp=room_${token}` : "";
+}
+
+/**
+ * Structured audit (DB audit_logs — authoritative) + async Telegram admin
+ * notification (decorated, best-effort). Room operations never fail because
+ * the admin channel is down (spec §57). Returns the correlation id.
+ */
+async function roomAudit(
+  action: string,
+  opts: {
+    actorId?: string;
+    actorName?: string;
+    room?: Room;
+    gameId?: string;
+    title: string;
+    icon?: "success" | "info" | "warning" | "error" | "security";
+    level?: "ERROR" | "WARNING" | "INFO" | "DEBUG";
+    meta?: Record<string, unknown>;
+  },
+): Promise<string> {
+  const correlationId = `req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  const meta = {
+    roomName: opts.room?.name,
+    roomType: opts.room?.roomType,
+    visibility: opts.room?.visibility,
+    status: opts.room?.status,
+    code: opts.room?.code,
+    actorName: opts.actorName,
+    gameId: opts.gameId,
+    ...opts.meta,
+  };
+  await audit(opts.actorId ?? "system", action, "room", opts.room?.id ?? "", meta);
+  adminNotify({
+    action,
+    title: opts.title,
+    icon: opts.icon ?? "info",
+    level: opts.level ?? "INFO",
+    userName: opts.actorName,
+    userId: opts.actorId,
+    roomName: opts.room?.name,
+    roomIdShort: opts.room?.id,
+    gameId: opts.gameId,
+    correlationId,
+    lines: Object.entries(meta)
+      .filter(([key, value]) => !["roomName", "roomType", "actorName"].includes(key) && value !== undefined && value !== null)
+      .map(([key, value]) => [key, String(value).slice(0, 200)] as [string, string]),
+  });
+  return correlationId;
+}
+
+/** Close + remove a room permanently (host close, expiry, finished cap). */
+async function closeAndRemoveRoom(room: Room, reason: string, actorId?: string, actorName?: string) {
+  room.status = "بسته";
+  room.closedAt = new Date().toISOString();
+  room.closeReason = reason;
+  room.expiresAt = new Date().toISOString();
+  const memberIds = room.members.map((member) => member.playerId);
+  rooms = rooms.filter((item) => item.id !== room.id);
+  cancelAllTimers(room.id);
+  removeMatch(room.id);
+  await persistRoom(room); // persist the closed state, then delete the operational row
+  await deleteRoom(room.id);
+  await roomAudit("room.closed", {
+    actorId,
+    actorName,
+    room,
+    title: reason === "HOST" ? "ROOM CLOSED" : reason === "ADMIN" ? "ROOM CANCELLED" : "ROOM EXPIRED",
+    icon: reason === "HOST" ? "success" : "warning",
+    meta: { reason, action: "CLOSE_ROOM", members: memberIds.length },
+  });
+  for (const memberId of memberIds) {
+    if (memberId.startsWith("bot-")) continue;
+    await notify(memberId, "room.closed", `میز «${room.name}» بسته شد`, reason === "HOST" ? "میزبان میز را بست." : "این میز به‌دلیل عدم فعالیت بسته شد.");
+  }
+}
+
+/** Shared seat-assignment for the three join paths (id / code / deep link). */
+async function seatPlayerInRoom(room: Room, player: Player, source: "id" | "code" | "link"): Promise<Room> {
+  if (room.members.some((member) => member.playerId === player.id)) {
+    return room; // duplicate join is idempotent (spec §26)
+  }
+  const takenSeats = new Set(room.members.map((member) => member.seat));
+  let seat = 0;
+  while (takenSeats.has(seat)) seat += 1;
+  room.members.push({
+    playerId: player.id,
+    displayName: player.displayName,
+    seat,
+    ready: false,
+    connected: isOnline(player.id),
+  });
+  room.players = room.members.length;
+  if (room.players === room.maxPlayers) room.status = "آماده‌ی شروع";
+  room.lastActivityAt = new Date().toISOString();
+  room.expiresAt = null;
+  await persistRoom(room);
+  pushActivity(`${player.displayName} به «${room.name}» پیوست`);
+  broadcastRoom(room.id, () => roomSnapshot(room));
+  await roomAudit("room.player_joined", {
+    actorId: player.id,
+    actorName: player.displayName,
+    room,
+    title: "PLAYER JOINED",
+    icon: "success",
+    meta: { source, players: room.players, capacity: room.maxPlayers },
+  });
+  return room;
+}
 
 const todayKey = () => new Date().toISOString().slice(0, 10);
 const PERSIAN_DIGITS = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷"];
@@ -474,8 +697,25 @@ export async function hydratePersistentState() {
         const room = rooms.find((item) => item.id === match.id);
         if (room) {
           room.status = "پایان بازی";
+          room.finishedAt = new Date().toISOString();
+          room.lastActivityAt = room.finishedAt;
+          // Finished rooms become non-joinable immediately and are force-
+          // closed after the configurable post-match window (spec §17/§20).
+          room.expiresAt = new Date(Date.now() + ROOM_FINISHED_CLOSE_MS).toISOString();
           await persistRoom(room);
           broadcastRoom(room.id, () => roomSnapshot(room));
+          await roomAudit("match.finished", {
+            room,
+            gameId: room.id,
+            title: "MATCH FINISHED",
+            icon: "success",
+            meta: {
+              winner: match.matchWinner ?? "",
+              scoreBlue: match.handsWon?.blue ?? 0,
+              scoreRed: match.handsWon?.red ?? 0,
+              closeAfterMs: ROOM_FINISHED_CLOSE_MS,
+            },
+          });
         }
       })();
     },
@@ -716,87 +956,407 @@ router.get("/lobby/summary", requireAuth, (_req, res) => {
 
 // --- Rooms ---------------------------------------------------------------
 
-router.get("/rooms", requireAuth, (_req, res) => {
-  res.json(ListRoomsResponse.parse(rooms.map(roomSnapshot)));
+router.get("/rooms", requireAuth, (req, res) => {
+  const request = req as AuthedRequest;
+  const mine = request.query["mine"] === "true" || request.query["mine"] === "1";
+  const visible = rooms.filter((room) => {
+    if (roomBrowseable(room)) return true;
+    // mine=true also surfaces every room the caller belongs to (any
+    // visibility/status) so hosts can return to private tables and seated
+    // players can re-enter their live matches.
+    return mine && room.members.some((member) => member.playerId === request.player!.id) && !room.closedAt;
+  });
+  res.json(ListRoomsResponse.parse(visible.map(roomSnapshot)));
 });
 
-router.post("/rooms", requireAuth, rateLimit({ name: "rooms.create", message: "میزی زیاد ساختی؛ کمی صبر کن." }), async (req, res) => {
-  const request = req as AuthedRequest;
-  const input = CreateRoomBody.parse(req.body);
-  const player = request.player!;
-  const room: Room = {
-    id: `room-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    code: roomCode(),
-    name: input.name,
-    mode: input.mode,
-    stake: input.stake,
-    host: player.displayName,
-    hostPlayerId: player.id,
-    players: 1,
-    maxPlayers: 4,
-    status: "در انتظار",
-    createdAt: new Date().toISOString(),
-    botFill: null,
-    botFillCooldownUntil: null,
-    members: [
-      { playerId: player.id, displayName: player.displayName, seat: 0, ready: false, connected: true },
-    ],
-  };
-  rooms.unshift(room);
-  await persistRoom(room);
-  player.roomsCreated = (player.roomsCreated ?? 0) + 1;
-  await playerStore.persist(player);
-  pushActivity(`میز «${room.name}» ساخته شد`);
-  res.status(201).json(CreateRoomResponse.parse(roomSnapshot(room)));
-});
+router.post(
+  "/rooms",
+  requireAuth,
+  rateLimit({ name: "rooms.create", message: "میزی زیاد ساختی؛ کمی صبر کن." }),
+  async (req, res) => {
+    const request = req as AuthedRequest;
+    const input = CreateRoomBody.parse(req.body);
+    const player = request.player!;
+
+    // Room names follow the same moderation policy as player names: severe
+    // terms are rejected, mild ones masked (spec §72/§73).
+    const nameModeration = moderateText(input.name);
+    if (nameModeration.blocked) {
+      res.status(400).json({ error: "این نام میز مجاز نیست؛ نام دیگری انتخاب کن." });
+      return;
+    }
+    const descriptionModeration = moderateText(input.description ?? "");
+    if (descriptionModeration.blocked) {
+      res.status(400).json({ error: "توضیح میز مجاز نیست." });
+      return;
+    }
+
+    // Configurable creation limits (spec §46) + in-flight duplicate guard so
+    // a double-tapped Create button cannot mint two rooms (spec §71).
+    const activeMine = rooms.filter(
+      (room) => room.hostPlayerId === player.id && !room.closedAt && WAITING_STATUSES.includes(room.status),
+    ).length;
+    if (activeMine >= ROOM_MAX_ACTIVE_PER_HOST) {
+      res.status(400).json({ error: "فعلاً این‌همند میز فعال داری؛ اول یکی را ببند یا شروع کن." });
+      return;
+    }
+    if (roomCreateInFlight.has(player.id)) {
+      res.status(400).json({ error: "میز در حال ساخته‌شدن است؛ کمی صبر کن." });
+      return;
+    }
+    roomCreateInFlight.add(player.id);
+    try {
+      let code = roomCodeUnambiguous();
+      while (rooms.some((room) => room.code === code)) code = roomCodeUnambiguous();
+      const now = new Date().toISOString();
+      const room: Room = {
+        id: `room-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        code,
+        name: nameModeration.text.trim(),
+        mode: input.mode,
+        stake: input.stake,
+        host: player.displayName,
+        hostPlayerId: player.id,
+        players: 1,
+        maxPlayers: 4,
+        status: "در انتظار",
+        createdAt: now,
+        botFill: null,
+        botFillCooldownUntil: null,
+        members: [
+          { playerId: player.id, displayName: player.displayName, seat: 0, ready: false, connected: true },
+        ],
+        roomType: "FRIENDS",
+        visibility: input.visibility,
+        joinToken: roomJoinToken(),
+        description: descriptionModeration.text.trim().slice(0, 120),
+        lastActivityAt: now,
+        expiresAt: new Date(Date.now() + ROOM_WAITING_EXPIRY_MS).toISOString(),
+        startedAt: null,
+        finishedAt: null,
+        closedAt: null,
+        closeReason: null,
+      };
+      rooms.unshift(room);
+      await persistRoom(room);
+      player.roomsCreated = (player.roomsCreated ?? 0) + 1;
+      await playerStore.persist(player);
+      pushActivity(`میز «${room.name}» ساخته شد`);
+      await roomAudit("room.created", {
+        actorId: player.id,
+        actorName: player.displayName,
+        room,
+        title: "ROOM CREATED",
+        icon: "success",
+        meta: { capacity: room.maxPlayers, entryFee: room.stake },
+      });
+      res.status(201).json(CreateRoomResponse.parse(roomSnapshot(room)));
+    } finally {
+      roomCreateInFlight.delete(player.id);
+    }
+  },
+);
+
+/** Per-player in-flight create guard (idempotency, spec §71). */
+const roomCreateInFlight = new Set<string>();
 
 router.get("/rooms/:roomId", requireAuth, (req, res) => {
+  const request = req as AuthedRequest;
   const params = GetRoomParams.parse(req.params);
   const room = rooms.find((item) => item.id === params.roomId);
-  if (!room) {
-    res.status(404).json({ error: "Room not found" });
+  if (!room || room.closedAt) {
+    res.status(404).json({ error: "این میز دیگر در دسترس نیست." });
+    return;
+  }
+  const isMember = room.members.some((member) => member.playerId === request.player!.id);
+  // Queue rooms (quick/ranked) and PRIVATE friends rooms are members-only —
+  // outsiders never receive private room metadata (spec §39/§14).
+  if (!isMember && (room.roomType !== "FRIENDS" || room.visibility === "PRIVATE")) {
+    res.status(404).json({ error: "این میز دیگر در دسترس نیست." });
     return;
   }
   res.json(GetRoomResponse.parse(roomSnapshot(room)));
 });
 
-router.post("/rooms/:roomId/join", requireAuth, async (req, res) => {
-  const request = req as AuthedRequest;
-  const params = JoinRoomParams.parse(req.params);
-  const room = rooms.find((item) => item.id === params.roomId);
-  if (!room) {
-    res.status(404).json({ error: "Room not found" });
-    return;
-  }
-  const player = request.player!;
-  if (room.members.some((member) => member.playerId === player.id)) {
+router.post(
+  "/rooms/:roomId/join",
+  requireAuth,
+  rateLimit({ name: "rooms.join", message: "زیاد تند می‌پیزی؛ کمی صبر کن." }),
+  async (req, res) => {
+    const request = req as AuthedRequest;
+    const params = JoinRoomParams.parse(req.params);
+    const room = rooms.find((item) => item.id === params.roomId);
+    if (!room || room.closedAt) {
+      res.status(404).json({ error: "این میز دیگر در دسترس نیست." });
+      return;
+    }
+    const player = request.player!;
+    if (room.members.some((member) => member.playerId === player.id)) {
+      res.json(JoinRoomResponse.parse(roomSnapshot(room))); // idempotent rejoin (§26)
+      return;
+    }
+    if (!roomJoinable(room)) {
+      res.status(400).json({ error: "Room is full or already started" });
+      return;
+    }
+    if (room.stake > 0 && player.coins < room.stake) {
+      res.status(400).json({ error: "سکه کافی برای شرط این میز نداری." });
+      return;
+    }
+    await seatPlayerInRoom(room, player, "id");
     res.json(JoinRoomResponse.parse(roomSnapshot(room)));
+  },
+);
+
+/** POST /rooms/join-by-code — human-typed private-room code (spec §31). */
+router.post(
+  "/rooms/join-by-code",
+  requireAuth,
+  rateLimit({ name: "rooms.join_by_code", message: "زیاد تند کد امتحان می‌کنی؛ کمی صبر کن." }),
+  async (req, res) => {
+    const request = req as AuthedRequest;
+    const body = JoinRoomByCodeBody.parse(req.body);
+    const player = request.player!;
+    const code = body.code.trim().toUpperCase();
+    const room = rooms.find((item) => item.code.toUpperCase() === code);
+    if (!room || room.roomType !== "FRIENDS" || room.closedAt || !roomNotExpired(room)) {
+      // Generic message: never confirm whether a code matches someone's
+      // private room (anti-enumeration, spec §34).
+      await roomAudit("room.invalid_code", {
+        actorId: player.id,
+        actorName: player.displayName,
+        title: "INVALID ROOM CODE",
+        icon: "security",
+        level: "WARNING",
+        meta: { attemptedCodeLength: code.length },
+      });
+      res.status(404).json({ error: "میزی با این کد پیدا نشد یا دیگر در دسترس نیست." });
+      return;
+    }
+    if (room.members.some((member) => member.playerId === player.id)) {
+      res.json(JoinRoomByCodeResponse.parse(roomSnapshot(room)));
+      return;
+    }
+    if (!roomJoinable(room)) {
+      res.status(400).json({ error: "این میز پُر است یا بازی‌اش شروع شده." });
+      return;
+    }
+    if (room.stake > 0 && player.coins < room.stake) {
+      res.status(400).json({ error: "سکه کافی برای شرط این میز نداری." });
+      return;
+    }
+    await seatPlayerInRoom(room, player, "code");
+    await roomAudit("room.code_used", {
+      actorId: player.id,
+      actorName: player.displayName,
+      room,
+      title: "ROOM CODE USED",
+      icon: "info",
+      meta: { source: "code" },
+    });
+    res.json(JoinRoomByCodeResponse.parse(roomSnapshot(room)));
+  },
+);
+
+/** POST /rooms/join-by-token/:token — Telegram deep-link join (spec §6/§32). */
+router.post(
+  "/rooms/join-by-token/:token",
+  requireAuth,
+  rateLimit({ name: "rooms.lookup", message: "زیاد تند دنبال میز می‌گردی؛ کمی صبر کن." }),
+  async (req, res) => {
+    const request = req as AuthedRequest;
+    const params = JoinRoomByTokenParams.parse(req.params);
+    const player = request.player!;
+    const room = rooms.find((item) => item.joinToken === params.token);
+    if (
+      !room ||
+      room.roomType !== "FRIENDS" ||
+      room.closedAt ||
+      !roomNotExpired(room) ||
+      room.status === "پایان بازی"
+    ) {
+      await roomAudit("room.invalid_code", {
+        actorId: player.id,
+        actorName: player.displayName,
+        title: "DEEP LINK REJECTED",
+        icon: "security",
+        level: "WARNING",
+        meta: { source: "link" },
+      });
+      res.status(404).json({ error: "این دعوت دیگر معتبر نیست؛ ممکن است میز بسته یا پُر شده باشد." });
+      return;
+    }
+    if (!room.members.some((member) => member.playerId === player.id) && !roomJoinable(room)) {
+      res.status(400).json({ error: "این میز پُر است یا بازی‌اش شروع شده." });
+      return;
+    }
+    if (room.stake > 0 && player.coins < room.stake) {
+      res.status(400).json({ error: "سکه کافی برای شرط این میز نداری." });
+      return;
+    }
+    await seatPlayerInRoom(room, player, "link");
+    await roomAudit("room.code_used", {
+      actorId: player.id,
+      actorName: player.displayName,
+      room,
+      title: "DEEP-LINK JOIN",
+      icon: "success",
+      meta: { source: "link" },
+    });
+    res.json(JoinRoomByTokenResponse.parse(roomSnapshot(room)));
+  },
+);
+
+/** GET /rooms/:roomId/invite — share credentials for members only (spec §38/§39). */
+router.get("/rooms/:roomId/invite", requireAuth, rateLimit({ name: "rooms.lookup", message: "زیاد تند دنبال میز می‌گردی؛ کمی صبر کن." }), async (req, res) => {
+  const request = req as AuthedRequest;
+  const params = GetRoomInviteParams.parse(req.params);
+  const room = rooms.find((item) => item.id === params.roomId);
+  if (!room || room.closedAt || room.roomType !== "FRIENDS") {
+    res.status(404).json({ error: "این میز دیگر در دسترس نیست." });
     return;
   }
-  if (room.status === "در حال بازی" || room.players >= room.maxPlayers) {
-    res.status(400).json({ error: "Room is full or already started" });
+  if (!room.members.some((member) => member.playerId === request.player!.id)) {
+    res.status(404).json({ error: "این میز دیگر در دسترس نیست." });
     return;
   }
-  if (room.stake > 0 && player.coins < room.stake) {
-    res.status(400).json({ error: "سکه کافی برای شرط این میز نداری." });
+  const link = room.joinToken ? await roomDeepLink(room.joinToken) : "";
+  res.json(GetRoomInviteResponse.parse({
+    code: room.code,
+    joinToken: room.joinToken ?? "",
+    link,
+    visibility: room.visibility,
+    roomType: room.roomType,
+    name: room.name,
+  }));
+});
+
+/** POST /rooms/:roomId/close — host closes the room (spec §68). */
+router.post("/rooms/:roomId/close", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const params = CloseRoomParams.parse(req.params);
+  const room = rooms.find((item) => item.id === params.roomId);
+  if (!room || room.closedAt) {
+    res.status(404).json({ error: "این میز دیگر در دسترس نیست." });
     return;
   }
-  const takenSeats = new Set(room.members.map((member) => member.seat));
-  let seat = 0;
-  while (takenSeats.has(seat)) seat += 1;
-  room.members.push({
-    playerId: player.id,
-    displayName: player.displayName,
-    seat,
-    ready: false,
-    connected: isOnline(player.id),
-  });
-  room.players = room.members.length;
-  if (room.players === room.maxPlayers) room.status = "آماده‌ی شروع";
-  await persistRoom(room);
-  pushActivity(`${player.displayName} به «${room.name}» پیوست`);
+  if (room.hostPlayerId !== request.player!.id) {
+    await roomAudit("room.access_denied", {
+      actorId: request.player!.id,
+      actorName: request.player!.displayName,
+      room,
+      title: "UNAUTHORIZED ROOM ACTION",
+      icon: "security",
+      level: "WARNING",
+      meta: { attempted: "CLOSE_ROOM" },
+    });
+    res.status(403).json({ error: "فقط میزبان می‌تواند میز را ببندد." });
+    return;
+  }
+  if (room.status === "در حال بازی") {
+    res.status(400).json({ error: "بازی در جریان است؛ تا پایان دست نمی‌توانی میز را ببندی." });
+    return;
+  }
+  await closeAndRemoveRoom(room, "HOST", request.player!.id, request.player!.displayName);
   broadcastRoom(room.id, () => roomSnapshot(room));
-  res.json(JoinRoomResponse.parse(roomSnapshot(room)));
+  res.json(CloseRoomResponse.parse(roomSnapshot(room)));
+});
+
+/** POST /rooms/:roomId/transfer-host — deterministic ownership handover (spec §23/§24). */
+router.post("/rooms/:roomId/transfer-host", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const params = TransferRoomHostParams.parse(req.params);
+  const body = TransferRoomHostBody.parse(req.body);
+  const room = rooms.find((item) => item.id === params.roomId);
+  if (!room || room.closedAt) {
+    res.status(404).json({ error: "این میز دیگر در دسترس نیست." });
+    return;
+  }
+  if (room.hostPlayerId !== request.player!.id) {
+    await roomAudit("room.access_denied", {
+      actorId: request.player!.id,
+      actorName: request.player!.displayName,
+      room,
+      title: "UNAUTHORIZED ROOM ACTION",
+      icon: "security",
+      level: "WARNING",
+      meta: { attempted: "TRANSFER_HOST" },
+    });
+    res.status(403).json({ error: "فقط میزبان می‌تواند میزبانی را واگذار کند." });
+    return;
+  }
+  const target = room.members.find((member) => member.playerId === body.playerId);
+  if (!target || target.playerId === request.player!.id) {
+    res.status(400).json({ error: "این بازیکن در این میز نیست." });
+    return;
+  }
+  room.hostPlayerId = target.playerId;
+  room.host = target.displayName;
+  room.lastActivityAt = new Date().toISOString();
+  await persistRoom(room);
+  broadcastRoom(room.id, () => roomSnapshot(room));
+  await roomAudit("room.host_changed", {
+    actorId: request.player!.id,
+    actorName: request.player!.displayName,
+    room,
+    title: "HOST CHANGED",
+    icon: "info",
+    meta: { newHostId: target.playerId, newHostName: target.displayName, source: "manual" },
+  });
+  res.json(TransferRoomHostResponse.parse(roomSnapshot(room)));
+});
+
+/** POST /rooms/:roomId/kick — host removes a player before the match (spec §23). */
+router.post("/rooms/:roomId/kick", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const params = KickRoomMemberParams.parse(req.params);
+  const body = KickRoomMemberBody.parse(req.body);
+  const room = rooms.find((item) => item.id === params.roomId);
+  if (!room || room.closedAt) {
+    res.status(404).json({ error: "این میز دیگر در دسترس نیست." });
+    return;
+  }
+  if (room.hostPlayerId !== request.player!.id) {
+    await roomAudit("room.access_denied", {
+      actorId: request.player!.id,
+      actorName: request.player!.displayName,
+      room,
+      title: "UNAUTHORIZED ROOM ACTION",
+      icon: "security",
+      level: "WARNING",
+      meta: { attempted: "KICK_MEMBER" },
+    });
+    res.status(403).json({ error: "فقط میزبان می‌تواند بازیکن بیرون کند." });
+    return;
+  }
+  if (room.status === "در حال بازی") {
+    res.status(400).json({ error: "بازی شروع شده؛ نمی‌توانی کسی را بیرون کنی." });
+    return;
+  }
+  const memberIndex = room.members.findIndex((item) => item.playerId === body.playerId);
+  if (memberIndex === -1 || body.playerId === request.player!.id) {
+    res.status(400).json({ error: "این بازیکن در این میز نیست." });
+    return;
+  }
+  const [kicked] = room.members.splice(memberIndex, 1);
+  await removeRoomMember(room.id, kicked.playerId);
+  room.members.forEach((member, index) => { member.seat = index; });
+  room.players = room.members.length;
+  if (room.status === "آماده‌ی شروع" && room.players < room.maxPlayers) room.status = "در انتظار";
+  room.lastActivityAt = new Date().toISOString();
+  room.members.forEach((member) => { member.ready = false; });
+  await persistRoom(room);
+  broadcastRoom(room.id, () => roomSnapshot(room));
+  await notify(kicked.playerId, "room.kicked", `از میز «${room.name}» بیرون گذاشته شدی`, "میزبان این میز تو را حذف کرد.");
+  await roomAudit("room.player_kicked", {
+    actorId: request.player!.id,
+    actorName: request.player!.displayName,
+    room,
+    title: "PLAYER KICKED",
+    icon: "warning",
+    meta: { kickedId: kicked.playerId, kickedName: kicked.displayName },
+  });
+  res.json(KickRoomMemberResponse.parse(roomSnapshot(room)));
 });
 
 router.post("/rooms/:roomId/ready", requireAuth, async (req, res) => {
@@ -872,12 +1432,23 @@ async function startRoomMatch(room: Room): Promise<void> {
   }
   putMatch(match);
   armTurnTimer(match);
-  room.botFill = null;
-  room.botFillCooldownUntil = null;
+  room.startedAt = new Date().toISOString();
+  room.lastActivityAt = room.startedAt;
+  room.expiresAt = null;
+  room.hostOfflineSince = null;
   await persistRoom(room);
   pushActivity(`میز «${room.name}» شروع شد`);
   broadcastRoom(room.id, () => roomSnapshot(room));
   broadcastMatch(match);
+  await roomAudit("match.started", {
+    actorId: room.hostPlayerId,
+    actorName: room.host,
+    room,
+    gameId: room.id,
+    title: "MATCH STARTED",
+    icon: "success",
+    meta: { mode: room.mode, stake: room.stake, visibility: room.visibility, players: room.players },
+  });
 }
 
 router.post("/rooms/:roomId/start", requireAuth, async (req, res) => {
@@ -930,9 +1501,13 @@ router.post("/rooms/:roomId/leave", requireAuth, async (req, res) => {
   await removeRoomMember(room.id, leaving.playerId);
   room.members.forEach((member, index) => { member.seat = index; });
   room.players = room.members.length;
+  room.lastActivityAt = new Date().toISOString();
+  const hostTransferred =
+    room.hostPlayerId === leaving.playerId && room.members.length > 0;
   if (room.hostPlayerId === leaving.playerId) {
     room.hostPlayerId = room.members[0]?.playerId ?? "";
     room.host = room.members[0]?.displayName ?? "بدون میزبان";
+    room.hostOfflineSince = null;
   }
   if (room.status !== "در حال بازی") {
     room.status = "در انتظار";
@@ -943,11 +1518,45 @@ router.post("/rooms/:roomId/leave", requireAuth, async (req, res) => {
     cancelAllTimers(room.id);
     removeMatch(room.id);
     await deleteRoom(room.id);
+    await roomAudit("room.player_left", {
+      actorId: request.player!.id,
+      actorName: request.player!.displayName,
+      room,
+      title: "PLAYER LEFT",
+      icon: "info",
+      meta: { reason: "empty", source: "leave" },
+    });
+    await roomAudit("room.closed", {
+      actorId: request.player!.id,
+      actorName: request.player!.displayName,
+      room,
+      title: "ROOM CLOSED",
+      icon: "info",
+      meta: { reason: "EMPTY", source: "leave" },
+    });
     res.json({ ok: true });
     return;
   }
   await persistRoom(room);
   broadcastRoom(room.id, () => roomSnapshot(room));
+  await roomAudit("room.player_left", {
+    actorId: request.player!.id,
+    actorName: request.player!.displayName,
+    room,
+    title: "PLAYER LEFT",
+    icon: "info",
+    meta: { source: "leave" },
+  });
+  if (hostTransferred) {
+    await roomAudit("room.host_changed", {
+      actorId: leaving.playerId,
+      actorName: leaving.displayName,
+      room,
+      title: "HOST CHANGED",
+      icon: "warning",
+      meta: { newHostId: room.hostPlayerId, newHostName: room.host, source: "leave" },
+    });
+  }
   res.json(GetRoomResponse.parse(roomSnapshot(room)));
 });
 
@@ -1056,6 +1665,63 @@ async function botMaintenanceTick() {
     removeMatch(room.id);
     await deleteRoom(room.id);
     logger.info({ roomId: room.id, name: room.name }, "Collected finished room nobody is watching");
+  }
+  // (4) friends-room lifecycle (2026-09-21 rewrite): host-disconnect
+  // handover, waiting/empty inactivity expiry, and the finished-room hard
+  // close. Configurable via ROOM_* env; same sweep process, no duplicate
+  // cleanup systems (spec §22).
+  for (const room of [...rooms]) {
+    if (room.roomType !== "FRIENDS" || room.closedAt) continue;
+    // (4a) finished hard cap: a finished room must not stay joinable or
+    // listed forever (spec §17) — force close once the post-match window
+    // has elapsed, even if someone still has the page open.
+    if (room.status === "پایان بازی") {
+      if (room.expiresAt && now >= new Date(room.expiresAt).getTime()) {
+        await closeAndRemoveRoom(room, "FINISHED_TIMEOUT");
+      }
+      continue;
+    }
+    if (!WAITING_STATUSES.includes(room.status)) continue;
+    // (4b) deterministic host-disconnect rule (spec §24): after the grace
+    // period with the host gone, hand the room to the earliest-joined
+    // online human; if nobody is around, the inactivity expiry below closes it.
+    const hostOnline = isOnline(room.hostPlayerId);
+    if (hostOnline) {
+      room.hostOfflineSince = null;
+    } else if (!room.hostOfflineSince) {
+      room.hostOfflineSince = new Date().toISOString();
+    } else if (now - new Date(room.hostOfflineSince).getTime() >= ROOM_HOST_GRACE_MS) {
+      const heir = room.members.find(
+        (member) => member.playerId !== room.hostPlayerId && !member.isBot && isOnline(member.playerId),
+      );
+      if (heir) {
+        const previousHostId = room.hostPlayerId;
+        room.hostPlayerId = heir.playerId;
+        room.host = heir.displayName;
+        room.hostOfflineSince = null;
+        await persistRoom(room);
+        broadcastRoom(room.id, () => roomSnapshot(room));
+        await roomAudit("room.host_changed", {
+          actorId: "system",
+          room,
+          title: "HOST CHANGED",
+          icon: "warning",
+          meta: { previousHostId, newHostId: heir.playerId, newHostName: heir.displayName, source: "disconnect" },
+        });
+        pushActivity(`میزبانی «${room.name}» به ${heir.displayName} واگذار شد`);
+      }
+    }
+    // (4c) empty-room expiry (spec §20: 5 minutes default).
+    if (room.members.length === 0) {
+      if (now - new Date(room.lastActivityAt).getTime() >= ROOM_EMPTY_EXPIRY_MS) {
+        await closeAndRemoveRoom(room, "EMPTY_TIMEOUT");
+      }
+      continue;
+    }
+    // (4d) waiting-room inactivity expiry (spec §20: 30 minutes default).
+    if (now - new Date(room.lastActivityAt).getTime() >= ROOM_WAITING_EXPIRY_MS) {
+      await closeAndRemoveRoom(room, "INACTIVITY_TIMEOUT");
+    }
   }
 }
 
@@ -2055,6 +2721,16 @@ async function tryQuickMatch() {
       maxPlayers: 4,
       status: "در حال بازی",
       createdAt: new Date().toISOString(),
+      roomType: batch.every((entry) => entry.ranked) ? "RANKED" : "QUICK_MATCH",
+      visibility: "PUBLIC",
+      joinToken: null, // queue rooms are never deep-link joinable (spec §4)
+      description: "",
+      lastActivityAt: new Date().toISOString(),
+      expiresAt: null,
+      startedAt: new Date().toISOString(),
+      finishedAt: null,
+      closedAt: null,
+      closeReason: null,
       // Phase 23: partnered players in the same batch are seated across
       // from each other (seats 0+2 blue / 1+3 red) so "یار" pairs share a team.
       members: seatBatchForPartnerships(batch.map((entry) => entry.playerId)).map((playerId, seat) => ({
@@ -2682,8 +3358,19 @@ router.post("/shop/stars/purchase", requireAuth, async (req, res) => {
 
 // --- Helper used by the Telegram bot ---------------------------------------
 
+/** Bot-side deep-link resolver: enough info to greet an invited player. */
+export function describeRoomByToken(token: string): { name: string; code: string; open: boolean } | null {
+  const room = rooms.find((item) => item.joinToken === token);
+  if (!room || room.closedAt || room.roomType !== "FRIENDS") return null;
+  return {
+    name: room.name,
+    code: room.code,
+    open: WAITING_STATUSES.includes(room.status) && room.members.length < room.maxPlayers,
+  };
+}
+
 export function describeOpenRooms(): string {
-  const open = rooms.filter((room) => room.status === "در انتظار" || room.status === "آماده‌ی شروع");
+  const open = rooms.filter((room) => roomBrowseable(room));
   if (open.length === 0) return "فعلاً اتاق بازی خالی نیست؛ با «بازی سریع» یک میز تازه بساز.";
   return open
     .slice(0, 5)

@@ -314,6 +314,29 @@ export interface LobbySummary {
   recentActivity: LobbySummaryRecentActivityItem[];
 }
 
+/**
+ * FRIENDS rooms are the only manually browsable lobby rooms.
+ */
+export type RoomRoomType = typeof RoomRoomType[keyof typeof RoomRoomType];
+
+
+export const RoomRoomType = {
+  FRIENDS: 'FRIENDS',
+  QUICK_MATCH: 'QUICK_MATCH',
+  RANKED: 'RANKED',
+} as const;
+
+/**
+ * PUBLIC rooms are listed in the Friends Rooms browser; PRIVATE rooms only joinable via code/deep link.
+ */
+export type RoomVisibility = typeof RoomVisibility[keyof typeof RoomVisibility];
+
+
+export const RoomVisibility = {
+  PUBLIC: 'PUBLIC',
+  PRIVATE: 'PRIVATE',
+} as const;
+
 export type RoomBotFillVotes = {[key: string]: boolean};
 
 /**
@@ -346,6 +369,22 @@ export interface Room {
   maxPlayers: number;
   status: string;
   createdAt: string;
+  /** FRIENDS rooms are the only manually browsable lobby rooms. */
+  roomType?: RoomRoomType;
+  /** PUBLIC rooms are listed in the Friends Rooms browser; PRIVATE rooms only joinable via code/deep link. */
+  visibility?: RoomVisibility;
+  description?: string;
+  lastActivityAt?: string;
+  /** @nullable */
+  expiresAt?: string | null;
+  /** @nullable */
+  startedAt?: string | null;
+  /** @nullable */
+  finishedAt?: string | null;
+  /** @nullable */
+  closedAt?: string | null;
+  /** @nullable */
+  closeReason?: string | null;
   /**
      * Live bot-fill proposal (null = none). Fills only when every seated player approves.
      * @nullable
@@ -364,12 +403,55 @@ export interface RoomReadyInput {
   ready: boolean;
 }
 
+/**
+ * PRIVATE rooms never appear in the public browser; joined only via code or Telegram deep link.
+ */
+export type RoomInputVisibility = typeof RoomInputVisibility[keyof typeof RoomInputVisibility];
+
+
+export const RoomInputVisibility = {
+  PUBLIC: 'PUBLIC',
+  PRIVATE: 'PRIVATE',
+} as const;
+
 export interface RoomInput {
-  /** @minLength 1 */
+  /**
+     * @minLength 1
+     * @maxLength 40
+     */
   name: string;
   mode: string;
   /** @minimum 0 */
   stake: number;
+  /** PRIVATE rooms never appear in the public browser; joined only via code or Telegram deep link. */
+  visibility?: RoomInputVisibility;
+  /** @maxLength 120 */
+  description?: string;
+}
+
+export interface JoinRoomByCodeBody {
+  /**
+     * @minLength 4
+     * @maxLength 12
+     */
+  code: string;
+}
+
+export interface TransferRoomHostBody {
+  playerId: string;
+}
+
+export interface KickRoomMemberBody {
+  playerId: string;
+}
+
+export interface RoomInvite {
+  code: string;
+  joinToken: string;
+  link: string;
+  visibility: string;
+  roomType: string;
+  name: string;
 }
 
 export interface RankingEntry {
@@ -1122,6 +1204,13 @@ export type AcceptPartnerInvitation200 = {
 
 export type DeclinePartnerInvitation200 = {
   ok: boolean;
+};
+
+export type ListRoomsParams = {
+/**
+ * When true, also includes every room the caller is a member of (any visibility or status), so hosts can find their private rooms.
+ */
+mine?: boolean;
 };
 
 export type CloseRoomAsAdmin200 = {

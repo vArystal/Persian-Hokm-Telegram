@@ -100,6 +100,24 @@ export type RoomSnapshot = {
   botFill: { proposedAt: string; votes: Record<string, boolean> } | null;
   botFillCooldownUntil: string | null;
   members: RoomMemberSnapshot[];
+  // --- Friends-room lobby rewrite (2026-09-21) ----------------------------
+  /** FRIENDS | QUICK_MATCH | RANKED. */
+  roomType: "FRIENDS" | "QUICK_MATCH" | "RANKED";
+  /** PUBLIC = browsable; PRIVATE = code/deep-link only. */
+  visibility: "PUBLIC" | "PRIVATE";
+  /** Deep-link token (FRIENDS rooms only). */
+  joinToken: string | null;
+  /** Short public description. */
+  description: string;
+  /** Last genuine user action (ISO). */
+  lastActivityAt: string;
+  /** Lifecycle deadline (ISO, null = none yet). */
+  expiresAt: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  closedAt: string | null;
+  /** HOST | INACTIVITY_TIMEOUT | EMPTY_TIMEOUT | FINISHED_TIMEOUT | ADMIN. */
+  closeReason: string | null;
 };
 
 let database: DbModule | null = null;
@@ -571,6 +589,16 @@ export async function hydrateRooms<T extends RoomSnapshot>(fallback: T[]): Promi
           maxPlayers: room.maxPlayers,
           status: room.status,
           createdAt: room.createdAt.toISOString(),
+          roomType: (room.roomType ?? "FRIENDS") as "FRIENDS" | "QUICK_MATCH" | "RANKED",
+          visibility: (room.visibility ?? "PUBLIC") as "PUBLIC" | "PRIVATE",
+          joinToken: room.joinToken ?? null,
+          description: room.description ?? "",
+          lastActivityAt: (room.lastActivityAt ?? room.updatedAt).toISOString(),
+          expiresAt: room.expiresAt ? room.expiresAt.toISOString() : null,
+          startedAt: room.startedAt ? room.startedAt.toISOString() : null,
+          finishedAt: room.finishedAt ? room.finishedAt.toISOString() : null,
+          closedAt: room.closedAt ? room.closedAt.toISOString() : null,
+          closeReason: room.closeReason ?? null,
           // bot-fill proposals never survive a restart; keep the Room shape valid
           botFill: null,
           botFillCooldownUntil: null,
@@ -610,6 +638,16 @@ export async function saveRoom(room: RoomSnapshot) {
         maxPlayers: room.maxPlayers,
         createdAt: new Date(room.createdAt),
         updatedAt: new Date(),
+        roomType: room.roomType ?? "FRIENDS",
+        visibility: room.visibility ?? "PUBLIC",
+        joinToken: room.joinToken ?? null,
+        description: room.description ?? "",
+        lastActivityAt: new Date(room.lastActivityAt ?? room.createdAt),
+        expiresAt: room.expiresAt ? new Date(room.expiresAt) : null,
+        startedAt: room.startedAt ? new Date(room.startedAt) : null,
+        finishedAt: room.finishedAt ? new Date(room.finishedAt) : null,
+        closedAt: room.closedAt ? new Date(room.closedAt) : null,
+        closeReason: room.closeReason ?? null,
       })
       .onConflictDoUpdate({
         target: database.gameRooms.id,
@@ -622,6 +660,16 @@ export async function saveRoom(room: RoomSnapshot) {
           status: room.status,
           maxPlayers: room.maxPlayers,
           updatedAt: new Date(),
+          roomType: room.roomType ?? "FRIENDS",
+          visibility: room.visibility ?? "PUBLIC",
+          joinToken: room.joinToken ?? null,
+          description: room.description ?? "",
+          lastActivityAt: new Date(room.lastActivityAt ?? room.createdAt),
+          expiresAt: room.expiresAt ? new Date(room.expiresAt) : null,
+          startedAt: room.startedAt ? new Date(room.startedAt) : null,
+          finishedAt: room.finishedAt ? new Date(room.finishedAt) : null,
+          closedAt: room.closedAt ? new Date(room.closedAt) : null,
+          closeReason: room.closeReason ?? null,
         },
       });
     for (const member of room.members) {

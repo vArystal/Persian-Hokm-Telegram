@@ -7,6 +7,8 @@
  */
 import type { RoomBotFill } from './roomBotFill';
 import type { RoomMember } from './roomMember';
+import type { RoomRoomType } from './roomRoomType';
+import type { RoomVisibility } from './roomVisibility';
 
 export interface Room {
   id: string;
@@ -20,6 +22,22 @@ export interface Room {
   maxPlayers: number;
   status: string;
   createdAt: string;
+  /** FRIENDS rooms are the only manually browsable lobby rooms. */
+  roomType?: RoomRoomType;
+  /** PUBLIC rooms are listed in the Friends Rooms browser; PRIVATE rooms only joinable via code/deep link. */
+  visibility?: RoomVisibility;
+  description?: string;
+  lastActivityAt?: string;
+  /** @nullable */
+  expiresAt?: string | null;
+  /** @nullable */
+  startedAt?: string | null;
+  /** @nullable */
+  finishedAt?: string | null;
+  /** @nullable */
+  closedAt?: string | null;
+  /** @nullable */
+  closeReason?: string | null;
   /**
      * Live bot-fill proposal (null = none). Fills only when every seated player approves.
      * @nullable

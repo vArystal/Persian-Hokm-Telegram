@@ -54,7 +54,10 @@ import type {
   InvitePartner200,
   InvitePartnerInput,
   JoinQuickMatchBody,
+  JoinRoomByCodeBody,
+  KickRoomMemberBody,
   LeaveClan200,
+  ListRoomsParams,
   LobbySummary,
   MarkAllNotificationsRead200,
   MatchHistoryResponse,
@@ -79,6 +82,7 @@ import type {
   ReportResolutionInput,
   Room,
   RoomInput,
+  RoomInvite,
   RoomReadyInput,
   SeasonPass,
   SeasonPassClaimBody,
@@ -94,6 +98,7 @@ import type {
   TelegramAuthInput,
   TournamentView,
   TransactionEntry,
+  TransferRoomHostBody,
   TrumpInput,
   UnbanPlayer200,
   UpdateProfileBody,
@@ -2281,6 +2286,83 @@ export const useLeaveClan = <TError = ErrorType<unknown>,
       return useMutation(getLeaveClanMutationOptions(options));
     }
 
+export const getGetRoomInviteUrl = (roomId: string,) => {
+
+
+
+
+  return `/api/rooms/${roomId}/invite`
+}
+
+/**
+ * @summary Get the shareable invite credentials (code + deep link) for a room — members only
+ */
+export const getRoomInvite = async (roomId: string, options?: Parameters<typeof customFetch>[1]): Promise<RoomInvite> => {
+
+  return customFetch<RoomInvite>(getGetRoomInviteUrl(roomId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRoomInviteQueryKey = (roomId: string,) => {
+    return [
+    `/api/rooms/${roomId}/invite`
+    ] as const;
+    }
+
+
+export const getGetRoomInviteQueryOptions = <TData = Awaited<ReturnType<typeof getRoomInvite>>, TError = ErrorType<ErrorResponse>>(roomId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRoomInvite>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRoomInviteQueryKey(roomId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRoomInvite>>> = ({ signal }) => getRoomInvite(roomId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: roomId !== null && roomId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRoomInvite>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetRoomInviteQueryResult = NonNullable<Awaited<ReturnType<typeof getRoomInvite>>>
+export type GetRoomInviteQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Get the shareable invite credentials (code + deep link) for a room — members only
+ */
+
+export function useGetRoomInvite<TData = Awaited<ReturnType<typeof getRoomInvite>>, TError = ErrorType<ErrorResponse>>(
+ roomId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRoomInvite>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetRoomInviteQueryOptions(roomId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getInviteFriendToRoomUrl = (roomId: string,) => {
 
 
@@ -3907,20 +3989,27 @@ export function useGetLobbySummary<TData = Awaited<ReturnType<typeof getLobbySum
 
 
 
-export const getListRoomsUrl = () => {
+export const getListRoomsUrl = (params?: ListRoomsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/rooms`
+  return stringifiedParams.length > 0 ? `/api/rooms?${stringifiedParams}` : `/api/rooms`
 }
 
 /**
- * @summary List open rooms
+ * @summary List public Friends Rooms (optionally include the caller's own rooms)
  */
-export const listRooms = async ( options?: Parameters<typeof customFetch>[1]): Promise<Room[]> => {
+export const listRooms = async (params?: ListRoomsParams, options?: Parameters<typeof customFetch>[1]): Promise<Room[]> => {
 
-  return customFetch<Room[]>(getListRoomsUrl(),
+  return customFetch<Room[]>(getListRoomsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -3933,23 +4022,23 @@ export const listRooms = async ( options?: Parameters<typeof customFetch>[1]): P
 
 
 
-export const getListRoomsQueryKey = () => {
+export const getListRoomsQueryKey = (params?: ListRoomsParams,) => {
     return [
-    `/api/rooms`
+    `/api/rooms`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListRoomsQueryOptions = <TData = Awaited<ReturnType<typeof listRooms>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRooms>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListRoomsQueryOptions = <TData = Awaited<ReturnType<typeof listRooms>>, TError = ErrorType<unknown>>(params?: ListRoomsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRooms>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListRoomsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getListRoomsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRooms>>> = ({ signal }) => listRooms({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRooms>>> = ({ signal }) => listRooms(params, { signal, ...requestOptions });
 
 
 
@@ -3963,15 +4052,15 @@ export type ListRoomsQueryError = ErrorType<unknown>
 
 
 /**
- * @summary List open rooms
+ * @summary List public Friends Rooms (optionally include the caller's own rooms)
  */
 
 export function useListRooms<TData = Awaited<ReturnType<typeof listRooms>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRooms>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+ params?: ListRoomsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRooms>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getListRoomsQueryOptions(options)
+  const queryOptions = getListRoomsQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
@@ -4201,6 +4290,363 @@ export const useJoinRoom = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getJoinRoomMutationOptions(options));
+    }
+
+export const getJoinRoomByCodeUrl = () => {
+
+
+
+
+  return `/api/rooms/join-by-code`
+}
+
+/**
+ * @summary Join a room by its human-typed access code (server-validated; generic errors prevent enumeration)
+ */
+export const joinRoomByCode = async (joinRoomByCodeBody: JoinRoomByCodeBody, options?: Parameters<typeof customFetch>[1]): Promise<Room> => {
+
+  return customFetch<Room>(getJoinRoomByCodeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(joinRoomByCodeBody)
+  }
+);}
+
+
+
+
+
+export const getJoinRoomByCodeMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinRoomByCode>>, TError,{data: BodyType<JoinRoomByCodeBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof joinRoomByCode>>, TError,{data: BodyType<JoinRoomByCodeBody>}, TContext> => {
+
+const mutationKey = ['joinRoomByCode'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof joinRoomByCode>>, {data: BodyType<JoinRoomByCodeBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  joinRoomByCode(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type JoinRoomByCodeMutationResult = NonNullable<Awaited<ReturnType<typeof joinRoomByCode>>>
+    export type JoinRoomByCodeMutationBody = BodyType<JoinRoomByCodeBody>
+    export type JoinRoomByCodeMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Join a room by its human-typed access code (server-validated; generic errors prevent enumeration)
+ */
+export const useJoinRoomByCode = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinRoomByCode>>, TError,{data: BodyType<JoinRoomByCodeBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof joinRoomByCode>>,
+        TError,
+        {data: BodyType<JoinRoomByCodeBody>},
+        TContext
+      > => {
+      return useMutation(getJoinRoomByCodeMutationOptions(options));
+    }
+
+export const getJoinRoomByTokenUrl = (token: string,) => {
+
+
+
+
+  return `/api/rooms/join-by-token/${token}`
+}
+
+/**
+ * @summary Resolve a Telegram deep-link room token and join the room directly after authentication
+ */
+export const joinRoomByToken = async (token: string, options?: Parameters<typeof customFetch>[1]): Promise<Room> => {
+
+  return customFetch<Room>(getJoinRoomByTokenUrl(token),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getJoinRoomByTokenMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinRoomByToken>>, TError,{token: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof joinRoomByToken>>, TError,{token: string}, TContext> => {
+
+const mutationKey = ['joinRoomByToken'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof joinRoomByToken>>, {token: string}> = (props) => {
+          const {token} = props ?? {};
+
+          return  joinRoomByToken(token,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type JoinRoomByTokenMutationResult = NonNullable<Awaited<ReturnType<typeof joinRoomByToken>>>
+
+    export type JoinRoomByTokenMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Resolve a Telegram deep-link room token and join the room directly after authentication
+ */
+export const useJoinRoomByToken = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinRoomByToken>>, TError,{token: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof joinRoomByToken>>,
+        TError,
+        {token: string},
+        TContext
+      > => {
+      return useMutation(getJoinRoomByTokenMutationOptions(options));
+    }
+
+export const getCloseRoomUrl = (roomId: string,) => {
+
+
+
+
+  return `/api/rooms/${roomId}/close`
+}
+
+/**
+ * @summary Close the room (host only). Players are returned to the lobby; the room becomes unjoinable.
+ */
+export const closeRoom = async (roomId: string, options?: Parameters<typeof customFetch>[1]): Promise<Room> => {
+
+  return customFetch<Room>(getCloseRoomUrl(roomId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCloseRoomMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeRoom>>, TError,{roomId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof closeRoom>>, TError,{roomId: string}, TContext> => {
+
+const mutationKey = ['closeRoom'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof closeRoom>>, {roomId: string}> = (props) => {
+          const {roomId} = props ?? {};
+
+          return  closeRoom(roomId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CloseRoomMutationResult = NonNullable<Awaited<ReturnType<typeof closeRoom>>>
+
+    export type CloseRoomMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Close the room (host only). Players are returned to the lobby; the room becomes unjoinable.
+ */
+export const useCloseRoom = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeRoom>>, TError,{roomId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof closeRoom>>,
+        TError,
+        {roomId: string},
+        TContext
+      > => {
+      return useMutation(getCloseRoomMutationOptions(options));
+    }
+
+export const getTransferRoomHostUrl = (roomId: string,) => {
+
+
+
+
+  return `/api/rooms/${roomId}/transfer-host`
+}
+
+/**
+ * @summary Transfer room host ownership to another seated member (host only)
+ */
+export const transferRoomHost = async (roomId: string,
+    transferRoomHostBody: TransferRoomHostBody, options?: Parameters<typeof customFetch>[1]): Promise<Room> => {
+
+  return customFetch<Room>(getTransferRoomHostUrl(roomId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(transferRoomHostBody)
+  }
+);}
+
+
+
+
+
+export const getTransferRoomHostMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transferRoomHost>>, TError,{roomId: string;data: BodyType<TransferRoomHostBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof transferRoomHost>>, TError,{roomId: string;data: BodyType<TransferRoomHostBody>}, TContext> => {
+
+const mutationKey = ['transferRoomHost'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof transferRoomHost>>, {roomId: string;data: BodyType<TransferRoomHostBody>}> = (props) => {
+          const {roomId,data} = props ?? {};
+
+          return  transferRoomHost(roomId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TransferRoomHostMutationResult = NonNullable<Awaited<ReturnType<typeof transferRoomHost>>>
+    export type TransferRoomHostMutationBody = BodyType<TransferRoomHostBody>
+    export type TransferRoomHostMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Transfer room host ownership to another seated member (host only)
+ */
+export const useTransferRoomHost = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transferRoomHost>>, TError,{roomId: string;data: BodyType<TransferRoomHostBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof transferRoomHost>>,
+        TError,
+        {roomId: string;data: BodyType<TransferRoomHostBody>},
+        TContext
+      > => {
+      return useMutation(getTransferRoomHostMutationOptions(options));
+    }
+
+export const getKickRoomMemberUrl = (roomId: string,) => {
+
+
+
+
+  return `/api/rooms/${roomId}/kick`
+}
+
+/**
+ * @summary Remove a seated player from the room before the match starts (host only)
+ */
+export const kickRoomMember = async (roomId: string,
+    kickRoomMemberBody: KickRoomMemberBody, options?: Parameters<typeof customFetch>[1]): Promise<Room> => {
+
+  return customFetch<Room>(getKickRoomMemberUrl(roomId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(kickRoomMemberBody)
+  }
+);}
+
+
+
+
+
+export const getKickRoomMemberMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof kickRoomMember>>, TError,{roomId: string;data: BodyType<KickRoomMemberBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof kickRoomMember>>, TError,{roomId: string;data: BodyType<KickRoomMemberBody>}, TContext> => {
+
+const mutationKey = ['kickRoomMember'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof kickRoomMember>>, {roomId: string;data: BodyType<KickRoomMemberBody>}> = (props) => {
+          const {roomId,data} = props ?? {};
+
+          return  kickRoomMember(roomId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type KickRoomMemberMutationResult = NonNullable<Awaited<ReturnType<typeof kickRoomMember>>>
+    export type KickRoomMemberMutationBody = BodyType<KickRoomMemberBody>
+    export type KickRoomMemberMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Remove a seated player from the room before the match starts (host only)
+ */
+export const useKickRoomMember = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof kickRoomMember>>, TError,{roomId: string;data: BodyType<KickRoomMemberBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof kickRoomMember>>,
+        TError,
+        {roomId: string;data: BodyType<KickRoomMemberBody>},
+        TContext
+      > => {
+      return useMutation(getKickRoomMemberMutationOptions(options));
     }
 
 export const getSetRoomReadyUrl = (roomId: string,) => {

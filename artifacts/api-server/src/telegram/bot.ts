@@ -1,5 +1,5 @@
 import { logger } from "../lib/logger";
-import { describeOpenRooms } from "../routes/hokm";
+import { describeOpenRooms, describeRoomByToken } from "../routes/hokm";
 import { playerStore } from "../auth/players";
 import { VIP_DURATION_DAYS, grantVip, unlockPassPremium } from "../lib/seasonpass";
 
@@ -42,6 +42,7 @@ type TelegramApiResponse<T> = {
 type InlineButton = {
   text: string;
   callback_data?: string;
+  url?: string;
   web_app?: { url: string };
 };
 
@@ -58,6 +59,8 @@ export function startTelegramBot(options: {
   const apiUrl = `https://api.telegram.org/bot${options.token}`;
   let nextOffset = 0;
   let stopped = false;
+  /** Bot username from getMe — used to build room deep links (never hard-coded). */
+  let botUsername: string | undefined;
 
   const call = async <T>(
     method: string,
@@ -149,6 +152,33 @@ export function startTelegramBot(options: {
     const firstName = message.from?.first_name ?? "دوست حکم‌باز";
 
     if (command === "/start") {
+      // Deep link /start room_<token>: greet the invited player and hand
+      // them a startapp button that opens the Mini App directly inside the
+      // room (spec §32/§33 — no manual code entry when the link is valid).
+      const startArg = message.text.trim().split(/\s+/)[1];
+      if (startArg && startArg.startsWith("room_")) {
+        const roomToken = startArg.slice("room_".length);
+        const invite = describeRoomByToken(roomToken);
+        if (invite && invite.open) {
+          const keyboard: InlineKeyboard = botUsername
+            ? { inline_keyboard: [[{ text: "ورود به میز", url: `https://t.me/${botUsername}?startapp=room_${roomToken}` }]] }
+            : mainKeyboard();
+          await send(
+            message.chat.id,
+            botUsername
+              ? `به میز «${invite.name}» دعوت شده‌ای! دکمه‌ی زیر را بزن تا مستقیم وارد میز شوی.`
+              : `به میز «${invite.name}» دعوت شده‌ای! وارد میدان شو و با کد میز ${invite.code} بپیوند.`,
+            keyboard,
+          );
+          return;
+        }
+        await send(
+          message.chat.id,
+          "این دعوت دیگر معتبر نیست؛ ممکن است میز بسته، پُر یا شروع‌شده باشد. از صاحب میز دعوت تازه بگیر.",
+          mainKeyboard(),
+        );
+        return;
+      }
       await send(
         message.chat.id,
         `سلام ${firstName}؛ به میدان حکم خوش آمدی.\n\nیک میز سریع بساز، وارد اتاق‌های باز شو و برای شروع بازی دکمه‌ی زیر را بزن.`,
@@ -222,6 +252,7 @@ export function startTelegramBot(options: {
         ],
       });
       const me = await call<{ username?: string }>("getMe");
+      botUsername = me.username;
       logger.info(
         { username: me.username ?? "unknown" },
         "Telegram bot polling started",

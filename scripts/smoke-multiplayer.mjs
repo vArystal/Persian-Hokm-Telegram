@@ -2329,6 +2329,134 @@ var pass24A = null; // shared with Phase 25's GDPR export check (block scope)
   }
 }
 
+// --- friends-room lobby rewrite (2026-09-21): private rooms, unambiguous
+//     codes, deep links, host controls, close/expire lifecycle -------------
+checkpoint("friends-room lobby: private rooms, codes, deep links, host controls, lifecycle");
+{
+  const lobbyHost = await loginGuest(`میزبان خصوصی ${RUN}`);
+  const lobbyP2 = await loginGuest(`مهمان دو ${RUN}`);
+  const lobbyP3 = await loginGuest(`مهمان سه ${RUN}`);
+  const lobbyP4 = await loginGuest(`مهمان چهار ${RUN}`);
+  const lobbyP5 = await loginGuest(`مهمان پنج ${RUN}`);
+
+  // private create: visibility, unambiguous code, no token leak
+  const priv = await api("/rooms", {
+    method: "POST",
+    token: lobbyHost.token,
+    body: { name: `میز خصوصی ${RUN}`, mode: "classic", stake: 0, visibility: "PRIVATE", description: `دورهمی ${RUN}` },
+  });
+  if (priv.status === 201 && priv.data.visibility === "PRIVATE" && priv.data.roomType === "FRIENDS") ok("private friends room created");
+  else fail("private room create", JSON.stringify(priv.data).slice(0, 200));
+  if (/^[A-HJKMNP-Z2-9]{6}$/.test(priv.data.code)) ok(`unambiguous room code (${priv.data.code})`);
+  else fail("room code must use the unambiguous alphabet", priv.data.code);
+  if (!("joinToken" in priv.data)) ok("deep-link token never leaks into room responses");
+  else fail("joinToken must not be in Room payloads", String(priv.data.joinToken).slice(0, 12));
+  if (priv.data.description === `دورهمی ${RUN}` && priv.data.lastActivityAt && priv.data.expiresAt) ok("description + lifecycle fields on create");
+  else fail("created room missing description/activity/expiry", JSON.stringify(priv.data).slice(0, 120));
+
+  // public browser hides the private room; ?mine=true surfaces it to members
+  const pubList = await api("/rooms", { token: lobbyP5.token });
+  if (!pubList.data.some((item) => item.id === priv.data.id)) ok("private room hidden from the public browser");
+  else fail("private room must not be browsable", "found in GET /rooms");
+  const mineList = await api("/rooms?mine=true", { token: lobbyHost.token });
+  if (mineList.data.some((item) => item.id === priv.data.id)) ok("?mine=true surfaces own private room");
+  else fail("?mine=true must include own private room", "missing");
+
+  // non-members never see private room metadata
+  const peek = await api(`/rooms/${priv.data.id}`, { token: lobbyP5.token });
+  if (peek.status === 404) ok("private room 404s for non-members");
+  else fail("private room metadata must 404 for non-members", `got ${peek.status}`);
+
+  // join-by-code paths
+  const joinByCode = await api("/rooms/join-by-code", { method: "POST", token: lobbyP2.token, body: { code: priv.data.code } });
+  if (joinByCode.status === 200 && joinByCode.data.players === 2) ok("join-by-code seats the player");
+  else fail("join-by-code", `${joinByCode.status}: ${JSON.stringify(joinByCode.data).slice(0, 160)}`);
+  const wrongCode = await api("/rooms/join-by-code", { method: "POST", token: lobbyP5.token, body: { code: "ZZZZ99" } });
+  if (wrongCode.status === 404) ok("unknown code rejected with a generic 404");
+  else fail("unknown code should 404", `got ${wrongCode.status}`);
+
+  // invite credentials: members-only, never exposed to outsiders
+  const invite = await api(`/rooms/${priv.data.id}/invite`, { token: lobbyHost.token });
+  if (invite.status === 200 && invite.data.joinToken && invite.data.code === priv.data.code) ok("invite endpoint exposes code + token to members");
+  else fail("invite endpoint for member", `${invite.status}: ${JSON.stringify(invite.data).slice(0, 160)}`);
+  const inviteOutsider = await api(`/rooms/${priv.data.id}/invite`, { token: lobbyP5.token });
+  if (inviteOutsider.status === 404) ok("invite credentials 404 for outsiders");
+  else fail("invite must 404 for outsiders", `got ${inviteOutsider.status}`);
+  if (invite.data.link === "" || invite.data.link.includes("startapp=room_")) ok("deep link shape valid (startapp or empty without bot token)");
+  else fail("deep link shape", invite.data.link);
+
+  // deep-link token join + idempotent rejoin
+  const joinByToken = await api(`/rooms/join-by-token/${invite.data.joinToken}`, { method: "POST", token: lobbyP3.token });
+  if (joinByToken.status === 200 && joinByToken.data.players === 3) ok("deep-link token join works");
+  else fail("deep-link join", `${joinByToken.status}: ${JSON.stringify(joinByToken.data).slice(0, 160)}`);
+  const joinAgain = await api(`/rooms/join-by-token/${invite.data.joinToken}`, { method: "POST", token: lobbyP3.token });
+  if (joinAgain.status === 200 && joinAgain.data.players === 3) ok("duplicate token join is idempotent");
+  else fail("idempotent rejoin", `${joinAgain.status}: players ${joinAgain.data?.players}`);
+  const badToken = await api(`/rooms/join-by-token/${"f".repeat(48)}`, { method: "POST", token: lobbyP5.token });
+  if (badToken.status === 404) ok("invalid deep-link token rejected with 404");
+  else fail("invalid token should 404", `got ${badToken.status}`);
+
+  // host controls: transfer-host + kick, with authorization checks
+  const transfer = await api(`/rooms/${priv.data.id}/transfer-host`, { method: "POST", token: lobbyHost.token, body: { playerId: lobbyP2.player.id } });
+  if (transfer.status === 200 && transfer.data.hostPlayerId === lobbyP2.player.id) ok("host transfer works");
+  else fail("transfer-host", `${transfer.status}: ${JSON.stringify(transfer.data).slice(0, 160)}`);
+  const transferForbidden = await api(`/rooms/${priv.data.id}/transfer-host`, { method: "POST", token: lobbyP3.token, body: { playerId: lobbyP3.player.id } });
+  if (transferForbidden.status === 403) ok("non-host cannot transfer host");
+  else fail("transfer-host must be host-only", `got ${transferForbidden.status}`);
+  const kick = await api(`/rooms/${priv.data.id}/kick`, { method: "POST", token: lobbyP2.token, body: { playerId: lobbyP3.player.id } });
+  if (kick.status === 200 && kick.data.players === 2) ok("host kick removes the member");
+  else fail("kick member", `${kick.status}: ${JSON.stringify(kick.data).slice(0, 160)}`);
+  const kickForbidden = await api(`/rooms/${priv.data.id}/kick`, { method: "POST", token: lobbyHost.token, body: { playerId: lobbyP2.player.id } });
+  if (kickForbidden.status === 403) ok("non-host cannot kick");
+  else fail("kick must be host-only", `got ${kickForbidden.status}`);
+
+  // host close: room unjoinable afterwards, code dead
+  const close = await api(`/rooms/${priv.data.id}/close`, { method: "POST", token: lobbyP2.token });
+  if (close.status === 200 && close.data.closeReason === "HOST" && close.data.status === "بسته") ok("host closes the room");
+  else fail("host close", `${close.status}: ${JSON.stringify(close.data).slice(0, 160)}`);
+  const mineAfter = await api("/rooms?mine=true", { token: lobbyP2.token });
+  if (!mineAfter.data.some((item) => item.id === priv.data.id)) ok("closed room disappears from listings");
+  else fail("closed room must disappear", "still listed");
+  const joinClosed = await api("/rooms/join-by-code", { method: "POST", token: lobbyP5.token, body: { code: priv.data.code } });
+  if (joinClosed.status === 404) ok("closed room code no longer resolves");
+  else fail("closed room code should 404", `got ${joinClosed.status}`);
+
+  // public defaults + capacity rejection + cleanup
+  const full = await api("/rooms", { method: "POST", token: lobbyHost.token, body: { name: `میز پر ${RUN}`, mode: "classic", stake: 0 } });
+  if (full.status === 201 && full.data.visibility === "PUBLIC" && full.data.roomType === "FRIENDS") ok("room defaults to public friends room");
+  else fail("public default", JSON.stringify(full.data).slice(0, 160));
+  for (const guest of [lobbyP2, lobbyP3, lobbyP4]) {
+    const joined = await api(`/rooms/${full.data.id}/join`, { method: "POST", token: guest.token });
+    if (joined.status !== 200) fail("fill seat", `${joined.status}`);
+  }
+  const fifth = await api(`/rooms/${full.data.id}/join`, { method: "POST", token: lobbyP5.token });
+  if (fifth.status === 400) ok("fifth player rejected at capacity");
+  else fail("capacity guard", `got ${fifth.status}`);
+  const fullByCode = await api("/rooms/join-by-code", { method: "POST", token: lobbyP5.token, body: { code: full.data.code } });
+  if (fullByCode.status === 400) ok("full room code join rejected");
+  else fail("full room code join should 400", `got ${fullByCode.status}`);
+  for (const guest of [lobbyP2, lobbyP3, lobbyP4, lobbyHost]) {
+    const left = await api(`/rooms/${full.data.id}/leave`, { method: "POST", token: guest.token });
+    if (left.status !== 200) fail("cleanup leave", `${left.status}`);
+  }
+  const pubAfter = await api("/rooms", { token: lobbyHost.token });
+  if (!pubAfter.data.some((item) => item.id === full.data.id)) ok("friends room cleaned up after everyone left");
+  else fail("empty friends room must be deleted", "still listed");
+
+  // audit trail records the lobby rewrite actions
+  if (adminToken) {
+    const auditList = await api("/admin/audit", { token: adminToken });
+    const actions = new Set((auditList.data ?? []).map((entry) => entry.action));
+    const needed = ["room.created", "room.player_joined", "room.host_changed", "room.player_kicked", "room.closed"];
+    const missing = needed.filter((action) => !actions.has(action));
+    if (auditList.status === 200 && missing.length === 0) ok(`audit trail records lobby actions (${auditList.data.length} entries)`);
+    else if (auditList.status !== 200) fail("GET /admin/audit", String(auditList.status));
+    else fail("audit missing lobby actions", missing.join(","));
+  } else {
+    ok("lobby audit checks skipped (no admin env)");
+  }
+}
+
 }
 
 // ---------------------------------------------------------------------------

@@ -576,6 +576,25 @@ paths:
                 properties:
                   ok: { type: boolean }
   /rooms/{roomId}/invite:
+    get:
+      operationId: getRoomInvite
+      tags: [rooms]
+      summary: Get the shareable invite credentials (code + deep link) for a room — members only
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      responses:
+        "200":
+          description: Invite credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomInvite"
+        "404":
+          description: Room not found or caller is not a member
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
     post:
       operationId: inviteFriendToRoom
       tags: [social]
@@ -1002,7 +1021,13 @@ paths:
     get:
       operationId: listRooms
       tags: [rooms]
-      summary: List open rooms
+      summary: List public Friends Rooms (optionally include the caller's own rooms)
+      parameters:
+        - name: mine
+          in: query
+          required: false
+          schema: { type: boolean }
+          description: When true, also includes every room the caller is a member of (any visibility or status), so hosts can find their private rooms.
       responses:
         "200":
           description: Open rooms
@@ -1056,6 +1081,125 @@ paths:
       summary: Join an open room
       parameters:
         - $ref: "#/components/parameters/RoomId"
+      responses:
+        "200":
+          description: Updated room
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Room"
+        "404":
+          description: Room not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /rooms/join-by-code:
+    post:
+      operationId: joinRoomByCode
+      tags: [rooms]
+      summary: Join a room by its human-typed access code (server-validated; generic errors prevent enumeration)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JoinRoomByCodeBody"
+      responses:
+        "200":
+          description: Joined room
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Room"
+        "404":
+          description: No joinable room for that code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /rooms/join-by-token/{token}:
+    post:
+      operationId: joinRoomByToken
+      tags: [rooms]
+      summary: Resolve a Telegram deep-link room token and join the room directly after authentication
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Joined room
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Room"
+        "404":
+          description: Token invalid, expired, or room not joinable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /rooms/{roomId}/close:
+    post:
+      operationId: closeRoom
+      tags: [rooms]
+      summary: Close the room (host only). Players are returned to the lobby; the room becomes unjoinable.
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      responses:
+        "200":
+          description: Closed room
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Room"
+        "404":
+          description: Room not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /rooms/{roomId}/transfer-host:
+    post:
+      operationId: transferRoomHost
+      tags: [rooms]
+      summary: Transfer room host ownership to another seated member (host only)
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransferRoomHostBody"
+      responses:
+        "200":
+          description: Updated room
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Room"
+        "404":
+          description: Room not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /rooms/{roomId}/kick:
+    post:
+      operationId: kickRoomMember
+      tags: [rooms]
+      summary: Remove a seated player from the room before the match starts (host only)
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KickRoomMemberBody"
       responses:
         "200":
           description: Updated room
@@ -2039,6 +2183,21 @@ components:
         maxPlayers: { type: integer }
         status: { type: string }
         createdAt: { type: string }
+        roomType:
+          type: string
+          enum: [FRIENDS, QUICK_MATCH, RANKED]
+          description: FRIENDS rooms are the only manually browsable lobby rooms.
+        visibility:
+          type: string
+          enum: [PUBLIC, PRIVATE]
+          description: PUBLIC rooms are listed in the Friends Rooms browser; PRIVATE rooms only joinable via code/deep link.
+        description: { type: string }
+        lastActivityAt: { type: string }
+        expiresAt: { type: [string, "null"] }
+        startedAt: { type: [string, "null"] }
+        finishedAt: { type: [string, "null"] }
+        closedAt: { type: [string, "null"] }
+        closeReason: { type: [string, "null"] }
         botFill:
           type: [object, "null"]
           description: Live bot-fill proposal (null = none). Fills only when every seated player approves.
@@ -2078,9 +2237,40 @@ components:
       type: object
       required: [name, mode, stake]
       properties:
-        name: { type: string, minLength: 1 }
+        name: { type: string, minLength: 1, maxLength: 40 }
         mode: { type: string }
         stake: { type: integer, minimum: 0 }
+        visibility:
+          type: string
+          enum: [PUBLIC, PRIVATE]
+          default: PUBLIC
+          description: PRIVATE rooms never appear in the public browser; joined only via code or Telegram deep link.
+        description: { type: string, maxLength: 120 }
+    JoinRoomByCodeBody:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, minLength: 4, maxLength: 12 }
+    TransferRoomHostBody:
+      type: object
+      required: [playerId]
+      properties:
+        playerId: { type: string }
+    KickRoomMemberBody:
+      type: object
+      required: [playerId]
+      properties:
+        playerId: { type: string }
+    RoomInvite:
+      type: object
+      required: [code, joinToken, link, visibility, roomType, name]
+      properties:
+        code: { type: string }
+        joinToken: { type: string }
+        link: { type: string }
+        visibility: { type: string }
+        roomType: { type: string }
+        name: { type: string }
     RankingEntry:
       type: object
       required:

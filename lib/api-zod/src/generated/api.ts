@@ -719,6 +719,23 @@ export const LeaveClanResponse = zod.object({
 
 
 /**
+ * @summary Get the shareable invite credentials (code + deep link) for a room — members only
+ */
+export const GetRoomInviteParams = zod.object({
+  "roomId": zod.coerce.string()
+})
+
+export const GetRoomInviteResponse = zod.object({
+  "code": zod.string(),
+  "joinToken": zod.string(),
+  "link": zod.string(),
+  "visibility": zod.string(),
+  "roomType": zod.string(),
+  "name": zod.string()
+})
+
+
+/**
  * @summary Invite a friend to an open room (sends them a notification)
  */
 export const InviteFriendToRoomParams = zod.object({
@@ -1301,8 +1318,12 @@ export const GetLobbySummaryResponse = zod.object({
 
 
 /**
- * @summary List open rooms
+ * @summary List public Friends Rooms (optionally include the caller's own rooms)
  */
+export const ListRoomsQueryParams = zod.object({
+  "mine": zod.coerce.boolean().optional().describe('When true, also includes every room the caller is a member of (any visibility or status), so hosts can find their private rooms.')
+})
+
 export const ListRoomsResponseItem = zod.object({
   "id": zod.string(),
   "code": zod.string(),
@@ -1315,6 +1336,15 @@ export const ListRoomsResponseItem = zod.object({
   "maxPlayers": zod.number().int(),
   "status": zod.string(),
   "createdAt": zod.string(),
+  "roomType": zod.enum(['FRIENDS', 'QUICK_MATCH', 'RANKED']).optional().describe('FRIENDS rooms are the only manually browsable lobby rooms.'),
+  "visibility": zod.enum(['PUBLIC', 'PRIVATE']).optional().describe('PUBLIC rooms are listed in the Friends Rooms browser; PRIVATE rooms only joinable via code\/deep link.'),
+  "description": zod.string().optional(),
+  "lastActivityAt": zod.string().optional(),
+  "expiresAt": zod.string().nullish(),
+  "startedAt": zod.string().nullish(),
+  "finishedAt": zod.string().nullish(),
+  "closedAt": zod.string().nullish(),
+  "closeReason": zod.string().nullish(),
   "botFill": zod.object({
   "proposedAt": zod.string(),
   "votes": zod.record(zod.string(), zod.boolean())
@@ -1335,15 +1365,21 @@ export const ListRoomsResponse = zod.array(ListRoomsResponseItem)
 /**
  * @summary Create a new room
  */
+export const createRoomBodyNameMax = 40;
 
 export const createRoomBodyStakeMin = 0;
+
+export const createRoomBodyVisibilityDefault = `PUBLIC`;
+export const createRoomBodyDescriptionMax = 120;
 
 
 
 export const CreateRoomBody = zod.object({
-  "name": zod.string().min(1),
+  "name": zod.string().min(1).max(createRoomBodyNameMax),
   "mode": zod.string(),
-  "stake": zod.number().int().min(createRoomBodyStakeMin)
+  "stake": zod.number().int().min(createRoomBodyStakeMin),
+  "visibility": zod.enum(['PUBLIC', 'PRIVATE']).default(createRoomBodyVisibilityDefault).describe('PRIVATE rooms never appear in the public browser; joined only via code or Telegram deep link.'),
+  "description": zod.string().max(createRoomBodyDescriptionMax).optional()
 })
 
 export const CreateRoomResponse = zod.object({
@@ -1358,6 +1394,15 @@ export const CreateRoomResponse = zod.object({
   "maxPlayers": zod.number().int(),
   "status": zod.string(),
   "createdAt": zod.string(),
+  "roomType": zod.enum(['FRIENDS', 'QUICK_MATCH', 'RANKED']).optional().describe('FRIENDS rooms are the only manually browsable lobby rooms.'),
+  "visibility": zod.enum(['PUBLIC', 'PRIVATE']).optional().describe('PUBLIC rooms are listed in the Friends Rooms browser; PRIVATE rooms only joinable via code\/deep link.'),
+  "description": zod.string().optional(),
+  "lastActivityAt": zod.string().optional(),
+  "expiresAt": zod.string().nullish(),
+  "startedAt": zod.string().nullish(),
+  "finishedAt": zod.string().nullish(),
+  "closedAt": zod.string().nullish(),
+  "closeReason": zod.string().nullish(),
   "botFill": zod.object({
   "proposedAt": zod.string(),
   "votes": zod.record(zod.string(), zod.boolean())
@@ -1393,6 +1438,15 @@ export const GetRoomResponse = zod.object({
   "maxPlayers": zod.number().int(),
   "status": zod.string(),
   "createdAt": zod.string(),
+  "roomType": zod.enum(['FRIENDS', 'QUICK_MATCH', 'RANKED']).optional().describe('FRIENDS rooms are the only manually browsable lobby rooms.'),
+  "visibility": zod.enum(['PUBLIC', 'PRIVATE']).optional().describe('PUBLIC rooms are listed in the Friends Rooms browser; PRIVATE rooms only joinable via code\/deep link.'),
+  "description": zod.string().optional(),
+  "lastActivityAt": zod.string().optional(),
+  "expiresAt": zod.string().nullish(),
+  "startedAt": zod.string().nullish(),
+  "finishedAt": zod.string().nullish(),
+  "closedAt": zod.string().nullish(),
+  "closeReason": zod.string().nullish(),
   "botFill": zod.object({
   "proposedAt": zod.string(),
   "votes": zod.record(zod.string(), zod.boolean())
@@ -1428,6 +1482,248 @@ export const JoinRoomResponse = zod.object({
   "maxPlayers": zod.number().int(),
   "status": zod.string(),
   "createdAt": zod.string(),
+  "roomType": zod.enum(['FRIENDS', 'QUICK_MATCH', 'RANKED']).optional().describe('FRIENDS rooms are the only manually browsable lobby rooms.'),
+  "visibility": zod.enum(['PUBLIC', 'PRIVATE']).optional().describe('PUBLIC rooms are listed in the Friends Rooms browser; PRIVATE rooms only joinable via code\/deep link.'),
+  "description": zod.string().optional(),
+  "lastActivityAt": zod.string().optional(),
+  "expiresAt": zod.string().nullish(),
+  "startedAt": zod.string().nullish(),
+  "finishedAt": zod.string().nullish(),
+  "closedAt": zod.string().nullish(),
+  "closeReason": zod.string().nullish(),
+  "botFill": zod.object({
+  "proposedAt": zod.string(),
+  "votes": zod.record(zod.string(), zod.boolean())
+}).nullable().describe('Live bot-fill proposal (null = none). Fills only when every seated player approves.'),
+  "botFillCooldownUntil": zod.string().nullable(),
+  "members": zod.array(zod.object({
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "seat": zod.number().int(),
+  "ready": zod.boolean(),
+  "connected": zod.boolean(),
+  "isBot": zod.boolean().optional()
+}))
+})
+
+
+/**
+ * @summary Join a room by its human-typed access code (server-validated; generic errors prevent enumeration)
+ */
+export const joinRoomByCodeBodyCodeMin = 4;
+export const joinRoomByCodeBodyCodeMax = 12;
+
+
+
+export const JoinRoomByCodeBody = zod.object({
+  "code": zod.string().min(joinRoomByCodeBodyCodeMin).max(joinRoomByCodeBodyCodeMax)
+})
+
+export const JoinRoomByCodeResponse = zod.object({
+  "id": zod.string(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "mode": zod.string(),
+  "stake": zod.number().int(),
+  "host": zod.string(),
+  "hostPlayerId": zod.string(),
+  "players": zod.number().int(),
+  "maxPlayers": zod.number().int(),
+  "status": zod.string(),
+  "createdAt": zod.string(),
+  "roomType": zod.enum(['FRIENDS', 'QUICK_MATCH', 'RANKED']).optional().describe('FRIENDS rooms are the only manually browsable lobby rooms.'),
+  "visibility": zod.enum(['PUBLIC', 'PRIVATE']).optional().describe('PUBLIC rooms are listed in the Friends Rooms browser; PRIVATE rooms only joinable via code\/deep link.'),
+  "description": zod.string().optional(),
+  "lastActivityAt": zod.string().optional(),
+  "expiresAt": zod.string().nullish(),
+  "startedAt": zod.string().nullish(),
+  "finishedAt": zod.string().nullish(),
+  "closedAt": zod.string().nullish(),
+  "closeReason": zod.string().nullish(),
+  "botFill": zod.object({
+  "proposedAt": zod.string(),
+  "votes": zod.record(zod.string(), zod.boolean())
+}).nullable().describe('Live bot-fill proposal (null = none). Fills only when every seated player approves.'),
+  "botFillCooldownUntil": zod.string().nullable(),
+  "members": zod.array(zod.object({
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "seat": zod.number().int(),
+  "ready": zod.boolean(),
+  "connected": zod.boolean(),
+  "isBot": zod.boolean().optional()
+}))
+})
+
+
+/**
+ * @summary Resolve a Telegram deep-link room token and join the room directly after authentication
+ */
+export const JoinRoomByTokenParams = zod.object({
+  "token": zod.coerce.string()
+})
+
+export const JoinRoomByTokenResponse = zod.object({
+  "id": zod.string(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "mode": zod.string(),
+  "stake": zod.number().int(),
+  "host": zod.string(),
+  "hostPlayerId": zod.string(),
+  "players": zod.number().int(),
+  "maxPlayers": zod.number().int(),
+  "status": zod.string(),
+  "createdAt": zod.string(),
+  "roomType": zod.enum(['FRIENDS', 'QUICK_MATCH', 'RANKED']).optional().describe('FRIENDS rooms are the only manually browsable lobby rooms.'),
+  "visibility": zod.enum(['PUBLIC', 'PRIVATE']).optional().describe('PUBLIC rooms are listed in the Friends Rooms browser; PRIVATE rooms only joinable via code\/deep link.'),
+  "description": zod.string().optional(),
+  "lastActivityAt": zod.string().optional(),
+  "expiresAt": zod.string().nullish(),
+  "startedAt": zod.string().nullish(),
+  "finishedAt": zod.string().nullish(),
+  "closedAt": zod.string().nullish(),
+  "closeReason": zod.string().nullish(),
+  "botFill": zod.object({
+  "proposedAt": zod.string(),
+  "votes": zod.record(zod.string(), zod.boolean())
+}).nullable().describe('Live bot-fill proposal (null = none). Fills only when every seated player approves.'),
+  "botFillCooldownUntil": zod.string().nullable(),
+  "members": zod.array(zod.object({
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "seat": zod.number().int(),
+  "ready": zod.boolean(),
+  "connected": zod.boolean(),
+  "isBot": zod.boolean().optional()
+}))
+})
+
+
+/**
+ * @summary Close the room (host only). Players are returned to the lobby; the room becomes unjoinable.
+ */
+export const CloseRoomParams = zod.object({
+  "roomId": zod.coerce.string()
+})
+
+export const CloseRoomResponse = zod.object({
+  "id": zod.string(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "mode": zod.string(),
+  "stake": zod.number().int(),
+  "host": zod.string(),
+  "hostPlayerId": zod.string(),
+  "players": zod.number().int(),
+  "maxPlayers": zod.number().int(),
+  "status": zod.string(),
+  "createdAt": zod.string(),
+  "roomType": zod.enum(['FRIENDS', 'QUICK_MATCH', 'RANKED']).optional().describe('FRIENDS rooms are the only manually browsable lobby rooms.'),
+  "visibility": zod.enum(['PUBLIC', 'PRIVATE']).optional().describe('PUBLIC rooms are listed in the Friends Rooms browser; PRIVATE rooms only joinable via code\/deep link.'),
+  "description": zod.string().optional(),
+  "lastActivityAt": zod.string().optional(),
+  "expiresAt": zod.string().nullish(),
+  "startedAt": zod.string().nullish(),
+  "finishedAt": zod.string().nullish(),
+  "closedAt": zod.string().nullish(),
+  "closeReason": zod.string().nullish(),
+  "botFill": zod.object({
+  "proposedAt": zod.string(),
+  "votes": zod.record(zod.string(), zod.boolean())
+}).nullable().describe('Live bot-fill proposal (null = none). Fills only when every seated player approves.'),
+  "botFillCooldownUntil": zod.string().nullable(),
+  "members": zod.array(zod.object({
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "seat": zod.number().int(),
+  "ready": zod.boolean(),
+  "connected": zod.boolean(),
+  "isBot": zod.boolean().optional()
+}))
+})
+
+
+/**
+ * @summary Transfer room host ownership to another seated member (host only)
+ */
+export const TransferRoomHostParams = zod.object({
+  "roomId": zod.coerce.string()
+})
+
+export const TransferRoomHostBody = zod.object({
+  "playerId": zod.string()
+})
+
+export const TransferRoomHostResponse = zod.object({
+  "id": zod.string(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "mode": zod.string(),
+  "stake": zod.number().int(),
+  "host": zod.string(),
+  "hostPlayerId": zod.string(),
+  "players": zod.number().int(),
+  "maxPlayers": zod.number().int(),
+  "status": zod.string(),
+  "createdAt": zod.string(),
+  "roomType": zod.enum(['FRIENDS', 'QUICK_MATCH', 'RANKED']).optional().describe('FRIENDS rooms are the only manually browsable lobby rooms.'),
+  "visibility": zod.enum(['PUBLIC', 'PRIVATE']).optional().describe('PUBLIC rooms are listed in the Friends Rooms browser; PRIVATE rooms only joinable via code\/deep link.'),
+  "description": zod.string().optional(),
+  "lastActivityAt": zod.string().optional(),
+  "expiresAt": zod.string().nullish(),
+  "startedAt": zod.string().nullish(),
+  "finishedAt": zod.string().nullish(),
+  "closedAt": zod.string().nullish(),
+  "closeReason": zod.string().nullish(),
+  "botFill": zod.object({
+  "proposedAt": zod.string(),
+  "votes": zod.record(zod.string(), zod.boolean())
+}).nullable().describe('Live bot-fill proposal (null = none). Fills only when every seated player approves.'),
+  "botFillCooldownUntil": zod.string().nullable(),
+  "members": zod.array(zod.object({
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "seat": zod.number().int(),
+  "ready": zod.boolean(),
+  "connected": zod.boolean(),
+  "isBot": zod.boolean().optional()
+}))
+})
+
+
+/**
+ * @summary Remove a seated player from the room before the match starts (host only)
+ */
+export const KickRoomMemberParams = zod.object({
+  "roomId": zod.coerce.string()
+})
+
+export const KickRoomMemberBody = zod.object({
+  "playerId": zod.string()
+})
+
+export const KickRoomMemberResponse = zod.object({
+  "id": zod.string(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "mode": zod.string(),
+  "stake": zod.number().int(),
+  "host": zod.string(),
+  "hostPlayerId": zod.string(),
+  "players": zod.number().int(),
+  "maxPlayers": zod.number().int(),
+  "status": zod.string(),
+  "createdAt": zod.string(),
+  "roomType": zod.enum(['FRIENDS', 'QUICK_MATCH', 'RANKED']).optional().describe('FRIENDS rooms are the only manually browsable lobby rooms.'),
+  "visibility": zod.enum(['PUBLIC', 'PRIVATE']).optional().describe('PUBLIC rooms are listed in the Friends Rooms browser; PRIVATE rooms only joinable via code\/deep link.'),
+  "description": zod.string().optional(),
+  "lastActivityAt": zod.string().optional(),
+  "expiresAt": zod.string().nullish(),
+  "startedAt": zod.string().nullish(),
+  "finishedAt": zod.string().nullish(),
+  "closedAt": zod.string().nullish(),
+  "closeReason": zod.string().nullish(),
   "botFill": zod.object({
   "proposedAt": zod.string(),
   "votes": zod.record(zod.string(), zod.boolean())
@@ -1467,6 +1763,15 @@ export const SetRoomReadyResponse = zod.object({
   "maxPlayers": zod.number().int(),
   "status": zod.string(),
   "createdAt": zod.string(),
+  "roomType": zod.enum(['FRIENDS', 'QUICK_MATCH', 'RANKED']).optional().describe('FRIENDS rooms are the only manually browsable lobby rooms.'),
+  "visibility": zod.enum(['PUBLIC', 'PRIVATE']).optional().describe('PUBLIC rooms are listed in the Friends Rooms browser; PRIVATE rooms only joinable via code\/deep link.'),
+  "description": zod.string().optional(),
+  "lastActivityAt": zod.string().optional(),
+  "expiresAt": zod.string().nullish(),
+  "startedAt": zod.string().nullish(),
+  "finishedAt": zod.string().nullish(),
+  "closedAt": zod.string().nullish(),
+  "closeReason": zod.string().nullish(),
   "botFill": zod.object({
   "proposedAt": zod.string(),
   "votes": zod.record(zod.string(), zod.boolean())
@@ -1506,6 +1811,15 @@ export const VoteRoomBotFillResponse = zod.object({
   "maxPlayers": zod.number().int(),
   "status": zod.string(),
   "createdAt": zod.string(),
+  "roomType": zod.enum(['FRIENDS', 'QUICK_MATCH', 'RANKED']).optional().describe('FRIENDS rooms are the only manually browsable lobby rooms.'),
+  "visibility": zod.enum(['PUBLIC', 'PRIVATE']).optional().describe('PUBLIC rooms are listed in the Friends Rooms browser; PRIVATE rooms only joinable via code\/deep link.'),
+  "description": zod.string().optional(),
+  "lastActivityAt": zod.string().optional(),
+  "expiresAt": zod.string().nullish(),
+  "startedAt": zod.string().nullish(),
+  "finishedAt": zod.string().nullish(),
+  "closedAt": zod.string().nullish(),
+  "closeReason": zod.string().nullish(),
   "botFill": zod.object({
   "proposedAt": zod.string(),
   "votes": zod.record(zod.string(), zod.boolean())
@@ -1541,6 +1855,15 @@ export const StartRoomResponse = zod.object({
   "maxPlayers": zod.number().int(),
   "status": zod.string(),
   "createdAt": zod.string(),
+  "roomType": zod.enum(['FRIENDS', 'QUICK_MATCH', 'RANKED']).optional().describe('FRIENDS rooms are the only manually browsable lobby rooms.'),
+  "visibility": zod.enum(['PUBLIC', 'PRIVATE']).optional().describe('PUBLIC rooms are listed in the Friends Rooms browser; PRIVATE rooms only joinable via code\/deep link.'),
+  "description": zod.string().optional(),
+  "lastActivityAt": zod.string().optional(),
+  "expiresAt": zod.string().nullish(),
+  "startedAt": zod.string().nullish(),
+  "finishedAt": zod.string().nullish(),
+  "closedAt": zod.string().nullish(),
+  "closeReason": zod.string().nullish(),
   "botFill": zod.object({
   "proposedAt": zod.string(),
   "votes": zod.record(zod.string(), zod.boolean())
@@ -1576,6 +1899,15 @@ export const LeaveRoomResponse = zod.object({
   "maxPlayers": zod.number().int(),
   "status": zod.string(),
   "createdAt": zod.string(),
+  "roomType": zod.enum(['FRIENDS', 'QUICK_MATCH', 'RANKED']).optional().describe('FRIENDS rooms are the only manually browsable lobby rooms.'),
+  "visibility": zod.enum(['PUBLIC', 'PRIVATE']).optional().describe('PUBLIC rooms are listed in the Friends Rooms browser; PRIVATE rooms only joinable via code\/deep link.'),
+  "description": zod.string().optional(),
+  "lastActivityAt": zod.string().optional(),
+  "expiresAt": zod.string().nullish(),
+  "startedAt": zod.string().nullish(),
+  "finishedAt": zod.string().nullish(),
+  "closedAt": zod.string().nullish(),
+  "closeReason": zod.string().nullish(),
   "botFill": zod.object({
   "proposedAt": zod.string(),
   "votes": zod.record(zod.string(), zod.boolean())

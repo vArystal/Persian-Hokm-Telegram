@@ -5,11 +5,19 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { RoomInputVisibility } from './roomInputVisibility';
 
 export interface RoomInput {
-  /** @minLength 1 */
+  /**
+     * @minLength 1
+     * @maxLength 40
+     */
   name: string;
   mode: string;
   /** @minimum 0 */
   stake: number;
+  /** PRIVATE rooms never appear in the public browser; joined only via code or Telegram deep link. */
+  visibility?: RoomInputVisibility;
+  /** @maxLength 120 */
+  description?: string;
 }

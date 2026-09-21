@@ -18,6 +18,9 @@ export type LimitName =
   | "auth.phone_otp"
   | "auth.phone_verify"
   | "rooms.create"
+  | "rooms.join"
+  | "rooms.join_by_code"
+  | "rooms.lookup"
   | "shop.purchase"
   | "quickMatch.join"
   | "tournament.join"
@@ -36,6 +39,9 @@ export type RateLimitProfile = "production" | "test";
 const PRODUCTION_BUDGETS: Record<LimitName, { windowMs: number; max: number }> = {
   global: { windowMs: 60_000, max: 600 },
   "rooms.create": { windowMs: 60_000, max: 10 },
+  "rooms.join": { windowMs: 60_000, max: 60 },
+  "rooms.join_by_code": { windowMs: 60_000, max: 10 },
+  "rooms.lookup": { windowMs: 60_000, max: 60 },
   "shop.purchase": { windowMs: 60_000, max: 20 },
   "quickMatch.join": { windowMs: 60_000, max: 15 },
   "tournament.join": { windowMs: 60_000, max: 5 },
@@ -64,6 +70,9 @@ const PRODUCTION_BUDGETS: Record<LimitName, { windowMs: number; max: number }> =
 const TEST_BUDGETS: Record<LimitName, { windowMs: number; max: number }> = {
   global: { windowMs: 60_000, max: 6000 },
   "rooms.create": { windowMs: 60_000, max: 200 },
+  "rooms.join": { windowMs: 60_000, max: 1000 },
+  "rooms.join_by_code": { windowMs: 60_000, max: 400 },
+  "rooms.lookup": { windowMs: 60_000, max: 1000 },
   "shop.purchase": { windowMs: 60_000, max: 400 },
   "quickMatch.join": { windowMs: 60_000, max: 300 },
   "tournament.join": { windowMs: 60_000, max: 100 },
