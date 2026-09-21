@@ -703,6 +703,120 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /rankings/rewards:
+    get:
+      operationId: getLadderRewards
+      tags: [rankings]
+      summary: Top-5 weekly & monthly ladder reward tiers
+      responses:
+        "200":
+          description: Reward tiers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LadderRewards"
+  /purchases/requests:
+    post:
+      operationId: createPurchaseRequest
+      tags: [shop]
+      summary: Request a manual/admin-assisted purchase (TON or contact-admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManualPurchaseInput"
+      responses:
+        "200":
+          description: Request created (PENDING)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseRequest"
+        "400":
+          description: Unknown product or rate-limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /purchases/my:
+    get:
+      operationId: listMyPurchaseRequests
+      tags: [shop]
+      summary: List the caller's purchase requests with states
+      responses:
+        "200":
+          description: Requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PurchaseRequest" }
+  /purchases/my/{requestCode}/cancel:
+    post:
+      operationId: cancelMyPurchaseRequest
+      tags: [shop]
+      summary: Cancel one of the caller's open purchase requests
+      parameters:
+        - name: requestCode
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Cancellation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseActionResult"
+        "400":
+          description: Not cancellable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/purchase-requests:
+    get:
+      operationId: listAllPurchaseRequests
+      tags: [admin]
+      summary: List purchase requests (admin only)
+      responses:
+        "200":
+          description: Requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PurchaseRequest" }
+  /admin/purchase-requests/{requestCode}/status:
+    post:
+      operationId: transitionPurchaseRequest
+      tags: [admin]
+      summary: Apply an admin state transition to a purchase request (COMPLETED grants the product)
+      parameters:
+        - name: requestCode
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseTransitionBody"
+      responses:
+        "200":
+          description: Transition result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseActionResult"
+        "400":
+          description: Invalid transition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /friends:
     get:
       operationId: listMyFriends
@@ -1298,6 +1412,14 @@ paths:
       operationId: listRankings
       tags: [rankings]
       summary: List top players
+      parameters:
+        - name: period
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [daily, weekly, monthly, all]
+          description: Ladder period (default all)
       responses:
         "200":
           description: Top ranked players
@@ -2087,6 +2209,9 @@ components:
         vipActive:
           type: boolean
           description: True while the VIP subscription is active
+        isAdmin:
+          type: boolean
+          description: True when the caller is an admin (ADMIN_IDS)
         vipUntil:
           type: [string, "null"]
           description: VIP subscription expiry (ISO instant; null = never subscribed)
@@ -2287,6 +2412,62 @@ components:
         rating: { type: integer }
         wins: { type: integer }
         trend: { type: string }
+        playerId: { type: string }
+        periodWins: { type: integer, description: Wins inside the selected ladder period }
+        handsWon: { type: integer, description: Hands won inside the selected ladder period }
+    LadderRewardTier:
+      type: object
+      required: [rank, coins, gems]
+      properties:
+        rank: { type: integer }
+        coins: { type: integer }
+        gems: { type: integer }
+    LadderRewards:
+      type: object
+      required: [weekly, monthly]
+      properties:
+        weekly:
+          type: array
+          items: { $ref: "#/components/schemas/LadderRewardTier" }
+        monthly:
+          type: array
+          items: { $ref: "#/components/schemas/LadderRewardTier" }
+    PurchaseRequest:
+      type: object
+      required: [requestCode, playerId, displayName, productKey, productName, category, price, currency, status, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        requestCode: { type: string }
+        playerId: { type: string }
+        displayName: { type: string }
+        username: { type: string }
+        productKey: { type: string }
+        productName: { type: string }
+        category: { type: string }
+        price: { type: integer }
+        currency: { type: string, description: "XTR | TON | MANUAL" }
+        status: { type: string, description: "pending | contacted | approved | completed | rejected | cancelled" }
+        note: { type: string }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+    ManualPurchaseInput:
+      type: object
+      required: [productKey, currency]
+      properties:
+        productKey: { type: string }
+        currency: { type: string, description: "XTR | TON | MANUAL" }
+    PurchaseTransitionBody:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, description: "contacted | approved | completed | rejected | cancelled" }
+        note: { type: string }
+    PurchaseActionResult:
+      type: object
+      required: [ok, message]
+      properties:
+        ok: { type: boolean }
+        message: { type: string }
     DailyReward:
       type: object
       required:
@@ -3130,6 +3311,16 @@ components:
         vipOnly:
           type: boolean
           description: True for VIP-exclusive items (hidden from non-VIP catalogs)
+        section: { type: string, description: "tables | card_models | currency | bundles | more" }
+        kind: { type: string, description: "cosmetic | coin_pack | gem_pack | bundle" }
+        image: { type: string, description: Product artwork URL (/shop/<id>.png) }
+        coinsAmount: { type: integer, description: Coins granted (coin packs & bundles) }
+        gemsAmount: { type: integer, description: Gems granted (gem packs & bundles) }
+        contents:
+          type: array
+          items: { type: string }
+          description: Member product ids granted inside a bundle
+        originalStarsPrice: { type: integer, description: Sum-of-parts Stars price, shown struck-through on bundles }
     ShopPurchaseInput:
       type: object
       required: [currency]

@@ -56,9 +56,12 @@ import type {
   JoinQuickMatchBody,
   JoinRoomByCodeBody,
   KickRoomMemberBody,
+  LadderRewards,
   LeaveClan200,
+  ListRankingsParams,
   ListRoomsParams,
   LobbySummary,
+  ManualPurchaseInput,
   MarkAllNotificationsRead200,
   MatchHistoryResponse,
   MissionEntry,
@@ -72,6 +75,9 @@ import type {
   PlayerProfile,
   ProfileDeleteReport,
   ProfileExport,
+  PurchaseActionResult,
+  PurchaseRequest,
+  PurchaseTransitionBody,
   QuickMatchStatus,
   RankingEntry,
   ReferralRedeemBody,
@@ -2731,6 +2737,451 @@ export const usePurchaseWithStars = <TError = ErrorType<ErrorResponse>,
       return useMutation(getPurchaseWithStarsMutationOptions(options));
     }
 
+export const getGetLadderRewardsUrl = () => {
+
+
+
+
+  return `/api/rankings/rewards`
+}
+
+/**
+ * @summary Top-5 weekly & monthly ladder reward tiers
+ */
+export const getLadderRewards = async ( options?: Parameters<typeof customFetch>[1]): Promise<LadderRewards> => {
+
+  return customFetch<LadderRewards>(getGetLadderRewardsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLadderRewardsQueryKey = () => {
+    return [
+    `/api/rankings/rewards`
+    ] as const;
+    }
+
+
+export const getGetLadderRewardsQueryOptions = <TData = Awaited<ReturnType<typeof getLadderRewards>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLadderRewards>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLadderRewardsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLadderRewards>>> = ({ signal }) => getLadderRewards({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLadderRewards>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetLadderRewardsQueryResult = NonNullable<Awaited<ReturnType<typeof getLadderRewards>>>
+export type GetLadderRewardsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Top-5 weekly & monthly ladder reward tiers
+ */
+
+export function useGetLadderRewards<TData = Awaited<ReturnType<typeof getLadderRewards>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLadderRewards>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetLadderRewardsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreatePurchaseRequestUrl = () => {
+
+
+
+
+  return `/api/purchases/requests`
+}
+
+/**
+ * @summary Request a manual/admin-assisted purchase (TON or contact-admin)
+ */
+export const createPurchaseRequest = async (manualPurchaseInput: ManualPurchaseInput, options?: Parameters<typeof customFetch>[1]): Promise<PurchaseRequest> => {
+
+  return customFetch<PurchaseRequest>(getCreatePurchaseRequestUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(manualPurchaseInput)
+  }
+);}
+
+
+
+
+
+export const getCreatePurchaseRequestMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPurchaseRequest>>, TError,{data: BodyType<ManualPurchaseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPurchaseRequest>>, TError,{data: BodyType<ManualPurchaseInput>}, TContext> => {
+
+const mutationKey = ['createPurchaseRequest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPurchaseRequest>>, {data: BodyType<ManualPurchaseInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPurchaseRequest(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePurchaseRequestMutationResult = NonNullable<Awaited<ReturnType<typeof createPurchaseRequest>>>
+    export type CreatePurchaseRequestMutationBody = BodyType<ManualPurchaseInput>
+    export type CreatePurchaseRequestMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Request a manual/admin-assisted purchase (TON or contact-admin)
+ */
+export const useCreatePurchaseRequest = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPurchaseRequest>>, TError,{data: BodyType<ManualPurchaseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createPurchaseRequest>>,
+        TError,
+        {data: BodyType<ManualPurchaseInput>},
+        TContext
+      > => {
+      return useMutation(getCreatePurchaseRequestMutationOptions(options));
+    }
+
+export const getListMyPurchaseRequestsUrl = () => {
+
+
+
+
+  return `/api/purchases/my`
+}
+
+/**
+ * @summary List the caller's purchase requests with states
+ */
+export const listMyPurchaseRequests = async ( options?: Parameters<typeof customFetch>[1]): Promise<PurchaseRequest[]> => {
+
+  return customFetch<PurchaseRequest[]>(getListMyPurchaseRequestsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMyPurchaseRequestsQueryKey = () => {
+    return [
+    `/api/purchases/my`
+    ] as const;
+    }
+
+
+export const getListMyPurchaseRequestsQueryOptions = <TData = Awaited<ReturnType<typeof listMyPurchaseRequests>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyPurchaseRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMyPurchaseRequestsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyPurchaseRequests>>> = ({ signal }) => listMyPurchaseRequests({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMyPurchaseRequests>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMyPurchaseRequestsQueryResult = NonNullable<Awaited<ReturnType<typeof listMyPurchaseRequests>>>
+export type ListMyPurchaseRequestsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List the caller's purchase requests with states
+ */
+
+export function useListMyPurchaseRequests<TData = Awaited<ReturnType<typeof listMyPurchaseRequests>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyPurchaseRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMyPurchaseRequestsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCancelMyPurchaseRequestUrl = (requestCode: string,) => {
+
+
+
+
+  return `/api/purchases/my/${requestCode}/cancel`
+}
+
+/**
+ * @summary Cancel one of the caller's open purchase requests
+ */
+export const cancelMyPurchaseRequest = async (requestCode: string, options?: Parameters<typeof customFetch>[1]): Promise<PurchaseActionResult> => {
+
+  return customFetch<PurchaseActionResult>(getCancelMyPurchaseRequestUrl(requestCode),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCancelMyPurchaseRequestMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelMyPurchaseRequest>>, TError,{requestCode: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelMyPurchaseRequest>>, TError,{requestCode: string}, TContext> => {
+
+const mutationKey = ['cancelMyPurchaseRequest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelMyPurchaseRequest>>, {requestCode: string}> = (props) => {
+          const {requestCode} = props ?? {};
+
+          return  cancelMyPurchaseRequest(requestCode,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelMyPurchaseRequestMutationResult = NonNullable<Awaited<ReturnType<typeof cancelMyPurchaseRequest>>>
+
+    export type CancelMyPurchaseRequestMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Cancel one of the caller's open purchase requests
+ */
+export const useCancelMyPurchaseRequest = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelMyPurchaseRequest>>, TError,{requestCode: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof cancelMyPurchaseRequest>>,
+        TError,
+        {requestCode: string},
+        TContext
+      > => {
+      return useMutation(getCancelMyPurchaseRequestMutationOptions(options));
+    }
+
+export const getListAllPurchaseRequestsUrl = () => {
+
+
+
+
+  return `/api/admin/purchase-requests`
+}
+
+/**
+ * @summary List purchase requests (admin only)
+ */
+export const listAllPurchaseRequests = async ( options?: Parameters<typeof customFetch>[1]): Promise<PurchaseRequest[]> => {
+
+  return customFetch<PurchaseRequest[]>(getListAllPurchaseRequestsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAllPurchaseRequestsQueryKey = () => {
+    return [
+    `/api/admin/purchase-requests`
+    ] as const;
+    }
+
+
+export const getListAllPurchaseRequestsQueryOptions = <TData = Awaited<ReturnType<typeof listAllPurchaseRequests>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAllPurchaseRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAllPurchaseRequestsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAllPurchaseRequests>>> = ({ signal }) => listAllPurchaseRequests({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAllPurchaseRequests>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAllPurchaseRequestsQueryResult = NonNullable<Awaited<ReturnType<typeof listAllPurchaseRequests>>>
+export type ListAllPurchaseRequestsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List purchase requests (admin only)
+ */
+
+export function useListAllPurchaseRequests<TData = Awaited<ReturnType<typeof listAllPurchaseRequests>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAllPurchaseRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAllPurchaseRequestsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getTransitionPurchaseRequestUrl = (requestCode: string,) => {
+
+
+
+
+  return `/api/admin/purchase-requests/${requestCode}/status`
+}
+
+/**
+ * @summary Apply an admin state transition to a purchase request (COMPLETED grants the product)
+ */
+export const transitionPurchaseRequest = async (requestCode: string,
+    purchaseTransitionBody: PurchaseTransitionBody, options?: Parameters<typeof customFetch>[1]): Promise<PurchaseActionResult> => {
+
+  return customFetch<PurchaseActionResult>(getTransitionPurchaseRequestUrl(requestCode),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(purchaseTransitionBody)
+  }
+);}
+
+
+
+
+
+export const getTransitionPurchaseRequestMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transitionPurchaseRequest>>, TError,{requestCode: string;data: BodyType<PurchaseTransitionBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof transitionPurchaseRequest>>, TError,{requestCode: string;data: BodyType<PurchaseTransitionBody>}, TContext> => {
+
+const mutationKey = ['transitionPurchaseRequest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof transitionPurchaseRequest>>, {requestCode: string;data: BodyType<PurchaseTransitionBody>}> = (props) => {
+          const {requestCode,data} = props ?? {};
+
+          return  transitionPurchaseRequest(requestCode,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TransitionPurchaseRequestMutationResult = NonNullable<Awaited<ReturnType<typeof transitionPurchaseRequest>>>
+    export type TransitionPurchaseRequestMutationBody = BodyType<PurchaseTransitionBody>
+    export type TransitionPurchaseRequestMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Apply an admin state transition to a purchase request (COMPLETED grants the product)
+ */
+export const useTransitionPurchaseRequest = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transitionPurchaseRequest>>, TError,{requestCode: string;data: BodyType<PurchaseTransitionBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof transitionPurchaseRequest>>,
+        TError,
+        {requestCode: string;data: BodyType<PurchaseTransitionBody>},
+        TContext
+      > => {
+      return useMutation(getTransitionPurchaseRequestMutationOptions(options));
+    }
+
 export const getListMyFriendsUrl = () => {
 
 
@@ -4935,20 +5386,27 @@ export const useLeaveRoom = <TError = ErrorType<unknown>,
       return useMutation(getLeaveRoomMutationOptions(options));
     }
 
-export const getListRankingsUrl = () => {
+export const getListRankingsUrl = (params?: ListRankingsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/rankings`
+  return stringifiedParams.length > 0 ? `/api/rankings?${stringifiedParams}` : `/api/rankings`
 }
 
 /**
  * @summary List top players
  */
-export const listRankings = async ( options?: Parameters<typeof customFetch>[1]): Promise<RankingEntry[]> => {
+export const listRankings = async (params?: ListRankingsParams, options?: Parameters<typeof customFetch>[1]): Promise<RankingEntry[]> => {
 
-  return customFetch<RankingEntry[]>(getListRankingsUrl(),
+  return customFetch<RankingEntry[]>(getListRankingsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -4961,23 +5419,23 @@ export const listRankings = async ( options?: Parameters<typeof customFetch>[1])
 
 
 
-export const getListRankingsQueryKey = () => {
+export const getListRankingsQueryKey = (params?: ListRankingsParams,) => {
     return [
-    `/api/rankings`
+    `/api/rankings`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListRankingsQueryOptions = <TData = Awaited<ReturnType<typeof listRankings>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRankings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListRankingsQueryOptions = <TData = Awaited<ReturnType<typeof listRankings>>, TError = ErrorType<unknown>>(params?: ListRankingsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRankings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListRankingsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getListRankingsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRankings>>> = ({ signal }) => listRankings({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRankings>>> = ({ signal }) => listRankings(params, { signal, ...requestOptions });
 
 
 
@@ -4995,11 +5453,11 @@ export type ListRankingsQueryError = ErrorType<unknown>
  */
 
 export function useListRankings<TData = Awaited<ReturnType<typeof listRankings>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRankings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+ params?: ListRankingsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRankings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getListRankingsQueryOptions(options)
+  const queryOptions = getListRankingsQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

@@ -163,6 +163,8 @@ export interface PlayerProfile {
   locale: PlayerProfileLocale;
   /** True while the VIP subscription is active */
   vipActive: boolean;
+  /** True when the caller is an admin (ADMIN_IDS) */
+  isAdmin?: boolean;
   /**
      * VIP subscription expiry (ISO instant; null = never subscribed)
      * @nullable
@@ -461,6 +463,58 @@ export interface RankingEntry {
   rating: number;
   wins: number;
   trend: string;
+  playerId?: string;
+  /** Wins inside the selected ladder period */
+  periodWins?: number;
+  /** Hands won inside the selected ladder period */
+  handsWon?: number;
+}
+
+export interface LadderRewardTier {
+  rank: number;
+  coins: number;
+  gems: number;
+}
+
+export interface LadderRewards {
+  weekly: LadderRewardTier[];
+  monthly: LadderRewardTier[];
+}
+
+export interface PurchaseRequest {
+  id?: string;
+  requestCode: string;
+  playerId: string;
+  displayName: string;
+  username?: string;
+  productKey: string;
+  productName: string;
+  category: string;
+  price: number;
+  /** XTR | TON | MANUAL */
+  currency: string;
+  /** pending | contacted | approved | completed | rejected | cancelled */
+  status: string;
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ManualPurchaseInput {
+  productKey: string;
+  /** XTR | TON | MANUAL */
+  currency: string;
+}
+
+export interface PurchaseTransitionBody {
+  /** contacted | approved | completed | rejected | cancelled */
+  status: string;
+  note?: string;
+}
+
+export interface PurchaseActionResult {
+  ok: boolean;
+  message: string;
 }
 
 export interface DailyReward {
@@ -1123,6 +1177,20 @@ export interface ShopItem {
   starsPrice?: number;
   /** True for VIP-exclusive items (hidden from non-VIP catalogs) */
   vipOnly?: boolean;
+  /** tables | card_models | currency | bundles | more */
+  section?: string;
+  /** cosmetic | coin_pack | gem_pack | bundle */
+  kind?: string;
+  /** Product artwork URL (/shop/<id>.png) */
+  image?: string;
+  /** Coins granted (coin packs & bundles) */
+  coinsAmount?: number;
+  /** Gems granted (gem packs & bundles) */
+  gemsAmount?: number;
+  /** Member product ids granted inside a bundle */
+  contents?: string[];
+  /** Sum-of-parts Stars price */
+  originalStarsPrice?: number;
 }
 
 export type ShopPurchaseInputCurrency = typeof ShopPurchaseInputCurrency[keyof typeof ShopPurchaseInputCurrency];
@@ -1212,6 +1280,23 @@ export type ListRoomsParams = {
  */
 mine?: boolean;
 };
+
+export type ListRankingsParams = {
+/**
+ * Ladder period (default all)
+ */
+period?: ListRankingsPeriod;
+};
+
+export type ListRankingsPeriod = typeof ListRankingsPeriod[keyof typeof ListRankingsPeriod];
+
+
+export const ListRankingsPeriod = {
+  daily: 'daily',
+  weekly: 'weekly',
+  monthly: 'monthly',
+  all: 'all',
+} as const;
 
 export type CloseRoomAsAdmin200 = {
   closed?: boolean;

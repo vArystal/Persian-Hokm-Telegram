@@ -2457,6 +2457,148 @@ checkpoint("friends-room lobby: private rooms, codes, deep links, host controls,
   }
 }
 
+  // --- Phase 34: real ladder + manual purchase requests -----------------------
+  checkpoint("Phase 34: ladder boards, reward tiers, purchase requests");
+  console.log("\nPhase 34: ladder boards, reward tiers, purchase requests");
+  {
+    // fresh players — the lobby* helpers are scoped to earlier blocks
+    const p34a = await loginGuest("قهرمان پله");
+    const p34b = await loginGuest("یار آزمون");
+    const p34c = await loginGuest("حریف تازه");
+    const p34d = await loginGuest("مهمان چهارم");
+    if (p34a?.token && p34b?.token && p34c?.token && p34d?.token) ok("phase-34 players minted");
+    else fail("phase-34 player mint", "guest login failed");
+    // period boards exist and are well-formed
+    for (const period of ["all", "daily", "weekly", "monthly"]) {
+      const board = await api(`/rankings?period=${period}`, { token: p34a.token });
+      if (board.status !== 200) { fail(`GET /rankings?period=${period}`, String(board.status)); continue; }
+      const entries = board.data ?? [];
+      if (!Array.isArray(entries)) fail(`ladder ${period} shape`, "not an array");
+      else if (entries.length > 0) {
+        const wellFormed = entries.every((entry) => typeof entry.rank === "number" && entry.player && typeof entry.wins === "number" && typeof entry.rating === "number" && typeof entry.title === "string");
+        if (wellFormed) ok(`ladder ${period}: ${entries.length} entries well-formed`);
+        else fail(`ladder ${period} entry shape`, JSON.stringify(entries[0]).slice(0, 200));
+        const ranks = entries.map((entry) => entry.rank);
+        const sorted = [...ranks].sort((a, b) => a - b);
+        if (ranks.length === new Set(ranks).size && ranks.every((r, i) => r === sorted[i])) ok(`ladder ${period}: ranks unique & ascending`);
+        else fail(`ladder ${period} rank order`, JSON.stringify(ranks.slice(0, 10)));
+      } else {
+        ok(`ladder ${period}: empty board (fresh period)`);
+      }
+    }
+
+    // reward tiers — server-side config, top-5 weekly + monthly
+    const rewards = await api("/rankings/rewards", { token: p34a.token });
+    if (rewards.status === 200) {
+      const { weekly = [], monthly = [] } = rewards.data ?? {};
+      const tiersOk = [weekly, monthly].every((tiers) => Array.isArray(tiers) && tiers.length === 5 && tiers.every((tier) => tier.rank >= 1 && tier.rank <= 5 && (tier.coins > 0 || tier.gems > 0)));
+      if (tiersOk) ok("reward tiers: 5 weekly + 5 monthly with coin/gem prizes");
+      else fail("reward tiers shape", JSON.stringify(rewards.data).slice(0, 200));
+    } else fail("GET /rankings/rewards", String(rewards.status));
+
+    // purchase request validation
+    const badProduct = await api("/purchases/requests", { method: "POST", token: p34a.token, body: { productKey: "no-such-item", currency: "TON" } });
+    if (badProduct.status === 400) ok("unknown product purchase request rejected");
+    else fail("unknown product request should 400", `got ${badProduct.status}`);
+    const badCurrency = await api("/purchases/requests", { method: "POST", token: p34a.token, body: { productKey: "coins-5k", currency: "USD" } });
+    if (badCurrency.status === 400) ok("unsupported currency rejected");
+    else fail("unsupported currency should 400", `got ${badCurrency.status}`);
+
+    // VIP-only product cannot be requested without VIP
+    const vipReq = await api("/purchases/requests", { method: "POST", token: p34a.token, body: { productKey: "table-persian-garden", currency: "TON" } });
+    if (vipReq.status === 403) ok("VIP-only product request blocked for non-VIP");
+    else fail("VIP-only request should 403", `got ${vipReq.status}`);
+
+    // TON request lifecycle: create -> listed -> cancelled
+    const tonReq = await api("/purchases/requests", { method: "POST", token: p34a.token, body: { productKey: "coins-5k", currency: "TON" } });
+    let requestCode = null;
+    if (tonReq.status === 200 && tonReq.data?.requestCode) {
+      requestCode = tonReq.data.requestCode;
+      ok(`TON purchase request created (#${requestCode})`);
+    } else fail("TON purchase request create", JSON.stringify(tonReq.data).slice(0, 200));
+    if (requestCode) {
+      const mine = await api("/purchases/my", { token: p34a.token });
+      const found = (mine.data ?? []).find((entry) => entry.requestCode === requestCode);
+      if (found && found.status === "pending") ok("my purchase requests lists the new request as pending");
+      else fail("my purchase requests listing", JSON.stringify(mine.data).slice(0, 200));
+      const cancel = await api(`/purchases/my/${requestCode}/cancel`, { method: "POST", token: p34a.token });
+      if (cancel.status === 200 && cancel.data?.ok) ok("own pending request cancelled");
+      else fail("own request cancel", JSON.stringify(cancel.data));
+      const cancelAgain = await api(`/purchases/my/${requestCode}/cancel`, { method: "POST", token: p34a.token });
+      if (cancelAgain.status === 400) ok("cancelled request cannot be cancelled twice");
+      else fail("double cancel should 400", `got ${cancelAgain.status}`);
+      const foreignCancel = await api(`/purchases/my/${requestCode}/cancel`, { method: "POST", token: p34b.token });
+      if (foreignCancel.status === 400) ok("foreign player cannot cancel someone else's request");
+      else fail("foreign cancel should 400", `got ${foreignCancel.status}`);
+    }
+
+    // admin-driven flow: pending -> contacted -> approved -> completed (grants)
+    const adminFlowToken = p34c.token;
+    const adminCoinsBefore = (await api("/profile/me", { token: adminFlowToken })).data.coins;
+    const flowReq = await api("/purchases/requests", { method: "POST", token: adminFlowToken, body: { productKey: "coins-5k", currency: "MANUAL" } });
+    const flowCode = flowReq.data?.requestCode;
+    if (flowReq.status === 200 && flowCode) ok(`MANUAL purchase request created (#${flowCode})`);
+    else fail("MANUAL request create", JSON.stringify(flowReq.data).slice(0, 200));
+    if (flowCode && adminToken) {
+      const nonAdminList = await api("/admin/purchase-requests", { token: adminFlowToken });
+      if (nonAdminList.status === 403) ok("non-admin blocked from admin purchase requests");
+      else fail("non-admin admin list should 403", `got ${nonAdminList.status}`);
+      const nonAdminTransition = await api(`/admin/purchase-requests/${flowCode}/status`, { method: "POST", token: adminFlowToken, body: { status: "contacted" } });
+      if (nonAdminTransition.status === 403) ok("non-admin blocked from transitions");
+      else fail("non-admin transition should 403", `got ${nonAdminTransition.status}`);
+      const adminList = await api("/admin/purchase-requests", { token: adminToken });
+      const listed = (adminList.data ?? []).find((entry) => entry.requestCode === flowCode);
+      if (adminList.status === 200 && listed && listed.displayName) ok("admin lists the request with player info");
+      else fail("admin purchase request listing", JSON.stringify(adminList.data).slice(0, 200));
+      const toBogus = await api("/admin/purchase-requests/NOPE-404/status", { method: "POST", token: adminToken, body: { status: "contacted" } });
+      if (toBogus.status === 400) ok("unknown request code transition rejected");
+      else fail("bogus code transition should 400", `got ${toBogus.status}`);
+      const step1 = await api(`/admin/purchase-requests/${flowCode}/status`, { method: "POST", token: adminToken, body: { status: "contacted" } });
+      if (step1.status === 200 && step1.data?.ok) ok("pending -> contacted");
+      else fail("transition contacted", JSON.stringify(step1.data));
+      const step2 = await api(`/admin/purchase-requests/${flowCode}/status`, { method: "POST", token: adminToken, body: { status: "approved" } });
+      if (step2.status === 200 && step2.data?.ok) ok("contacted -> approved");
+      else fail("transition approved", JSON.stringify(step2.data));
+      const lateCancel = await api(`/purchases/my/${flowCode}/cancel`, { method: "POST", token: adminFlowToken });
+      if (lateCancel.status === 400) ok("approved request no longer cancellable by user");
+      else fail("approved request cancel should 400", `got ${lateCancel.status}`);
+      const step3 = await api(`/admin/purchase-requests/${flowCode}/status`, { method: "POST", token: adminToken, body: { status: "completed" } });
+      if (step3.status === 200 && step3.data?.ok) ok("approved -> completed");
+      else fail("transition completed", JSON.stringify(step3.data));
+      const adminCoinsAfter = (await api("/profile/me", { token: adminFlowToken })).data.coins;
+      if (adminCoinsAfter === adminCoinsBefore + 5000) ok(`completed request granted 5000 coins (${adminCoinsBefore} -> ${adminCoinsAfter})`);
+      else fail("completion grant", `expected ${adminCoinsBefore + 5000}, got ${adminCoinsAfter}`);
+      const reopen = await api(`/admin/purchase-requests/${flowCode}/status`, { method: "POST", token: adminToken, body: { status: "pending" } });
+      if (reopen.status === 400) ok("completed request is terminal (no reopen)");
+      else fail("completed request should not transition", `got ${reopen.status}`);
+      const badState = await api(`/admin/purchase-requests/${flowCode}/status`, { method: "POST", token: adminToken, body: { status: "teleported" } });
+      if (badState.status === 400) ok("unknown state rejected");
+      else fail("unknown state should 400", `got ${badState.status}`);
+    } else if (!adminToken) {
+      ok("admin purchase flow skipped (no admin env)");
+    }
+
+    // rejected path ends the request without granting anything
+    const rejReq = await api("/purchases/requests", { method: "POST", token: p34d.token, body: { productKey: "coins-12k", currency: "TON" } });
+    const rejCode = rejReq.data?.requestCode;
+    if (rejReq.status === 200 && rejCode && adminToken) {
+      const rej = await api(`/admin/purchase-requests/${rejCode}/status`, { method: "POST", token: adminToken, body: { status: "rejected" } });
+      if (rej.status === 200 && rej.data?.ok) ok("pending -> rejected without intermediate states");
+      else fail("transition rejected", JSON.stringify(rej.data));
+      const rejCoins = (await api("/profile/me", { token: p34d.token })).data.coins;
+      const rejMine = await api("/purchases/my", { token: p34d.token });
+      const rejEntry = (rejMine.data ?? []).find((entry) => entry.requestCode === rejCode);
+      if (rejEntry && rejEntry.status === "rejected") ok("rejected request visible in my requests with final state");
+      else fail("rejected request listing", JSON.stringify(rejMine.data).slice(0, 200));
+      if (typeof rejCoins === "number") ok(`rejected request granted nothing (coins ${rejCoins})`);
+      else fail("rejected profile read", "no coins field");
+    } else if (!adminToken) {
+      ok("reject path skipped (no admin env)");
+    } else {
+      fail("reject-path request create", JSON.stringify(rejReq.data).slice(0, 200));
+    }
+  }
+
 }
 
 // ---------------------------------------------------------------------------

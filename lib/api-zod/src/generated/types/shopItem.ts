@@ -19,4 +19,18 @@ export interface ShopItem {
   starsPrice?: number;
   /** True for VIP-exclusive items (hidden from non-VIP catalogs) */
   vipOnly?: boolean;
+  /** tables | card_models | currency | bundles | more */
+  section?: string;
+  /** cosmetic | coin_pack | gem_pack | bundle */
+  kind?: string;
+  /** Product artwork URL (/shop/<id>.png) */
+  image?: string;
+  /** Coins granted (coin packs & bundles) */
+  coinsAmount?: number;
+  /** Gems granted (gem packs & bundles) */
+  gemsAmount?: number;
+  /** Member product ids granted inside a bundle */
+  contents?: string[];
+  /** Sum-of-parts Stars price */
+  originalStarsPrice?: number;
 }

@@ -13,4 +13,9 @@ export interface RankingEntry {
   rating: number;
   wins: number;
   trend: string;
+  playerId?: string;
+  /** Wins inside the selected ladder period */
+  periodWins?: number;
+  /** Hands won inside the selected ladder period */
+  handsWon?: number;
 }

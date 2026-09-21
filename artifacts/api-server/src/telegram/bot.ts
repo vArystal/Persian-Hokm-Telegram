@@ -2,8 +2,18 @@ import { logger } from "../lib/logger";
 import { describeOpenRooms, describeRoomByToken } from "../routes/hokm";
 import { playerStore } from "../auth/players";
 import { VIP_DURATION_DAYS, grantVip, unlockPassPremium } from "../lib/seasonpass";
+import { grantProduct } from "../lib/shop";
+import {
+  appendRequestMessage,
+  findRequest,
+  latestOpenRequestForPlayer,
+  registerPurchaseChannel,
+  transitionPurchaseRequest,
+  type PurchaseState,
+} from "../lib/purchases";
 
 type TelegramUser = {
+  id?: number;
   first_name?: string;
   username?: string;
 };
@@ -15,9 +25,11 @@ type TelegramSuccessfulPayment = {
 };
 
 type TelegramMessage = {
+  message_id: number;
   chat: { id: number };
   text?: string;
   from?: TelegramUser;
+  reply_to_message?: TelegramMessage;
   successful_payment?: TelegramSuccessfulPayment;
 };
 
@@ -52,6 +64,15 @@ type InlineKeyboard = {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Numeric Telegram ids from ADMIN_IDS — the admins we can DM directly. */
+function adminChatIds(): number[] {
+  return (process.env.ADMIN_IDS ?? "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => /^\d+$/.test(entry))
+    .map((entry) => Number(entry));
+}
+
 export function startTelegramBot(options: {
   token: string;
   webAppUrl?: string;
@@ -61,6 +82,14 @@ export function startTelegramBot(options: {
   let stopped = false;
   /** Bot username from getMe — used to build room deep links (never hard-coded). */
   let botUsername: string | undefined;
+
+  // Purchase-request conversation state (admin<->user channel, spec §10-§11):
+  //  - sent admin messages map message_id -> request code (reply threading)
+  //  - admin chats can hold a pending "reply to request X" target
+  //  - user messages map message_id -> request code (user reply threading)
+  const adminMessageRequests = new Map<number, string>();
+  const userMessageRequests = new Map<number, string>();
+  const adminReplyTarget = new Map<number, string>();
 
   const call = async <T>(
     method: string,
@@ -82,13 +111,18 @@ export function startTelegramBot(options: {
     chatId: number,
     text: string,
     replyMarkup?: InlineKeyboard,
-  ) => {
-    await call("sendMessage", {
-      chat_id: chatId,
-      text,
-      reply_markup: replyMarkup,
-      disable_web_page_preview: true,
-    });
+  ): Promise<TelegramMessage | undefined> => {
+    try {
+      return await call<TelegramMessage>("sendMessage", {
+        chat_id: chatId,
+        text,
+        reply_markup: replyMarkup,
+        disable_web_page_preview: true,
+      });
+    } catch (error) {
+      logger.warn({ err: error, chatId }, "Bot sendMessage failed");
+      return undefined;
+    }
   };
 
   const mainKeyboard = (): InlineKeyboard => ({
@@ -104,8 +138,29 @@ export function startTelegramBot(options: {
     ],
   });
 
-  // Phase 24: grant VIP / premium-track unlocks when Telegram confirms a
-  // Stars payment (invoice payloads minted by the api-server).
+  // Real profile stats for the /profile command — resolved from the actual
+  // player account behind this Telegram chat (fake placeholder stats removed).
+  const profileText = async (chatId: number): Promise<string> => {
+    const player = await playerStore.get(`tg-${chatId}`).catch(() => null);
+    if (!player) {
+      return "هنوز در میدان حکم ثبت‌نام نکرده‌ای! با دکمه‌ی «ورود به میدان» یک حساب بساز تا آمار واقعی‌ات را همین‌جا ببینی.";
+    }
+    return [
+      `پروفایل ${player.displayName}`,
+      "",
+      `سطح ${player.level} · ${player.levelTitle}`,
+      `امتیاز ریتینگ ${player.rating.toLocaleString("fa-IR")}`,
+      `بردها ${player.wins.toLocaleString("fa-IR")} · کوت‌ها ${player.koots.toLocaleString("fa-IR")}`,
+      `${player.coins.toLocaleString("fa-IR")} سکه · ${player.gems.toLocaleString("fa-IR")} الماس سرخ`,
+      "",
+      "برای جزئیات کامل، وارد میدان شو.",
+    ].join("\n");
+  };
+
+  // Phase 24: grant VIP / premium-track / shop unlocks when Telegram confirms
+  // a Stars payment (invoice payloads minted by the api-server). Shop
+  // payloads share the single grantProduct path (cosmetics, coin/gem packs,
+  // bundles) — previously shop: payments were never granted.
   const handleSuccessfulPayment = async (message: TelegramMessage) => {
     const payment = message.successful_payment!;
     const payload = payment.invoice_payload ?? "";
@@ -139,7 +194,149 @@ export function startTelegramBot(options: {
         `مسیر ویژه‌ی گذرنامه‌ی فصل باز شد. پاداش‌های مسیر ویژه را از میدان بگیر!`,
         mainKeyboard(),
       );
+    } else if (kind === "shop" && playerId) {
+      const target = await playerStore.get(playerId);
+      if (!target) {
+        logger.warn({ payload }, "Shop payment for unknown player");
+        return;
+      }
+      const result = await grantProduct(target, arg);
+      await playerStore.persist(target);
+      logger.info({ playerId, productId: arg, granted: result.granted }, "Shop product granted via Stars");
+      await send(
+        message.chat.id,
+        result.granted
+          ? `پرداختت دریافت شد! «${result.message}» به حساب و کلکسیون تو اضافه شد.`
+          : `پرداختت دریافت شد؛ این آیتم از قبل در کلکسیون تو بود.`,
+        mainKeyboard(),
+      );
     }
+  };
+
+  // --- Purchase request channel (spec §10-§12) ----------------------------
+
+  const notifyAdmins = async (text: string, requestCode?: string) => {
+    for (const chatId of adminChatIds()) {
+      const keyboard: InlineKeyboard | undefined = requestCode
+        ? { inline_keyboard: [[{ text: "پاسخ به کاربر", callback_data: `preq:${requestCode}` }]] }
+        : undefined;
+      const sent = await send(chatId, text, keyboard);
+      if (sent) adminMessageRequests.set(sent.message_id, requestCode ?? "");
+    }
+  };
+
+  const sendToUser = async (playerId: string, text: string, requestCode: string) => {
+    if (!playerId.startsWith("tg-")) return; // guests follow state in the app
+    const chatId = Number(playerId.slice(3));
+    if (!Number.isFinite(chatId)) return;
+    const sent = await send(chatId, text, mainKeyboard());
+    if (sent) userMessageRequests.set(sent.message_id, requestCode);
+  };
+
+  registerPurchaseChannel({ notifyAdmins, sendToUser });
+
+  const ADMIN_STATE_WORDS: Array<[RegExp, PurchaseState]> = [
+    [/^(approve|approved|تأیید)$/i, "approved"],
+    [/^(contact|contacted|تماس)$/i, "contacted"],
+    [/^(complete|completed|deliver|تحویل)$/i, "completed"],
+    [/^(reject|rejected|رد)$/i, "rejected"],
+    [/^(cancel|cancelled|لغو)$/i, "cancelled"],
+  ];
+
+  /** "#A1842 completed" style commands, or "<status> #A1842". */
+  const parseAdminCommand = (text: string): { code: string; next: PurchaseState } | null => {
+    const withCode = text.match(/#([A-HJ-NP-Z]\d{3,4})/);
+    if (!withCode) return null;
+    const code = withCode[1];
+    const word = text.replace(/#[A-HJ-NP-Z]\d{3,4}/, "").trim();
+    if (!word) return null;
+    for (const [pattern, next] of ADMIN_STATE_WORDS) {
+      if (pattern.test(word)) return { code, next };
+    }
+    return null;
+  };
+
+  const isFromAdmin = (message: TelegramMessage): boolean =>
+    adminChatIds().includes(message.chat.id) ||
+    (message.from?.id ? adminChatIds().includes(message.from.id) : false);
+
+  const handleAdminMessage = async (message: TelegramMessage, text: string) => {
+    const chatId = message.chat.id;
+    const replied = message.reply_to_message;
+    const repliedCode = replied ? adminMessageRequests.get(replied.message_id) : undefined;
+
+    // (1) explicit state command "#A1842 completed"
+    const command = parseAdminCommand(text);
+    if (command) {
+      const result = await transitionPurchaseRequest({ code: command.code, next: command.next });
+      await send(chatId, result.ok ? `✅ ${result.message}` : `❌ ${result.message}`);
+      return;
+    }
+    // (2) reply to a request notification: bare state word = transition,
+    // anything else = message to the user, threaded to the request.
+    if (repliedCode) {
+      const bareState = ADMIN_STATE_WORDS.find(([pattern]) => pattern.test(text.trim()));
+      if (bareState) {
+        const result = await transitionPurchaseRequest({ code: repliedCode, next: bareState[1] });
+        await send(chatId, result.ok ? `✅ ${result.message}` : `❌ ${result.message}`);
+        return;
+      }
+    }
+    if (repliedCode) {
+      const request = await findRequest(repliedCode);
+      if (!request) {
+        await send(chatId, "این درخواست دیگر در دسترس نیست.");
+        return;
+      }
+      if (request.status !== "pending" && request.status !== "contacted" && request.status !== "approved") {
+        // auto-advance to contacted so the thread stays honest
+        await transitionPurchaseRequest({ code: request.requestCode, next: "contacted" });
+      }
+      await appendRequestMessage(request.id, "admin", text);
+      await sendToUser(request.playerId, `پاسخ مدیریت درباره‌ی درخواست #${request.requestCode}:\n\n${text}`, request.requestCode);
+      await send(chatId, `✅ پاسخ برای کاربر #${repliedCode} ارسال شد و در همان پرونده ثبت شد.`);
+      return;
+    }
+    // (3) inline "Reply to user" button target: next plain message goes to that request
+    const target = adminReplyTarget.get(chatId);
+    if (target) {
+      adminReplyTarget.delete(chatId);
+      const request = await findRequest(target);
+      if (request) {
+        if (request.status === "pending") {
+          await transitionPurchaseRequest({ code: request.requestCode, next: "contacted" });
+        }
+        await appendRequestMessage(request.id, "admin", text);
+        await sendToUser(request.playerId, `پاسخ مدیریت درباره‌ی درخواست #${request.requestCode}:\n\n${text}`, request.requestCode);
+        await send(chatId, `✅ پاسخ برای کاربر #${target} ارسال شد و در همان پرونده ثبت شد.`);
+      }
+      return;
+    }
+    await send(
+      chatId,
+      "برای پاسخ به یک درخواست خرید، روی پیام درخواست Reply کن، دکمه‌ی «پاسخ به کاربر» را بزن، یا با #کددرخواست بنویس.\n\nدستورها:\n#A1842 contacted — پیگیری شد\n#A1842 approved — تأیید شد\n#A1842 completed — پرداخت ثبت و تحویل شد\n#A1842 rejected — رد شد\n#A1842 cancelled — لغو شد",
+    );
+  };
+
+  const handleUserChat = async (message: TelegramMessage, text: string) => {
+    const chatId = message.chat.id;
+    const playerId = `tg-${chatId}`;
+    const replied = message.reply_to_message;
+    const repliedCode = replied ? userMessageRequests.get(replied.message_id) : undefined;
+    const request = repliedCode
+      ? await findRequest(repliedCode)
+      : await latestOpenRequestForPlayer(playerId);
+    if (request && ["pending", "contacted", "approved"].includes(request.status)) {
+      await appendRequestMessage(request.id, "user", text);
+      await notifyAdmins(`👤 ${request.displayName} (#${request.requestCode}):\n\n${text}`, request.requestCode);
+      await send(chatId, `پیامت برای مدیریت درباره‌ی درخواست #${request.requestCode} ارسال شد؛ به همین گفت‌وگو پاسخ می‌گیرد.`);
+      return;
+    }
+    await send(
+      chatId,
+      "سلام! من دستیار میدان حکمم.\n\n/start شروع بازی\n/rooms اتاق‌های باز\n/profile پروفایل من\n/shop بازارچه\n\nبرای پیگیری خریدها، از بخش «درخواست‌های خرید» داخل میدان وضعیت را ببین.",
+      mainKeyboard(),
+    );
   };
 
   const handleMessage = async (message: TelegramMessage) => {
@@ -148,14 +345,12 @@ export function startTelegramBot(options: {
       return;
     }
     if (!message.text) return;
-    const command = message.text.trim().split(/\s+/, 1)[0].toLowerCase();
+    const text = message.text.trim();
+    const command = text.split(/\s+/, 1)[0].toLowerCase();
     const firstName = message.from?.first_name ?? "دوست حکم‌باز";
 
     if (command === "/start") {
-      // Deep link /start room_<token>: greet the invited player and hand
-      // them a startapp button that opens the Mini App directly inside the
-      // room (spec §32/§33 — no manual code entry when the link is valid).
-      const startArg = message.text.trim().split(/\s+/)[1];
+      const startArg = text.split(/\s+/)[1];
       if (startArg && startArg.startsWith("room_")) {
         const roomToken = startArg.slice("room_".length);
         const invite = describeRoomByToken(roomToken);
@@ -193,28 +388,26 @@ export function startTelegramBot(options: {
     }
 
     if (command === "/profile") {
-      await send(
-        message.chat.id,
-        `پروفایل ${firstName}\n\nسطح ۲۷ · امتیاز ۱۴۸۲\n۱۲٬۴۵۰ سکه · ۸۶ جم\n\nبرای دیدن جزئیات، وارد میدان شو.`,
-        mainKeyboard(),
-      );
+      await send(message.chat.id, await profileText(message.chat.id), mainKeyboard());
       return;
     }
 
     if (command === "/shop") {
       await send(
         message.chat.id,
-        "بازارچه‌ی امروز آماده است: پشت‌کارت‌ها، میزهای ویژه و جلوه‌های کوت.",
+        "بازارچه‌ی میدان آماده است: میزهای فرشی، مدل‌های کارت، بسته‌های سکه و الماس سرخ، و بسته‌های ویژه با تخفیف. همه را داخل میدان ببین.",
         mainKeyboard(),
       );
       return;
     }
 
-    await send(
-      message.chat.id,
-      "دستورهای قابل استفاده:\n/start شروع بازی\n/rooms اتاق‌های باز\n/profile پروفایل\n/shop بازارچه",
-      mainKeyboard(),
-    );
+    // Free text: admins get the purchase-request console, users get routed
+    // into their open request thread (spec §10-§11).
+    if (isFromAdmin(message)) {
+      await handleAdminMessage(message, text);
+      return;
+    }
+    await handleUserChat(message, text);
   };
 
   const handleCallback = async (query: TelegramCallbackQuery) => {
@@ -225,17 +418,27 @@ export function startTelegramBot(options: {
       return;
     }
     if (query.data === "profile") {
+      await send(query.message.chat.id, await profileText(query.message.chat.id), mainKeyboard());
+      return;
+    }
+    if (query.data.startsWith("preq:")) {
+      const code = query.data.slice("preq:".length);
+      const request = await findRequest(code);
+      if (!request) {
+        await send(query.message.chat.id, "این درخواست دیگر در دسترس نیست.");
+        return;
+      }
+      adminReplyTarget.set(query.message.chat.id, code);
       await send(
         query.message.chat.id,
-        "سطح ۲۷ · بازی‌خوان\nامتیاز ۱۴۸۲ · بردها ۱۲۸\n\nبرای ورود به پروفایل کامل، دکمه‌ی ورود به میدان را بزن.",
-        mainKeyboard(),
+        `پاسخ بعدی‌ات برای درخواست #${code} (${request.productName} — ${request.displayName}) ارسال می‌شود. فقط پیامت را بنویس.`,
       );
       return;
     }
     if (query.data === "shop") {
       await send(
         query.message.chat.id,
-        "بازارچه‌ی میدان آماده است. آیتم‌ها را با سکه و جم بگیر و روی میزت تجهیز کن.",
+        "بازارچه‌ی میدان آماده است. آیتم‌ها را با سکه و الماس بگیر و روی میزت تجهیز کن.",
         mainKeyboard(),
       );
     }

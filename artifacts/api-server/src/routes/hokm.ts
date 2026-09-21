@@ -83,6 +83,14 @@ import {
   JoinRoomParams,
   JoinRoomResponse,
   ListRankingsResponse,
+  GetLadderRewardsResponse,
+  CreatePurchaseRequestBody,
+  CreatePurchaseRequestResponse,
+  ListMyPurchaseRequestsResponse,
+  CancelMyPurchaseRequestResponse,
+  ListAllPurchaseRequestsResponse,
+  TransitionPurchaseRequestBody,
+  TransitionPurchaseRequestResponse,
   ListRoomsResponse,
   PlayCardBody,
   PlayCardParams,
@@ -178,6 +186,17 @@ import {
   KickRoomMemberResponse,
 } from "@workspace/api-zod";
 import { adminNotify } from "../lib/adminlog";
+import { allProducts, findProduct, shopItems, grantProduct } from "../lib/shop";
+import { computeLadder, ladderRewardConfig, parseLadderPeriod, settleLadderPayouts } from "../lib/ladder";
+import {
+  cancelOwnPurchaseRequest,
+  createPurchaseRequest,
+  isPurchaseState,
+  listPurchaseRequestsAdmin,
+  myPurchaseRequests,
+  persianPurchaseState,
+  transitionPurchaseRequest,
+} from "../lib/purchases";
 import {
   awardTournamentPoints,
   currentSeason,
@@ -227,7 +246,7 @@ import { requireAuth, requireAdmin, type AuthedRequest } from "../middlewares/au
 import { rateLimit, activeRateLimitProfile } from "../middlewares/rate-limit";
 import { moderateText } from "../lib/moderation";
 import { snapshot as statsSnapshot } from "../lib/stats";
-import { playerStore, referralCodeFor, type Player } from "../auth/players";
+import { isAdminPlayer, playerStore, referralCodeFor, type Player } from "../auth/players";
 import { createSessionToken } from "../auth/tokens";
 import { validateTelegramInitDataDetailed, recentTelegramValidationFailures } from "../auth/telegram";
 import { ensureTelegramIdentity } from "../lib/account-identity";
@@ -366,40 +385,6 @@ type DailyRewardState = {
 };
 
 const DAILY_REWARD_COINS = [150, 200, 250, 300, 400, 500, 800];
-
-type ShopItemDef = {
-  id: string;
-  name: string;
-  category: string;
-  rarity: string;
-  price: number;
-  currency: "coins" | "gems";
-  featured: boolean;
-  description: string;
-  starsPrice?: number;
-  /** Phase 24: VIP-exclusive item (hidden + unpurchasable for non-VIP). */
-  vipOnly?: boolean;
-};
-
-const shopItems: ShopItemDef[] = [
-  { id: "back-sheikh-lotfollah", name: "گنبد شیخ لطف‌الله", category: "پشت کارت", rarity: "افسانه‌ای", price: 70, currency: "gems", featured: true, description: "نقش کاشی‌کاری برای دستی که مثل موزه می‌درخشد.", starsPrice: 25 },
-  { id: "table-kashan", name: "فرش کاشان", category: "میز", rarity: "کمیاب", price: 2200, currency: "coins", featured: true, description: "رنگ‌های گرم و حاشیه‌های اسلیمی برای میز شبانه." },
-  { id: "frame-eslimi", name: "قاب اسلیمی طلایی", category: "قاب آواتار", rarity: "کمیاب", price: 45, currency: "gems", featured: false, description: "حاشیه‌ی طلایی دور نامت در میدان." },
-  { id: "effect-simorgh", name: "پرواز سیمرغ", category: "جشن کوت", rarity: "افسانه‌ای", price: 120, currency: "gems", featured: true, description: "پس از کوت، بال‌های سیمرغ روی میز باز می‌شود.", starsPrice: 50 },
-  { id: "avatar-gordafarid", name: "گردآفرید", category: "آواتار", rarity: "حماسی", price: 3800, currency: "coins", featured: false, description: "یک قهرمان برای هر دست سخت." },
-  { id: "chat-tea", name: "چایخانه‌ی رفیقانه", category: "حباب گفتگو", rarity: "معمولی", price: 500, currency: "coins", featured: false, description: "حبابی با حال‌وهوای استکان چای تازه‌دم." },
-  // Phase 24: VIP-exclusive items — visible + purchasable only with an active VIP subscription.
-  { id: "frame-peacock", name: "قاب طاووس سلطنتی", category: "قاب آواتار", rarity: "حماسی", price: 3000, currency: "coins", featured: true, vipOnly: true, description: "قاب ویژه‌ی VIP با نقش طاووس و رنگ‌های لاک‌ورنی." },
-  { id: "table-persian-garden", name: "باغ ایرانی", category: "میز", rarity: "افسانه‌ای", price: 90, currency: "gems", featured: true, vipOnly: true, description: "میز ویژه‌ی VIP با چشمه‌وسط و پرچم‌های چهارباغ." },
-  // Phase 26: table props / quick-phrase packs / profile banners (content-only,
-  // same equip pattern as the Phase 13 cosmetics; phrases live in lib/quickphrases.ts).
-  { id: "prop-samovar", name: "سماور و قوری", category: "لوازم میز", rarity: "معمولی", price: 600, currency: "coins", featured: false, description: "سماوری بر سر میز که عطر چای تازه سرایت می‌کند." },
-  { id: "prop-tea-glass", name: "استکان چای", category: "لوازم میز", rarity: "معمولی", price: 450, currency: "coins", featured: false, description: "یک استکان کمرباری برای دست‌های خسته‌ی حکم." },
-  { id: "phrases-friendly", name: "جمله‌های رفیقانه", category: "بسته‌ی جمله‌ها", rarity: "معمولی", price: 800, currency: "coins", featured: true, description: "شش جمله‌ی کوتاه و گرم برای سر میز، بدون نیاز به تایپ." },
-  { id: "phrases-competitive", name: "جمله‌های میدانی", category: "بسته‌ی جمله‌ها", rarity: "کمیاب", price: 1200, currency: "coins", featured: false, description: "جمله‌های هیجانی برای بازی‌های نفس‌گیر." },
-  { id: "banner-takht", name: "بنر تخت جمشید", category: "بنر پروفایل", rarity: "کمیاب", price: 30, currency: "gems", featured: false, description: "ستون‌های تخت جمشید، پس‌زمینه‌ی نام تو." },
-  { id: "banner-naqsh", name: "بنر نقش جهان", category: "بنر پروفایل", rarity: "افسانه‌ای", price: 85, currency: "gems", featured: true, starsPrice: 35, description: "نقش جهان اصفهان برای پروفایلی که می‌درخشد." },
-];
 
 /** Real rooms created by authenticated players. */
 let rooms: Room[] = [];
@@ -809,6 +794,7 @@ async function profileResponse(player: Player) {
     equippedPhrasePack: player.equippedPhrasePack ?? null,
     equippedBanner: player.equippedBanner ?? null,
     locale: player.locale ?? "fa",
+    isAdmin: isAdminPlayer(player),
     vipActive: isVipActive(player),
     vipUntil: player.vipUntil ?? null,
     achievementsUnlocked: achievements.unlocked,
@@ -1608,8 +1594,19 @@ export function initBotMaintenance() {
   }, BOT_SWEEP_INTERVAL_MS);
 }
 
+/** Ladder payout settlement throttle — the ledger makes re-runs harmless. */
+let lastLadderPayoutCheck = 0;
+
 async function botMaintenanceTick() {
   const now = Date.now();
+  // Weekly/monthly Top-5 ladder payouts fire once per period rollover
+  // (spec §3) — checked at most every 5 minutes, idempotent via ledger.
+  if (now - lastLadderPayoutCheck > 5 * 60_000) {
+    lastLadderPayoutCheck = now;
+    void settleLadderPayouts().catch((error) => {
+      logger.warn({ err: error }, "Ladder payout sweep failed");
+    });
+  }
   // (1) propose bot fill for stale, still-unfilled rooms
   for (const room of rooms) {
     if (room.status !== "در انتظار" && room.status !== "آماده‌ی شروع") continue;
@@ -1801,58 +1798,43 @@ router.get("/lobby/events", requireAuth, (req, res) => {
 router.get("/rankings", requireAuth, async (req, res) => {
   const request = req as AuthedRequest;
   const me = request.player!;
-  const seen = new Set<string>();
-  const all = [
-    ...playerStore.list(),
-    ...(await listPersistedProfiles()).map((profile) => ({
-      ...profile,
-      isGuest: profile.id.startsWith("guest-"),
-      createdAt: "",
-    })),
-  ].filter((player) => {
-    if (seen.has(player.id)) return false;
-    seen.add(player.id);
-    return true;
-  });
-
-  // Real players first — by wins, then rating. Fixture names pad the board
-  // only while the arena has fewer real competitors.
-  const fixtures = [
-    { player: "سارا", title: "شاهنشاه", rating: 1840, wins: 306, trend: "up" },
-    { player: "پارسا", title: "استاد بزرگ", rating: 1778, wins: 288, trend: "up" },
-    { player: "مریم", title: "بُرش‌زن", rating: 1692, wins: 251, trend: "same" },
-    { player: "نگار", title: "حکم‌خوان", rating: 1604, wins: 208, trend: "up" },
-  ];
-
-  const real = all
-    .filter((player) => player.wins > 0 || player.rating !== 1000)
-    .sort((a, b) => b.wins - a.wins || b.rating - a.rating)
-    .map((player) => ({
-      player: player.displayName,
-      title: player.levelTitle,
-      rating: player.rating,
-      wins: player.wins,
-      trend: "up",
-    }));
-
-  const merged = [...real, ...fixtures]
-    .filter((entry, index, list) => list.findIndex((item) => item.player === entry.player) === index)
-    .sort((a, b) => b.wins - a.wins || b.rating - a.rating)
-    .slice(0, 12)
-    .map((entry, index) => ({ rank: index + 1, ...entry }));
-
-  if (!merged.some((entry) => entry.player === me.displayName)) {
-    merged.push({
-      rank: merged.length + 1,
+  const period = parseLadderPeriod((req.query.period as string | undefined) ?? "all");
+  // REAL data only: period boards aggregate the existing match_records; the
+  // all-time board is the existing profile ranking. Fixtures are gone.
+  const board = await computeLadder(period);
+  const entries = board.slice(0, 12).map((entry, index) => ({
+    rank: index + 1,
+    player: entry.displayName,
+    title: entry.levelTitle,
+    rating: entry.rating,
+    wins: entry.wins,
+    trend: entry.trend,
+    playerId: entry.playerId,
+    periodWins: entry.periodWins,
+    handsWon: entry.handsWon,
+  }));
+  if (!board.some((entry) => entry.playerId === me.id)) {
+    const mine = board.find((entry) => entry.playerId === me.id);
+    entries.push({
+      rank: board.findIndex((entry) => entry.playerId === me.id) + 1 || board.length + 1,
       player: me.displayName,
       title: me.levelTitle,
       rating: me.rating,
       wins: me.wins,
-      trend: "up",
+      trend: "",
+      playerId: me.id,
+      periodWins: mine?.periodWins ?? 0,
+      handsWon: mine?.handsWon ?? 0,
     });
   }
+  res.json(ListRankingsResponse.parse(entries));
+});
 
-  res.json(ListRankingsResponse.parse(merged));
+// Top-5 weekly/monthly reward tiers (spec §3) — server-side config, never
+// scattered through the frontend.
+router.get("/rankings/rewards", requireAuth, async (_req, res) => {
+  const { weekly, monthly } = ladderRewardConfig();
+  res.json(GetLadderRewardsResponse.parse({ weekly, monthly }));
 });
 
 // --- Daily rewards ---------------------------------------------------------
@@ -2476,9 +2458,10 @@ router.get("/shop/catalog", requireAuth, async (req, res) => {
   const vip = isVipActive(request.player!);
   res.json(
     GetShopCatalogResponse.parse(
-      shopItems
+      allProducts
         .filter((item) => vip || !item.vipOnly)
-        .map((item) => ({ ...item, owned: owned.has(item.id) })),
+        .filter((item) => vip || !(item.contents ?? []).some((contentId) => findProduct(contentId)?.vipOnly))
+        .map((item) => ({ ...item, owned: item.kind === undefined || item.kind === "cosmetic" ? owned.has(item.id) : false })),
     ),
   );
 });
@@ -2544,6 +2527,85 @@ router.post("/shop/items/:itemId/purchase", requireAuth, rateLimit({ name: "shop
     purchaseInFlight.delete(player.id);
   }
 });
+
+// --- Manual / admin-assisted purchases (spec §9-§12) -----------------------
+
+router.post(
+  "/purchases/requests",
+  requireAuth,
+  rateLimit({ name: "purchase.request", message: "درخواست‌های خرید زیاد پشت هم مجاز نیست؛ کمی صبر کن." }),
+  async (req, res) => {
+    const request = req as AuthedRequest;
+    const body = CreatePurchaseRequestBody.parse(req.body);
+    const product = findProduct(body.productKey);
+    if (!product) {
+      res.status(400).json({ error: "محصول ناشناخته است." });
+      return;
+    }
+    if (!["XTR", "TON", "MANUAL"].includes(body.currency)) {
+      res.status(400).json({ error: "روش پرداخت پشتیبانی نمی‌شود." });
+      return;
+    }
+    if (product.vipOnly && !isVipActive(request.player!)) {
+      res.status(403).json({ error: "این آیتم فقط برای اعضای VIP است." });
+      return;
+    }
+    const starsPrice = product.starsPrice ?? 0;
+    const created = await createPurchaseRequest({
+      player: request.player!,
+      productKey: product.id,
+      productName: product.name,
+      category: product.category,
+      price: starsPrice > 0 && body.currency === "XTR" ? starsPrice : product.price,
+      currency: body.currency,
+    });
+    res.json(CreatePurchaseRequestResponse.parse(created));
+  },
+);
+
+router.get("/purchases/my", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  res.json(ListMyPurchaseRequestsResponse.parse(await myPurchaseRequests(request.player!.id)));
+});
+
+router.post("/purchases/my/:requestCode/cancel", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const code = String(req.params.requestCode ?? "");
+  const result = await cancelOwnPurchaseRequest(request.player!.id, code);
+  if (!result.ok) {
+    res.status(400).json({ error: result.message });
+    return;
+  }
+  res.json(CancelMyPurchaseRequestResponse.parse({ ok: result.ok, message: result.message }));
+});
+
+// Admin web-app views / transitions (same state machine the bot commands use).
+router.get("/admin/purchase-requests", requireAuth, requireAdmin, async (_req, res) => {
+  res.json(ListAllPurchaseRequestsResponse.parse(await listPurchaseRequestsAdmin()));
+});
+
+router.post(
+  "/admin/purchase-requests/:requestCode/status",
+  requireAuth,
+  requireAdmin,
+  async (req, res) => {
+    const body = TransitionPurchaseRequestBody.parse(req.body);
+    if (!isPurchaseState(body.status)) {
+      res.status(400).json({ error: "وضعیت ناشناخته است." });
+      return;
+    }
+    const result = await transitionPurchaseRequest({
+      code: String(req.params.requestCode ?? ""),
+      next: body.status,
+      note: body.note,
+    });
+    if (!result.ok) {
+      res.status(400).json({ error: result.message });
+      return;
+    }
+    res.json(TransitionPurchaseRequestResponse.parse({ ok: result.ok, message: result.message }));
+  },
+);
 
 // --- Equipped cosmetics ------------------------------------------------------
 
@@ -3323,9 +3385,18 @@ router.post("/tournaments/weekly/join", requireAuth, rateLimit({ name: "tourname
 router.post("/shop/stars/purchase", requireAuth, async (req, res) => {
   const request = req as AuthedRequest;
   const body = PurchaseWithStarsBody.parse(req.body);
-  const item = shopItems.find((candidate) => candidate.id === body.itemId && candidate.starsPrice);
+  const item = findProduct(body.itemId);
   if (!item || !item.starsPrice) {
     res.status(400).json({ error: "این آیتم با ستاره قابل خرید نیست." });
+    return;
+  }
+  // Phase 24: VIP-exclusive contents cannot be bought without an active VIP.
+  if (item.vipOnly && !isVipActive(request.player!)) {
+    res.status(403).json({ error: "این آیتم فقط برای اعضای VIP است." });
+    return;
+  }
+  if (item.kind === "bundle" && (item.contents ?? []).some((contentId) => findProduct(contentId)?.vipOnly) && !isVipActive(request.player!)) {
+    res.status(403).json({ error: "این بسته فقط برای اعضای VIP است." });
     return;
   }
   const botToken = process.env.TELEGRAM_BOT_TOKEN;

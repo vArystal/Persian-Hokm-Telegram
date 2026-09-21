@@ -474,3 +474,41 @@ export const otpChallenges = pgTable("otp_challenges", {
   consumedAt: timestamp("consumed_at", { withTimezone: true }),
   createdDate: timestamp("created_date", { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [index("otp_challenges_phone_idx").on(t.purpose, t.phone)]);
+
+// --- Ladder & Store (2026-09-21) -------------------------------------------
+
+/** Manual/admin-assisted purchase requests (Stars fallback, TON, "contact admin"). */
+export const purchaseRequests = pgTable("purchase_requests", {
+  id: text("id").primaryKey(),
+  requestCode: text("request_code").notNull().unique(),
+  playerId: text("player_id").notNull(),
+  telegramId: text("telegram_id"),
+  displayName: text("display_name").notNull(),
+  username: text("username").notNull().default(""),
+  productKey: text("product_key").notNull(),
+  productName: text("product_name").notNull(),
+  category: text("category").notNull(),
+  price: integer("price").notNull(),
+  currency: text("currency").notNull(), // XTR | TON | MANUAL
+  status: text("status").notNull().default("pending"), // pending|contacted|approved|completed|rejected|cancelled
+  note: text("note").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("purchase_requests_player_idx").on(t.playerId, t.createdAt)]);
+
+/** Admin <-> user conversation threaded to a purchase request. */
+export const purchaseRequestMessages = pgTable("purchase_request_messages", {
+  id: text("id").primaryKey(),
+  requestId: text("request_id").notNull(),
+  sender: text("sender").notNull(), // user | admin
+  text: text("text").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("purchase_request_messages_request_idx").on(t.requestId, t.createdAt)]);
+
+/** Idempotency ledger for weekly/monthly Top-5 ladder payouts (one row per period). */
+export const ladderPayouts = pgTable("ladder_payouts", {
+  periodKey: text("period_key").primaryKey(), // weekly-2026-W38 | monthly-2026-09
+  periodType: text("period_type").notNull(), // weekly | monthly
+  paidAt: timestamp("paid_at", { withTimezone: true }).notNull().defaultNow(),
+  recipients: jsonb("recipients").notNull(), // [{ playerId, rank, coins, gems }]
+});

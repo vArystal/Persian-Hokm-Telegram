@@ -25,6 +25,8 @@ export interface PlayerProfile {
   locale: PlayerProfileLocale;
   /** True while the VIP subscription is active */
   vipActive: boolean;
+  /** True when the caller is an admin (ADMIN_IDS) */
+  isAdmin?: boolean;
   /**
      * VIP subscription expiry (ISO instant; null = never subscribed)
      * @nullable

@@ -36,6 +36,7 @@ export const AuthenticateTelegramResponse = zod.object({
   "streak": zod.number().int(),
   "locale": zod.enum(['fa', 'en']).describe('UI language preference (fa = Persian default, en = English)'),
   "vipActive": zod.boolean().describe('True while the VIP subscription is active'),
+  "isAdmin": zod.boolean().optional().describe('True when the caller is an admin (ADMIN_IDS)'),
   "vipUntil": zod.string().nullish().describe('VIP subscription expiry (ISO instant; null = never subscribed)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
@@ -84,6 +85,7 @@ export const AuthenticateGuestResponse = zod.object({
   "streak": zod.number().int(),
   "locale": zod.enum(['fa', 'en']).describe('UI language preference (fa = Persian default, en = English)'),
   "vipActive": zod.boolean().describe('True while the VIP subscription is active'),
+  "isAdmin": zod.boolean().optional().describe('True when the caller is an admin (ADMIN_IDS)'),
   "vipUntil": zod.string().nullish().describe('VIP subscription expiry (ISO instant; null = never subscribed)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
@@ -122,6 +124,7 @@ export const GetMySessionResponse = zod.object({
   "streak": zod.number().int(),
   "locale": zod.enum(['fa', 'en']).describe('UI language preference (fa = Persian default, en = English)'),
   "vipActive": zod.boolean().describe('True while the VIP subscription is active'),
+  "isAdmin": zod.boolean().optional().describe('True when the caller is an admin (ADMIN_IDS)'),
   "vipUntil": zod.string().nullish().describe('VIP subscription expiry (ISO instant; null = never subscribed)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
@@ -362,6 +365,7 @@ export const EquipItemResponse = zod.object({
   "streak": zod.number().int(),
   "locale": zod.enum(['fa', 'en']).describe('UI language preference (fa = Persian default, en = English)'),
   "vipActive": zod.boolean().describe('True while the VIP subscription is active'),
+  "isAdmin": zod.boolean().optional().describe('True when the caller is an admin (ADMIN_IDS)'),
   "vipUntil": zod.string().nullish().describe('VIP subscription expiry (ISO instant; null = never subscribed)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
@@ -392,7 +396,14 @@ export const GetMyInventoryResponse = zod.object({
   "featured": zod.boolean(),
   "description": zod.string().optional(),
   "starsPrice": zod.number().int().optional(),
-  "vipOnly": zod.boolean().optional().describe('True for VIP-exclusive items (hidden from non-VIP catalogs)')
+  "vipOnly": zod.boolean().optional().describe('True for VIP-exclusive items (hidden from non-VIP catalogs)'),
+  "section": zod.string().optional().describe('tables | card_models | currency | bundles | more'),
+  "kind": zod.string().optional().describe('cosmetic | coin_pack | gem_pack | bundle'),
+  "image": zod.string().optional().describe('Product artwork URL (\/shop\/<id>.png)'),
+  "coinsAmount": zod.number().int().optional().describe('Coins granted (coin packs & bundles)'),
+  "gemsAmount": zod.number().int().optional().describe('Gems granted (gem packs & bundles)'),
+  "contents": zod.array(zod.string()).optional().describe('Member product ids granted inside a bundle'),
+  "originalStarsPrice": zod.number().int().optional().describe('Sum-of-parts Stars price')
 })),
   "equipped": zod.object({
   "cardBack": zod.string().nullable(),
@@ -830,6 +841,124 @@ export const PurchaseWithStarsResponse = zod.object({
 
 
 /**
+ * @summary Top-5 weekly & monthly ladder reward tiers
+ */
+export const GetLadderRewardsResponse = zod.object({
+  "weekly": zod.array(zod.object({
+  "rank": zod.number().int(),
+  "coins": zod.number().int(),
+  "gems": zod.number().int()
+})),
+  "monthly": zod.array(zod.object({
+  "rank": zod.number().int(),
+  "coins": zod.number().int(),
+  "gems": zod.number().int()
+}))
+})
+
+
+/**
+ * @summary Request a manual/admin-assisted purchase (TON or contact-admin)
+ */
+export const CreatePurchaseRequestBody = zod.object({
+  "productKey": zod.string(),
+  "currency": zod.string().describe('XTR | TON | MANUAL')
+})
+
+export const CreatePurchaseRequestResponse = zod.object({
+  "id": zod.string().optional(),
+  "requestCode": zod.string(),
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "username": zod.string().optional(),
+  "productKey": zod.string(),
+  "productName": zod.string(),
+  "category": zod.string(),
+  "price": zod.number().int(),
+  "currency": zod.string().describe('XTR | TON | MANUAL'),
+  "status": zod.string().describe('pending | contacted | approved | completed | rejected | cancelled'),
+  "note": zod.string().optional(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+
+
+/**
+ * @summary List the caller's purchase requests with states
+ */
+export const ListMyPurchaseRequestsResponseItem = zod.object({
+  "id": zod.string().optional(),
+  "requestCode": zod.string(),
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "username": zod.string().optional(),
+  "productKey": zod.string(),
+  "productName": zod.string(),
+  "category": zod.string(),
+  "price": zod.number().int(),
+  "currency": zod.string().describe('XTR | TON | MANUAL'),
+  "status": zod.string().describe('pending | contacted | approved | completed | rejected | cancelled'),
+  "note": zod.string().optional(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+export const ListMyPurchaseRequestsResponse = zod.array(ListMyPurchaseRequestsResponseItem)
+
+
+/**
+ * @summary Cancel one of the caller's open purchase requests
+ */
+export const CancelMyPurchaseRequestParams = zod.object({
+  "requestCode": zod.coerce.string()
+})
+
+export const CancelMyPurchaseRequestResponse = zod.object({
+  "ok": zod.boolean(),
+  "message": zod.string()
+})
+
+
+/**
+ * @summary List purchase requests (admin only)
+ */
+export const ListAllPurchaseRequestsResponseItem = zod.object({
+  "id": zod.string().optional(),
+  "requestCode": zod.string(),
+  "playerId": zod.string(),
+  "displayName": zod.string(),
+  "username": zod.string().optional(),
+  "productKey": zod.string(),
+  "productName": zod.string(),
+  "category": zod.string(),
+  "price": zod.number().int(),
+  "currency": zod.string().describe('XTR | TON | MANUAL'),
+  "status": zod.string().describe('pending | contacted | approved | completed | rejected | cancelled'),
+  "note": zod.string().optional(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+export const ListAllPurchaseRequestsResponse = zod.array(ListAllPurchaseRequestsResponseItem)
+
+
+/**
+ * @summary Apply an admin state transition to a purchase request (COMPLETED grants the product)
+ */
+export const TransitionPurchaseRequestParams = zod.object({
+  "requestCode": zod.coerce.string()
+})
+
+export const TransitionPurchaseRequestBody = zod.object({
+  "status": zod.string().describe('contacted | approved | completed | rejected | cancelled'),
+  "note": zod.string().optional()
+})
+
+export const TransitionPurchaseRequestResponse = zod.object({
+  "ok": zod.boolean(),
+  "message": zod.string()
+})
+
+
+/**
  * @summary List the caller's friends with live presence
  */
 export const ListMyFriendsResponseItem = zod.object({
@@ -1236,6 +1365,7 @@ export const GetMyProfileResponse = zod.object({
   "streak": zod.number().int(),
   "locale": zod.enum(['fa', 'en']).describe('UI language preference (fa = Persian default, en = English)'),
   "vipActive": zod.boolean().describe('True while the VIP subscription is active'),
+  "isAdmin": zod.boolean().optional().describe('True when the caller is an admin (ADMIN_IDS)'),
   "vipUntil": zod.string().nullish().describe('VIP subscription expiry (ISO instant; null = never subscribed)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
@@ -1280,6 +1410,7 @@ export const UpdateMyProfileResponse = zod.object({
   "streak": zod.number().int(),
   "locale": zod.enum(['fa', 'en']).describe('UI language preference (fa = Persian default, en = English)'),
   "vipActive": zod.boolean().describe('True while the VIP subscription is active'),
+  "isAdmin": zod.boolean().optional().describe('True when the caller is an admin (ADMIN_IDS)'),
   "vipUntil": zod.string().nullish().describe('VIP subscription expiry (ISO instant; null = never subscribed)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
@@ -1927,13 +2058,20 @@ export const LeaveRoomResponse = zod.object({
 /**
  * @summary List top players
  */
+export const ListRankingsQueryParams = zod.object({
+  "period": zod.enum(['daily', 'weekly', 'monthly', 'all']).optional().describe('Ladder period (default all)')
+})
+
 export const ListRankingsResponseItem = zod.object({
   "rank": zod.number().int(),
   "player": zod.string(),
   "title": zod.string(),
   "rating": zod.number().int(),
   "wins": zod.number().int(),
-  "trend": zod.string()
+  "trend": zod.string(),
+  "playerId": zod.string().optional(),
+  "periodWins": zod.number().int().optional().describe('Wins inside the selected ladder period'),
+  "handsWon": zod.number().int().optional().describe('Hands won inside the selected ladder period')
 })
 export const ListRankingsResponse = zod.array(ListRankingsResponseItem)
 
@@ -2471,7 +2609,14 @@ export const GetShopCatalogResponseItem = zod.object({
   "featured": zod.boolean(),
   "description": zod.string().optional(),
   "starsPrice": zod.number().int().optional(),
-  "vipOnly": zod.boolean().optional().describe('True for VIP-exclusive items (hidden from non-VIP catalogs)')
+  "vipOnly": zod.boolean().optional().describe('True for VIP-exclusive items (hidden from non-VIP catalogs)'),
+  "section": zod.string().optional().describe('tables | card_models | currency | bundles | more'),
+  "kind": zod.string().optional().describe('cosmetic | coin_pack | gem_pack | bundle'),
+  "image": zod.string().optional().describe('Product artwork URL (\/shop\/<id>.png)'),
+  "coinsAmount": zod.number().int().optional().describe('Coins granted (coin packs & bundles)'),
+  "gemsAmount": zod.number().int().optional().describe('Gems granted (gem packs & bundles)'),
+  "contents": zod.array(zod.string()).optional().describe('Member product ids granted inside a bundle'),
+  "originalStarsPrice": zod.number().int().optional().describe('Sum-of-parts Stars price')
 })
 export const GetShopCatalogResponse = zod.array(GetShopCatalogResponseItem)
 
@@ -2499,7 +2644,14 @@ export const PurchaseShopItemResponse = zod.object({
   "featured": zod.boolean(),
   "description": zod.string().optional(),
   "starsPrice": zod.number().int().optional(),
-  "vipOnly": zod.boolean().optional().describe('True for VIP-exclusive items (hidden from non-VIP catalogs)')
+  "vipOnly": zod.boolean().optional().describe('True for VIP-exclusive items (hidden from non-VIP catalogs)'),
+  "section": zod.string().optional().describe('tables | card_models | currency | bundles | more'),
+  "kind": zod.string().optional().describe('cosmetic | coin_pack | gem_pack | bundle'),
+  "image": zod.string().optional().describe('Product artwork URL (\/shop\/<id>.png)'),
+  "coinsAmount": zod.number().int().optional().describe('Coins granted (coin packs & bundles)'),
+  "gemsAmount": zod.number().int().optional().describe('Gems granted (gem packs & bundles)'),
+  "contents": zod.array(zod.string()).optional().describe('Member product ids granted inside a bundle'),
+  "originalStarsPrice": zod.number().int().optional().describe('Sum-of-parts Stars price')
 }),
   "coins": zod.number().int(),
   "gems": zod.number().int(),

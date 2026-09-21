@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { logger } from "./logger";
 
 type DbModule = typeof import("@workspace/db");
@@ -149,6 +149,9 @@ export const EXPECTED_TABLES = [
   "tournament_entries",
   "abuse_reports",
   "audit_logs",
+  "purchase_requests",
+  "purchase_request_messages",
+  "ladder_payouts",
 ] as const;
 
 const isProduction = () => process.env.NODE_ENV === "production";
@@ -1732,5 +1735,299 @@ export async function savePassPremium(entry: PassPremiumSnapshot) {
       });
   } catch (error) {
     logger.warn({ err: error }, "Season pass premium save failed");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Ladder & Store (2026-09-21) — period match queries, purchase requests,
+// admin<->user threads, ladder payout idempotency ledger.
+// ---------------------------------------------------------------------------
+
+export async function listMatchRecordsBetween(
+  startISO: string,
+  endISO: string,
+): Promise<MatchRecordSnapshot[]> {
+  if (!database) return [];
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.matchRecords)
+      .where(
+        and(
+          gte(database.matchRecords.playedAt, new Date(startISO)),
+          lt(database.matchRecords.playedAt, new Date(endISO)),
+        ),
+      )
+      .orderBy(desc(database.matchRecords.playedAt));
+    return rows.map((row) => ({
+      id: row.id,
+      tableId: row.tableId,
+      roomName: row.roomName,
+      mode: row.mode,
+      code: row.code,
+      bluePlayerIds: (row.bluePlayerIds as string[]) ?? [],
+      redPlayerIds: (row.redPlayerIds as string[]) ?? [],
+      playerNames: (row.playerNames as Array<{ playerId: string; displayName: string }>) ?? [],
+      handsBlue: row.handsBlue,
+      handsRed: row.handsRed,
+      winner: row.winner,
+      playedAt: row.playedAt.toISOString(),
+      seasonId: row.seasonId,
+      ranked: row.ranked,
+      stakeCoins: row.stakeCoins,
+      playLog: (row.playLog as ReplayPlaySnapshot[]) ?? [],
+    }));
+  } catch (error) {
+    logger.warn({ err: error }, "Match record window listing failed");
+    return [];
+  }
+}
+
+export type PurchaseRequestSnapshot = {
+  id: string;
+  requestCode: string;
+  playerId: string;
+  telegramId: string | null;
+  displayName: string;
+  username: string;
+  productKey: string;
+  productName: string;
+  category: string;
+  price: number;
+  currency: string;
+  status: string;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type PurchaseRequestMessageSnapshot = {
+  id: string;
+  requestId: string;
+  sender: string;
+  text: string;
+  createdAt: string;
+};
+
+export async function savePurchaseRequest(request: PurchaseRequestSnapshot): Promise<void> {
+  if (!database) return;
+  try {
+    const values = {
+      id: request.id,
+      requestCode: request.requestCode,
+      playerId: request.playerId,
+      telegramId: request.telegramId,
+      displayName: request.displayName,
+      username: request.username,
+      productKey: request.productKey,
+      productName: request.productName,
+      category: request.category,
+      price: request.price,
+      currency: request.currency,
+      status: request.status,
+      note: request.note,
+      createdAt: new Date(request.createdAt),
+      updatedAt: new Date(request.updatedAt),
+    };
+    await database.db
+      .insert(database.purchaseRequests)
+      .values(values)
+      .onConflictDoUpdate({
+        target: database.purchaseRequests.id,
+        set: {
+          telegramId: values.telegramId,
+          username: values.username,
+          displayName: values.displayName,
+          status: values.status,
+          note: values.note,
+          updatedAt: values.updatedAt,
+        },
+      });
+  } catch (error) {
+    logger.warn({ err: error }, "Purchase request save failed");
+  }
+}
+
+export async function listPurchaseRequestsByPlayer(
+  playerId: string,
+): Promise<PurchaseRequestSnapshot[]> {
+  if (!database) return [];
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.purchaseRequests)
+      .where(eq(database.purchaseRequests.playerId, playerId))
+      .orderBy(desc(database.purchaseRequests.createdAt))
+      .limit(50);
+    return rows.map((row) => ({
+      id: row.id,
+      requestCode: row.requestCode,
+      playerId: row.playerId,
+      telegramId: row.telegramId,
+      displayName: row.displayName,
+      username: row.username,
+      productKey: row.productKey,
+      productName: row.productName,
+      category: row.category,
+      price: row.price,
+      currency: row.currency,
+      status: row.status,
+      note: row.note,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    }));
+  } catch (error) {
+    logger.warn({ err: error }, "Purchase request listing failed");
+    return [];
+  }
+}
+
+export async function listPurchaseRequestsAll(limit = 200): Promise<PurchaseRequestSnapshot[]> {
+  if (!database) return [];
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.purchaseRequests)
+      .orderBy(desc(database.purchaseRequests.createdAt))
+      .limit(limit);
+    return rows.map((row) => ({
+      id: row.id,
+      requestCode: row.requestCode,
+      playerId: row.playerId,
+      telegramId: row.telegramId,
+      displayName: row.displayName,
+      username: row.username,
+      productKey: row.productKey,
+      productName: row.productName,
+      category: row.category,
+      price: row.price,
+      currency: row.currency,
+      status: row.status,
+      note: row.note,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    }));
+  } catch (error) {
+    logger.warn({ err: error }, "Purchase request admin listing failed");
+    return [];
+  }
+}
+
+export async function findPurchaseRequestByCode(
+  code: string,
+): Promise<PurchaseRequestSnapshot | null> {
+  if (!database) return null;
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.purchaseRequests)
+      .where(eq(database.purchaseRequests.requestCode, code))
+      .limit(1);
+    if (rows.length === 0) return null;
+    const row = rows[0];
+    return {
+      id: row.id,
+      requestCode: row.requestCode,
+      playerId: row.playerId,
+      telegramId: row.telegramId,
+      displayName: row.displayName,
+      username: row.username,
+      productKey: row.productKey,
+      productName: row.productName,
+      category: row.category,
+      price: row.price,
+      currency: row.currency,
+      status: row.status,
+      note: row.note,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  } catch (error) {
+    logger.warn({ err: error }, "Purchase request lookup failed");
+    return null;
+  }
+}
+
+export async function savePurchaseRequestMessage(
+  message: PurchaseRequestMessageSnapshot,
+): Promise<void> {
+  if (!database) return;
+  try {
+    await database.db.insert(database.purchaseRequestMessages).values({
+      id: message.id,
+      requestId: message.requestId,
+      sender: message.sender,
+      text: message.text,
+      createdAt: new Date(message.createdAt),
+    });
+  } catch (error) {
+    logger.warn({ err: error }, "Purchase request message save failed");
+  }
+}
+
+export async function listPurchaseRequestMessages(
+  requestId: string,
+): Promise<PurchaseRequestMessageSnapshot[]> {
+  if (!database) return [];
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.purchaseRequestMessages)
+      .where(eq(database.purchaseRequestMessages.requestId, requestId))
+      .orderBy(database.purchaseRequestMessages.createdAt)
+      .limit(200);
+    return rows.map((row) => ({
+      id: row.id,
+      requestId: row.requestId,
+      sender: row.sender,
+      text: row.text,
+      createdAt: row.createdAt.toISOString(),
+    }));
+  } catch (error) {
+    logger.warn({ err: error }, "Purchase request message listing failed");
+    return [];
+  }
+}
+
+export type LadderPayoutSnapshot = {
+  periodKey: string;
+  periodType: string;
+  paidAt: string;
+  recipients: Array<{ playerId: string; rank: number; coins: number; gems: number }>;
+};
+
+export async function findLadderPayout(periodKey: string): Promise<LadderPayoutSnapshot | null> {
+  if (!database) return null;
+  try {
+    const rows = await database.db
+      .select()
+      .from(database.ladderPayouts)
+      .where(eq(database.ladderPayouts.periodKey, periodKey))
+      .limit(1);
+    if (rows.length === 0) return null;
+    const row = rows[0];
+    return {
+      periodKey: row.periodKey,
+      periodType: row.periodType,
+      paidAt: row.paidAt.toISOString(),
+      recipients: row.recipients as LadderPayoutSnapshot["recipients"],
+    };
+  } catch (error) {
+    logger.warn({ err: error }, "Ladder payout lookup failed");
+    return null;
+  }
+}
+
+export async function saveLadderPayout(payout: LadderPayoutSnapshot): Promise<void> {
+  if (!database) return;
+  try {
+    await database.db.insert(database.ladderPayouts).values({
+      periodKey: payout.periodKey,
+      periodType: payout.periodType,
+      paidAt: new Date(payout.paidAt),
+      recipients: payout.recipients,
+    });
+  } catch (error) {
+    logger.warn({ err: error }, "Ladder payout save failed");
   }
 }

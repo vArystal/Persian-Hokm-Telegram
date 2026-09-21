@@ -94,6 +94,13 @@
       "tag": "0012_friends_room_lobby",
       "checksum": "",
       "breakpoints": true
+    },
+    {
+      "version": "8",
+      "when": 1789999000000,
+      "tag": "0013_ladder_store",
+      "checksum": "",
+      "breakpoints": true
     }
   ]
 }
