@@ -513,22 +513,44 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 /* Opponent card backs: fanned minis rendered from table state. */
 .mini-card-back { background: linear-gradient(135deg, #7a2d3e 0%, #4e1c29 100%); }
 .mini-card-back + .mini-card-back { margin-inline-start: -8px; }
+/* Shop art is the game skin: the thumbnail and equipped visual use the
+   same checked-in /shop files, never a CSS approximation of another product. */
 [data-card-back="back-sheikh-lotfollah"] .mini-card-back {
-  background:
-    radial-gradient(circle at 50% 78%, #f3d27a 0%, #e8b84b 22%, transparent 23%),
-    radial-gradient(circle at 50% 40%, #1f6f79 0%, #14555e 45%, #0d3d45 100%);
-  border-color: rgba(243, 210, 122, .55);
+  background: url("/shop/back-sheikh-lotfollah.png") center / cover no-repeat;
 }
-/* Table felt skins */
+[data-card-back="back-hafez"] .mini-card-back {
+  background: url("/shop/back-hafez.png") center / cover no-repeat;
+}
+[data-card-back="back-kilim"] .mini-card-back {
+  background: url("/shop/back-kilim.png") center / cover no-repeat;
+}
+[data-card-back="back-shamseh"] .mini-card-back {
+  background: url("/shop/back-shamseh.png") center / cover no-repeat;
+}
 .table-felt[data-table-skin="table-kashan"] {
-  background-image:
-    radial-gradient(ellipse at 50% 50%, rgba(216, 165, 75, .18) 0%, transparent 62%),
-    radial-gradient(circle at 50% 45%, #8c3b2f 0%, #6d2a24 60%, #4e1c1a 100%),
-    radial-gradient(circle at center, rgba(224, 167, 46, .18) 1.3px, transparent 1.9px),
-    linear-gradient(45deg, rgba(240, 245, 240, .05) 25%, transparent 25%, transparent 75%, rgba(240, 245, 240, .05) 75%),
-    linear-gradient(-45deg, rgba(240, 245, 240, .05) 25%, transparent 25%, transparent 75%, rgba(240, 245, 240, .05) 75%);
-  background-size: auto, auto, 26px 26px, 26px 26px, 26px 26px;
-  box-shadow: inset 0 0 0 12px rgba(216, 165, 75, .24), inset 0 0 70px rgba(28, 10, 8, .55);
+  background-image: linear-gradient(rgba(12, 24, 22, .24), rgba(12, 24, 22, .32)), url("/shop/table-kashan.png");
+  background-size: cover;
+  background-position: center;
+}
+.table-felt[data-table-skin="table-persian-garden"] {
+  background-image: linear-gradient(rgba(12, 24, 22, .24), rgba(12, 24, 22, .32)), url("/shop/table-persian-garden.png");
+  background-size: cover;
+  background-position: center;
+}
+.table-felt[data-table-skin="table-tabriz"] {
+  background-image: linear-gradient(rgba(12, 24, 22, .24), rgba(12, 24, 22, .32)), url("/shop/table-tabriz.png");
+  background-size: cover;
+  background-position: center;
+}
+.table-felt[data-table-skin="table-qajar-royal"] {
+  background-image: linear-gradient(rgba(12, 24, 22, .24), rgba(12, 24, 22, .32)), url("/shop/table-qajar-royal.png");
+  background-size: cover;
+  background-position: center;
+}
+.table-felt[data-table-skin="table-yalda"] {
+  background-image: linear-gradient(rgba(12, 24, 22, .24), rgba(12, 24, 22, .32)), url("/shop/table-yalda.png");
+  background-size: cover;
+  background-position: center;
 }
 /* Avatar frame skins */
 [data-frame-skin="frame-eslimi"] > :first-child > :first-child {
@@ -542,33 +564,6 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 }
 
 
-/* --- Phase 14: per-item shop previews (data-item-id on the card article) --- */
-[data-item-id="chat-tea"] .shop-item-preview {
-  background: linear-gradient(160deg, #f6e7c6 0%, #ecd6a4 100%) !important;
-  border-color: #d9b47a !important;
-}
-[data-item-id="back-sheikh-lotfollah"] .shop-item-preview {
-  background:
-    radial-gradient(circle at 50% 78%, #f3d27a 0%, #e8b84b 30%, transparent 31%),
-    radial-gradient(circle at 50% 40%, #1f6f79 0%, #14555e 55%, #0d3d45 100%) !important;
-  border-color: #f3d27a !important;
-}
-[data-item-id="table-kashan"] .shop-item-preview {
-  background: radial-gradient(circle at 50% 45%, #8c3b2f 0%, #6d2a24 60%, #4e1c1a 100%) !important;
-  border-color: #d8a54b !important;
-}
-[data-item-id="frame-eslimi"] .shop-item-preview {
-  border-color: #d4af37 !important;
-  box-shadow: 0 0 0 3px rgba(212, 175, 55, .35);
-}
-[data-item-id="avatar-gordafarid"] .shop-item-preview {
-  background: linear-gradient(150deg, #f8e8ee 0%, #f2cdda 100%) !important;
-  border-color: #d98ba3 !important;
-}
-[data-item-id="celebration-firoozeh"] .shop-item-preview {
-  background: radial-gradient(circle at 50% 55%, #67e8d9 0%, #1a9e96 45%, #0f3d5c 100%) !important;
-  border-color: #e0a72e !important;
-}
 /* Girih lattice overlay for the shop screen hero */
 .pattern-girih.is-hero-overlay { opacity: .14; }
 

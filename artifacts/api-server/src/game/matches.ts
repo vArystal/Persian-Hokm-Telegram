@@ -499,7 +499,14 @@ export function viewFor(
   viewerId: string | null,
   isConnected: (playerId: string) => boolean,
 ): MatchView {
-  const hand = viewerId && match.hands[viewerId] ? [...match.hands[viewerId]] : [];
+  // Classic Hokm begins with five visible cards. Keep the remaining cards
+  // server-side until the hakem declares trump, including after reconnects.
+  // Shelem's auction still uses the full hand (its rules are unchanged).
+  const initialDeal = match.awaitingTrump && !isShelemMode(match.mode);
+  const visibleCount = (playerId: string) =>
+    initialDeal ? Math.min(match.hands[playerId]?.length ?? 0, 5) : match.hands[playerId]?.length ?? 0;
+  const hand = viewerId && match.hands[viewerId]
+    ? match.hands[viewerId].slice(0, visibleCount(viewerId)) : [];
   const viewer = viewerId ? match.players.find((player) => player.playerId === viewerId) : undefined;
   return {
     // Phase 26: one-tap chat phrases come from the viewer's own equipped pack.
@@ -515,7 +522,7 @@ export function viewFor(
     players: match.players.map((player) => ({
       ...player,
       connected: isConnected(player.playerId),
-      cardCount: match.hands[player.playerId]?.length ?? 0,
+      cardCount: visibleCount(player.playerId),
     })),
     hand,
     hakemId: match.hakemId,
@@ -539,7 +546,7 @@ export function viewFor(
     handCounts: match.players.map((player) => ({
       playerId: player.playerId,
       seat: player.seat,
-      count: match.hands[player.playerId]?.length ?? 0,
+      count: visibleCount(player.playerId),
     })),
     createdAt: match.createdAt,
     isSpectator: !viewerId || !match.players.some((player) => player.playerId === viewerId),

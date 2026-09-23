@@ -492,7 +492,7 @@ export async function listInventory(playerId: string): Promise<string[]> {
     return rows.map((row) => row.itemId);
   } catch (error) {
     logger.warn({ err: error }, "Inventory lookup failed");
-    return [];
+    throw error; // never show "not owned" when the DB could not be read
   }
 }
 
@@ -505,6 +505,7 @@ export async function saveInventoryItem(playerId: string, itemId: string) {
       .onConflictDoNothing();
   } catch (error) {
     logger.warn({ err: error }, "Inventory persistence failed");
+    throw error; // admin must not mark a manual delivery completed without ownership
   }
 }
 

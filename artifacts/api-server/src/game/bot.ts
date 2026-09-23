@@ -18,6 +18,7 @@
  * never filled or replaced by bots.
  */
 import { saveMatch } from "../lib/persistence";
+import { isShelemMode } from "./shelem";
 import {
   RANK_VALUES,
   type Card,
@@ -98,7 +99,10 @@ export function bestLegalCardId(match: MatchState, playerId: string): string | n
 
 /** Bot hakem: declare the suit it holds the most of. */
 export function bestTrumpSuit(match: MatchState, playerId: string): string {
-  const hand = match.hands[playerId] ?? [];
+  // A Hokm bot, like a human hakem, chooses from the first five cards only.
+  const hand = isShelemMode(match.mode)
+    ? match.hands[playerId] ?? []
+    : (match.hands[playerId] ?? []).slice(0, 5);
   const counts = new Map<string, number>();
   for (const card of hand) counts.set(card.suit, (counts.get(card.suit) ?? 0) + 1);
   let best = "خشت";

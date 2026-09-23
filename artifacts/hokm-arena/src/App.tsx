@@ -1561,6 +1561,7 @@ function PaymentSheet({ item, onClose, onStars, onRequest, pending }: { item: an
       <div className="w-full max-w-sm rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 shadow-2xl" onClick={(event) => event.stopPropagation()}>
         <div className="mb-1 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">پرداخت</div>
         <h2 className="font-display text-2xl">{item.name}</h2>
+        {item.image && <img src={item.image} alt={item.name} className="mt-3 h-52 w-full rounded-xl object-contain" />}
         <p className="mt-2 text-xs leading-6 text-[hsl(var(--muted-foreground))]">{item.description}</p>
         {item.starsPrice ? (
           <button data-testid={`sheet-stars-${item.id}`} disabled={pending} onClick={onStars} className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 py-3 text-sm font-extrabold text-amber-950 disabled:opacity-50"><Star size={16} className="fill-amber-900" /> پرداخت با ستاره تلگرام · {formatNumber(item.starsPrice)} ستاره</button>
@@ -1585,13 +1586,20 @@ function Shop() {
   const cancelRequest = useCancelMyPurchaseRequest();
   const allRequestsQuery = useListAllPurchaseRequests();
   const transitionRequest = useTransitionPurchaseRequest();
-  const inventoryQuery = useGetMyInventory({ query: { queryKey: getGetMyInventoryQueryKey(), staleTime: Infinity, gcTime: Infinity } as any });
+  // Manual grants can complete while the shop is already open. Refresh the
+  // same inventory the equip endpoint checks, rather than trusting cached catalog flags.
+  const inventoryQuery = useGetMyInventory({ query: { queryKey: getGetMyInventoryQueryKey(), refetchOnMount: 'always', refetchOnWindowFocus: 'always', refetchInterval: 5000 } as any });
   const equip = useEquipItem();
   const queryClient = useQueryClient();
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
   const [section, setSection] = useState<string>('all');
   const [sheet, setSheet] = useState<any | null>(null);
-  const catalog = catalogQuery.data ?? [];
+  const catalog = (catalogQuery.data ?? []).map((item: any) => ({
+    ...item,
+    owned: (!item.kind || item.kind === 'cosmetic')
+      ? inventoryQuery.data?.items?.find((ownedItem: any) => ownedItem.id === item.id)?.owned ?? item.owned
+      : item.owned,
+  }));
   const myRequests = myRequestsQuery.data ?? [];
   const isAdmin = !!(profileQuery.data as any)?.isAdmin;
   const adminRequests = allRequestsQuery.data ?? [];
@@ -1634,6 +1642,7 @@ function Shop() {
       {
         onSuccess: (result) => {
           queryClient.invalidateQueries({ queryKey: getGetShopCatalogQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetMyInventoryQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
           setFeedback({ kind: 'success', message: result.message });
         },
@@ -1673,6 +1682,8 @@ function Shop() {
         onSuccess: (result) => {
           queryClient.invalidateQueries({ queryKey: getListAllPurchaseRequestsQueryKey() });
           queryClient.invalidateQueries({ queryKey: getListMyPurchaseRequestsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetShopCatalogQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetMyInventoryQueryKey() });
           setFeedback({ kind: 'success', message: result.message });
         },
         onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
@@ -1714,7 +1725,7 @@ function ProductCard({ item, isEquipped, onEquip, onBuy, onBuyStars, onOpenSheet
   const isCosmetic = !item.kind || item.kind === 'cosmetic';
   return <article data-item-id={item.id} className="group overflow-hidden rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-sm transition-transform hover:-translate-y-1">
     <div className={`relative flex h-36 items-center justify-center ${item.category === 'میز' ? 'table-felt' : 'bg-[hsl(var(--muted))]'}`}>
-      {item.image ? <img src={item.image} alt={item.name} className="h-full w-full object-cover" loading="lazy" /> : <div className="shop-item-preview h-20 w-28 rounded-2xl border-2 border-[hsl(var(--primary)/.45)] bg-[hsl(var(--sidebar)/.75)] shadow-xl transition-transform group-hover:rotate-3 group-hover:scale-105">{item.category === 'پشت کارت' && <div className="pattern-khatam h-full rounded-2xl opacity-70" />}{item.category !== 'پشت کارت' && <div className="flex h-full items-center justify-center text-[hsl(var(--primary))]"><Crown size={34} strokeWidth={1.2} /></div>}</div>}
+      {item.image ? <img src={item.image} alt={item.name} className="h-full w-full object-contain" loading="lazy" /> : <span className="px-4 text-center text-xs text-[hsl(var(--muted-foreground))]">{t('shop.asset_unavailable')}</span>}
       <div className="absolute right-3 top-3 rounded-lg bg-[hsl(var(--card)/.88)] px-2 py-1 text-[9px] font-bold text-[hsl(var(--accent))]">{item.rarity}</div>
       {item.featured && <div className="absolute left-3 top-3 rounded-lg bg-[hsl(var(--primary))] px-2 py-1 text-[9px] font-extrabold text-[hsl(var(--primary-foreground))]">{t('home.today_picks')}</div>}
       {item.kind === 'bundle' && item.originalStarsPrice ? <div className="absolute bottom-3 left-3 rounded-lg bg-emerald-600 px-2 py-1 text-[9px] font-extrabold text-white">٪{formatNumber(Math.round((1 - item.starsPrice / item.originalStarsPrice) * 100))} تخفیف</div> : null}
@@ -1804,7 +1815,7 @@ function Table() {
   const queryClient = useQueryClient();
   const tableQuery = useGetTableState(id);
   // Cosmetics are fetched once per session and cached for its lifetime.
-  const inventoryQuery = useGetMyInventory({ query: { queryKey: getGetMyInventoryQueryKey(), staleTime: Infinity, gcTime: Infinity } as any });
+  const inventoryQuery = useGetMyInventory({ query: { queryKey: getGetMyInventoryQueryKey(), refetchOnMount: 'always', refetchOnWindowFocus: 'always', refetchInterval: 5000 } as any });
   const equipped = inventoryQuery.data?.equipped;
   const playCard = usePlayCard();
   const chooseTrump = useChooseTrump();
@@ -1873,6 +1884,19 @@ function Table() {
   const turnSecondsLeft = table?.turnStartedAt
     ? Math.max(0, 30 - Math.floor((clockNow - new Date(table.turnStartedAt).getTime()) / 1000))
     : null;
+  // Start the hint clock when THIS client first receives the five cards,
+  // not at server deal time. No network mutation or auto-trump is scheduled.
+  const [fiveCardReceipt, setFiveCardReceipt] = useState<{ handKey: string; at: number } | null>(null);
+  const fiveCardHandKey = `${table?.id}:${table?.handNumber}:${table?.turnStartedAt}`;
+  const eligibleForBotPrompt = table?.awaitingTrump && !table?.bidding
+    && table?.hakemId === myId && (table?.hand?.length ?? 0) === 5
+    && table?.players?.some((seat: any) => seat.isBot);
+  useEffect(() => {
+    setFiveCardReceipt(eligibleForBotPrompt ? { handKey: fiveCardHandKey, at: Date.now() } : null);
+  }, [eligibleForBotPrompt, fiveCardHandKey]);
+  const showBotTrumpPrompt = !!eligibleForBotPrompt
+    && fiveCardReceipt?.handKey === fiveCardHandKey
+    && clockNow - fiveCardReceipt.at >= 5000;
   // Detect a completed trick (counter advanced with a full 4-card trick on
   // screen) and sweep the played cards toward the team that took it.
   useEffect(() => {
@@ -2077,6 +2101,7 @@ function Table() {
           {myId === table.hakemId ? (
             <>
               <div className="text-xs font-bold">{t('table.you_are_hakem')}</div>
+              {showBotTrumpPrompt && <div data-testid="bot-trump-prompt" role="status" className="rounded-xl bg-[hsl(var(--muted))] p-2.5 text-xs">{t('table.bot_trump_prompt')}</div>}
               <div className="grid grid-cols-2 gap-2" data-testid="trump-choices">
                 {['دل', 'خشت', 'پیک', 'گشنیز'].map((suit) => (
                   <button key={suit} data-testid={`button-trump-${suit}`} disabled={chooseTrump.isPending} onClick={() => declareTrump(suit)} className="rounded-xl bg-[hsl(var(--primary))] px-3 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50">{t('suit.' + suit)}</button>

@@ -171,6 +171,9 @@ const EN: Record<string, string> = {
   'table.back_rooms': 'Back to rooms',
   'table.hakem': 'Hakem',
   'table.you_are_hakem': "You're the hakem — choose the trump suit:",
+  'table.bot_trump_prompt': 'Choose trump from your first five cards to continue the game.',
+  'shop.asset_unavailable': 'Actual product artwork is not available yet.',
+
   'table.waiting_trump': 'Waiting for {hakem} to declare trump...',
   'table.trump_header': 'Trump suit',
   'table.eyebrow': 'Live table · Multiplayer',
@@ -614,6 +617,8 @@ const FA_EXTRA: Record<string, string> = {
   'name.client_fallback_error': 'ثبت نام ممکن نشد؛ دوباره امتحان کن.',
   'name.telegram_failed': 'ورود تلگرام ممکن نشد؛ فعلاً با نام دلخواهت به‌عنوان مهمان وارد شو.',
   'name.privacy_note': 'نامت فقط برای نمایش در بازی استفاده می‌شود.',
+  'table.bot_trump_prompt': 'از پنج کارت اولت حکم را انتخاب کن تا بازی ادامه پیدا کند.',
+  'shop.asset_unavailable': 'تصویر واقعی این آیتم هنوز موجود نیست.',
   'onboarding.s1_title': 'میدان حکم',
   'onboarding.s1_body': 'چهار نفر، دو تیم. حاکم حکم را اعلام می‌کند و تیمی که زودتر ۷ دست ببرد، پادشاه میز است.',
   'onboarding.s2_title': 'میزها و بازی‌ها',

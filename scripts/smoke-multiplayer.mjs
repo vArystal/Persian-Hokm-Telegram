@@ -230,11 +230,11 @@ const myState = async (player) => (await api(`/tables/${roomId}/state`, { token:
 {
   const state = await myState(host);
   const checks = [
-    ["hand has 13 cards", state.hand?.length === 13],
+    ["initial Hokm hand shows only five cards", state.hand?.length === 5],
     ["you is set", state.you === host.player.id],
     ["awaitingTrump is true", state.awaitingTrump === true],
     ["all four seats present", state.players?.length === 4],
-    ["handCounts redacted", state.handCounts?.every((h) => h.count === 13)],
+    ["initial deal counts show five visible cards", state.handCounts?.every((h) => h.count === 5)],
     ["opponent hands hidden", !("hands" in state)],
   ];
   for (const [label, passed] of checks) passed ? ok(label) : fail(label, JSON.stringify(state).slice(0, 200));
@@ -260,6 +260,8 @@ checkpoint("7. trump: wrong player rejected, hakem accepted");
   });
   if (good.status === 200 && good.data.trumpSuit === "پیک" && good.data.awaitingTrump === false) {
     ok(`trump declared by hakem (${hakem.name})`);
+    if (good.data.hand?.length === 13 && good.data.handCounts?.every((seat) => seat.count === 13)) ok("remaining eight cards revealed after trump");
+    else fail("remaining eight cards after trump", JSON.stringify(good.data.handCounts));
   } else {
     fail("trump declaration", JSON.stringify(good.data).slice(0, 200));
   }
@@ -713,7 +715,7 @@ let quickRoomId = null;
   }
   if (quickRoomId) {
     const state = await api(`/tables/${quickRoomId}/state`, { token: queuePlayers[0].token });
-    if (state.status === 200 && state.data.hand?.length === 13 && state.data.awaitingTrump === true) {
+    if (state.status === 200 && state.data.hand?.length === 5 && state.data.awaitingTrump === true) {
       ok("quick-match table auto-dealt a hand");
     } else {
       fail("quick-match table state", JSON.stringify(state.data).slice(0, 200));

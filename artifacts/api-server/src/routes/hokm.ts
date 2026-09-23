@@ -14,6 +14,7 @@ import {
   listPersistedProfiles,
   removeRoomMember,
   saveInventoryItem,
+  saveMatch,
   saveRewardState,
   saveProfile,
   saveRoom,
@@ -640,13 +641,20 @@ async function rewardFor(playerId: string): Promise<DailyRewardState> {
 }
 
 async function ownedItems(playerId: string): Promise<Set<string>> {
-  const cached = inventory.get(playerId);
-  if (cached) return cached;
-  const persisted = await listInventory(playerId);
-  const set = new Set<string>(persisted);
-  set.add("frame-eslimi"); // welcome gift for every player
-  inventory.set(playerId, set);
-  return set;
+  // Admin deliveries and Stars grants happen outside this route. DB-backed
+  // inventory must be read afresh, or a warm cache hides newly granted items.
+  // Keep the original in-memory fallback for development without a database.
+  if (persistencePool()) {
+    const owned = new Set(await listInventory(playerId));
+    owned.add("frame-eslimi");
+    return owned;
+  }
+  let owned = inventory.get(playerId);
+  if (!owned) {
+    owned = new Set(["frame-eslimi"]);
+    inventory.set(playerId, owned);
+  }
+  return owned;
 }
 
 // ---------------------------------------------------------------------------
@@ -2522,11 +2530,13 @@ router.post("/shop/items/:itemId/purchase", requireAuth, rateLimit({ name: "shop
       res.status(400).json({ error: "Not enough gems" });
       return;
     }
+    // A failed inventory write must never charge a player without delivering
+    // the item. The purchaseInFlight guard above serializes this player's buys.
+    await saveInventoryItem(player.id, item.id);
+    owned.add(item.id);
     if (body.currency === "coins") player.coins -= item.price;
     if (body.currency === "gems") player.gems -= item.price;
     await recordTransaction(player, item.currency === "coins" ? "coins" : "gems", -item.price, `خرید ${item.name}`);
-    owned.add(item.id);
-    await saveInventoryItem(player.id, item.id);
     await saveProfile(player);
     res.json(
         PurchaseShopItemResponse.parse({
@@ -2660,6 +2670,15 @@ router.post(
     }
     player[slot] = item.id;
     await saveProfile(player);
+    if (slot === "equippedCardBack") {
+      for (const match of allMatches()) {
+        const seat = match.players.find((member) => member.playerId === player.id);
+        if (!seat) continue;
+        seat.equippedCardBack = item.id;
+        void saveMatch(match);
+        broadcastMatch(match);
+      }
+    }
     res.json(EquipItemResponse.parse(await profileResponse(player)));
   },
 );
