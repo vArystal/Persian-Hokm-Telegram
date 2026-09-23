@@ -305,6 +305,20 @@ export const JoinQuickMatchResponse = zod.object({
 
 
 /**
+ * @summary Start a non-ranked quick game with three bots after five seconds of queueing
+ */
+export const PlayQuickMatchWithBotsResponse = zod.object({
+  "inQueue": zod.boolean(),
+  "playersInQueue": zod.number().int(),
+  "playersNeeded": zod.number().int(),
+  "position": zod.number().int().nullable(),
+  "roomId": zod.string().nullable(),
+  "joinedAt": zod.string().nullable(),
+  "ranked": zod.boolean()
+})
+
+
+/**
  * @summary Leave the quick-match queue
  */
 export const LeaveQuickMatchResponse = zod.object({

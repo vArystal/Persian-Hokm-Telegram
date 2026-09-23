@@ -14,8 +14,8 @@
  * bot calls the exact functions the engine uses, so it can never play an
  * illegal card.
  *
- * Bots only exist in UNRANKED play (rooms); ranked/quick-match matches are
- * never filled or replaced by bots.
+ * Bots only exist in UNRANKED play. A player can explicitly opt in after
+ * five seconds in the casual quick queue; ranked matches never use bots.
  */
 import { saveMatch } from "../lib/persistence";
 import { isShelemMode } from "./shelem";

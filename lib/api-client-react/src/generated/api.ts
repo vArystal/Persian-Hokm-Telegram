@@ -729,6 +729,77 @@ export const useJoinQuickMatch = <TError = ErrorType<ErrorResponse>,
       return useMutation(getJoinQuickMatchMutationOptions(options));
     }
 
+export const getPlayQuickMatchWithBotsUrl = () => {
+
+
+
+
+  return `/api/quick-match/play-bots`
+}
+
+/**
+ * @summary Start a non-ranked quick game with three bots after five seconds of queueing
+ */
+export const playQuickMatchWithBots = async ( options?: Parameters<typeof customFetch>[1]): Promise<QuickMatchStatus> => {
+
+  return customFetch<QuickMatchStatus>(getPlayQuickMatchWithBotsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getPlayQuickMatchWithBotsMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof playQuickMatchWithBots>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof playQuickMatchWithBots>>, TError,void, TContext> => {
+
+const mutationKey = ['playQuickMatchWithBots'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof playQuickMatchWithBots>>, void> = () => {
+
+
+          return  playQuickMatchWithBots(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PlayQuickMatchWithBotsMutationResult = NonNullable<Awaited<ReturnType<typeof playQuickMatchWithBots>>>
+
+    export type PlayQuickMatchWithBotsMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Start a non-ranked quick game with three bots after five seconds of queueing
+ */
+export const usePlayQuickMatchWithBots = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof playQuickMatchWithBots>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof playQuickMatchWithBots>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getPlayQuickMatchWithBotsMutationOptions(options));
+    }
+
 export const getLeaveQuickMatchUrl = () => {
 
 

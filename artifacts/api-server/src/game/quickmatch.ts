@@ -2,7 +2,8 @@
  * Quick-match queue.
  *
  * Players join a single global queue; the moment four players are waiting, the
- * routes layer pops a batch and spins up an auto-started room for them. Each
+ * routes layer pops a batch and spins up an auto-started room for them. A
+ * casual entrant may instead opt in to three bots after five seconds. Each
  * matched player keeps a `matchedRoom` marker so their queue status can point
  * them at the new table even after the queue slot is released.
  */
@@ -45,6 +46,19 @@ export function joinQueue(playerId: string, playerName: string, ranked = false):
 export function leaveQueue(playerId: string): void {
   queue = queue.filter((entry) => entry.playerId !== playerId);
   matchedRooms.delete(playerId);
+}
+
+/** Claim an unranked queue entry only after the 5s human-match window.
+ * This removes it synchronously so a fourth human cannot match it mid-start. */
+export function takeBotOffer(playerId: string, waitMs = 5000): QuickMatchEntry | null {
+  const index = queue.findIndex((entry) => entry.playerId === playerId);
+  if (index < 0 || queue[index].ranked || Date.now() - Date.parse(queue[index].joinedAt) < waitMs) return null;
+  return queue.splice(index, 1)[0];
+}
+
+/** Return a claimed entry to matchmaking if starting its bot game fails. */
+export function restoreBotOffer(entry: QuickMatchEntry): void {
+  if (!isInQueue(entry.playerId) && !matchedRooms.has(entry.playerId)) queue.unshift(entry);
 }
 
 export function hasFullBatch(): boolean {

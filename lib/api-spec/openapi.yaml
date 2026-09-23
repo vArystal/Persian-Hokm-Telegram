@@ -207,6 +207,24 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /quick-match/play-bots:
+    post:
+      operationId: playQuickMatchWithBots
+      tags: [matchmaking]
+      summary: Start a non-ranked quick game with three bots after five seconds of queueing
+      responses:
+        "200":
+          description: The new bot-game table is ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuickMatchStatus"
+        "409":
+          description: Not waiting in the casual queue, or the offer is not available yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /quick-match/leave:
     post:
       operationId: leaveQuickMatch

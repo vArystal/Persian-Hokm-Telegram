@@ -22,7 +22,7 @@ import {
   useLeaveRoom, usePlayCard, usePurchaseShopItem, useRematchTable, useSetRoomReady, useStartRoom, useVoteRoomBotFill,
   useChooseTrump,
   usePlaceBid,
-  useGetQuickMatchStatus, useJoinQuickMatch, useLeaveQuickMatch, useListLiveTables, useSendTableChat,
+  useGetQuickMatchStatus, useJoinQuickMatch, useLeaveQuickMatch, usePlayQuickMatchWithBots, useListLiveTables, useSendTableChat,
   getGetQuickMatchStatusQueryKey,
   useListMyMatchHistory, useListMyAchievements, useListDailyMissions, useClaimDailyMission,
   useListMyNotifications, useMarkAllNotificationsRead, useListMyFriends, useAddFriend, useRemoveFriend,
@@ -170,6 +170,7 @@ function SectionHeader({ eyebrow, title, action }: { eyebrow?: string; title: st
 }
 
 type QuickMatchShape = {
+  ranked: boolean;
   inQueue: boolean;
   playersInQueue: number;
   playersNeeded: number;
@@ -178,20 +179,47 @@ type QuickMatchShape = {
   joinedAt: string | null;
 };
 
-function QuickMatch({ onFeedback, variant = 'full' }: { onFeedback: (kind: 'success' | 'error', message: string) => void; variant?: 'full' | 'casual' | 'ranked' }) {
+function QuickMatch({ onFeedback, variant = 'full', autoJoin = false }: { onFeedback: (kind: 'success' | 'error', message: string) => void; variant?: 'full' | 'casual' | 'ranked'; autoJoin?: boolean }) {
   const t = useT();
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const statusQuery = useGetQuickMatchStatus({ query: { queryKey: getGetQuickMatchStatusQueryKey(), refetchInterval: 10000 } as any });
   const join = useJoinQuickMatch();
   const leave = useLeaveQuickMatch();
+  const playWithBots = usePlayQuickMatchWithBots();
+  const navigatingToMatch = useRef(false);
   const [ranked, setRanked] = useState(variant === 'ranked');
   const [live, setLive] = useState<QuickMatchShape | undefined>();
   const status: QuickMatchShape | undefined = live ?? statusQuery.data;
+  // The five seconds start when this page receives the queue entry. Using a
+  // local monotonic wait avoids relying on the phone's clock matching the server.
+  const [queueReceipt, setQueueReceipt] = useState<{ joinedAt: string; at: number } | null>(null);
+  const [queueClock, setQueueClock] = useState(performance.now());
+  useEffect(() => {
+    setQueueReceipt(status?.inQueue && status.joinedAt && !status.ranked
+      ? { joinedAt: status.joinedAt, at: performance.now() } : null);
+  }, [status?.inQueue, status?.joinedAt, status?.ranked]);
+  useEffect(() => {
+    if (!status?.inQueue || status.ranked) return;
+    const tick = setInterval(() => setQueueClock(performance.now()), 250);
+    return () => clearInterval(tick);
+  }, [status?.inQueue, status?.ranked]);
+  const showBotOffer = !!status?.inQueue && !status.ranked
+    && queueReceipt?.joinedAt === status.joinedAt && queueClock - queueReceipt.at >= 5000;
 
   const applyStatus = (next: QuickMatchShape) => {
     setLive(next);
     queryClient.setQueryData(getGetQuickMatchStatusQueryKey(), next);
+  };
+
+  const enterMatch = (next: QuickMatchShape) => {
+    if (!next.roomId || navigatingToMatch.current) return;
+    navigatingToMatch.current = true;
+    const roomId = next.roomId;
+    leave.mutate(undefined, {
+      onSuccess: () => queryClient.setQueryData(getGetQuickMatchStatusQueryKey(), { ...next, roomId: null }),
+      onSettled: () => setLocation(`/table/${roomId}`),
+    });
   };
 
   useEffect(() => {
@@ -203,13 +231,7 @@ function QuickMatch({ onFeedback, variant = 'full' }: { onFeedback: (kind: 'succ
       applyStatus(next);
       if (!next.inQueue && next.roomId) {
         source.close();
-        const roomId = next.roomId;
-        leave.mutate(undefined, {
-          onSuccess: () => {
-            queryClient.setQueryData(getGetQuickMatchStatusQueryKey(), { ...next, roomId: null });
-            setLocation(`/table/${roomId}`);
-          },
-        });
+        enterMatch(next);
       }
     });
     return () => source.close();
@@ -220,6 +242,19 @@ function QuickMatch({ onFeedback, variant = 'full' }: { onFeedback: (kind: 'succ
     onSuccess: (next) => { applyStatus(next); onFeedback('success', ranked ? t('qm.joined_ranked') : t('qm.joined')); },
     onError: (error) => onFeedback('error', errorText(error)),
   });
+  const doPlayWithBots = () => playWithBots.mutate(undefined, {
+    onSuccess: (next) => { applyStatus(next); enterMatch(next); },
+    onError: (error) => onFeedback('error', errorText(error)),
+  });
+  // The Play-page "Find game" action starts matchmaking itself. Do not
+  // require a second tap on the nested queue panel, or a second join on remount.
+  const autoJoinAttempted = useRef(false);
+  useEffect(() => {
+    if (!autoJoin || !statusQuery.isSuccess || autoJoinAttempted.current) return;
+    autoJoinAttempted.current = true;
+    if (!statusQuery.data?.inQueue && !statusQuery.data?.roomId) doJoin();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoJoin, statusQuery.isSuccess]);
   const doLeave = () => leave.mutate(undefined, {
     onSuccess: (next) => applyStatus(next),
     onError: (error) => onFeedback('error', errorText(error)),
@@ -243,6 +278,10 @@ function QuickMatch({ onFeedback, variant = 'full' }: { onFeedback: (kind: 'succ
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-[hsl(var(--muted))]"><div className="h-full rounded-full bg-[hsl(var(--primary))] transition-all" style={{ width: `${Math.min(100, ((status.playersInQueue ?? 0) / (status.playersNeeded ?? 4)) * 100)}%` }} /></div>
           <div className="text-[10px] text-[hsl(var(--muted-foreground))]">{formatNumber(status.playersInQueue ?? 0)} {t('common.of')} {formatNumber(status.playersNeeded ?? 4)} {t('qm.queue_ready')} </div>
+          {showBotOffer && <div data-testid="quick-bot-offer" role="status" className="rounded-xl border border-[hsl(var(--primary)/.35)] bg-[hsl(var(--primary)/.08)] p-3">
+            <p className="mb-2 text-xs font-bold">{t('qm.bot_offer')}</p>
+            <button data-testid="button-quick-match-play-bots" onClick={doPlayWithBots} disabled={playWithBots.isPending} className="w-full rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50">{t('qm.bot_start')}</button>
+          </div>}
           <button data-testid="button-quick-match-leave" onClick={doLeave} disabled={leave.isPending} className="w-full rounded-xl border border-[hsl(var(--border))] px-4 py-2.5 text-xs font-bold text-[hsl(var(--muted-foreground))] disabled:opacity-50">{t('qm.leave')}</button>
         </div>
       ) : matched ? (
@@ -2680,7 +2719,7 @@ function GameSetup({ initialMode, onBack, onFeedback }: { initialMode: SetupMode
             <span className="pulse-dot h-2 w-2 rounded-full bg-[hsl(var(--primary))]" />
             {mode === 'ranked' ? t('setup.searching_ranked') : t('setup.searching_quick')}
           </div>
-          <QuickMatch onFeedback={onFeedback} variant={mode === 'ranked' ? 'ranked' : 'casual'} />
+          <QuickMatch onFeedback={onFeedback} variant={mode === 'ranked' ? 'ranked' : 'casual'} autoJoin />
           <button onClick={() => setSearching(false)} className="mx-auto mt-4 block rounded-xl border border-[hsl(var(--border))] px-4 py-2 text-xs font-bold text-[hsl(var(--muted-foreground))]">{t('setup.back_to_config')}</button>
         </div>
       )}

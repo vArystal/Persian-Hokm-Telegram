@@ -24,6 +24,7 @@ export type LimitName =
   | "shop.purchase"
   | "purchase.request"
   | "quickMatch.join"
+  | "quickMatch.playBots"
   | "tournament.join"
   | "reports.create"
   | "profile.equip"
@@ -46,6 +47,7 @@ const PRODUCTION_BUDGETS: Record<LimitName, { windowMs: number; max: number }> =
   "shop.purchase": { windowMs: 60_000, max: 20 },
   "purchase.request": { windowMs: 60_000, max: 5 },
   "quickMatch.join": { windowMs: 60_000, max: 15 },
+  "quickMatch.playBots": { windowMs: 60_000, max: 10 },
   "tournament.join": { windowMs: 60_000, max: 5 },
   "reports.create": { windowMs: 60_000, max: 10 },
   "profile.equip": { windowMs: 60_000, max: 30 },
@@ -78,6 +80,7 @@ const TEST_BUDGETS: Record<LimitName, { windowMs: number; max: number }> = {
   "shop.purchase": { windowMs: 60_000, max: 400 },
   "purchase.request": { windowMs: 60_000, max: 50 },
   "quickMatch.join": { windowMs: 60_000, max: 300 },
+  "quickMatch.playBots": { windowMs: 60_000, max: 300 },
   "tournament.join": { windowMs: 60_000, max: 100 },
   "reports.create": { windowMs: 60_000, max: 10 },
   "profile.equip": { windowMs: 60_000, max: 400 },
