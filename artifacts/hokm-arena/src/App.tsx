@@ -399,10 +399,33 @@ function WheelCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', mes
 }
 
 /** Phase 24 — Season Pass + VIP subscription card. */
-function SeasonPassCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {
+/** Rewards hub (2026-09-27): the Season Pass, daily gift, lucky wheel and
+ * daily/weekly missions moved here from Home/Profile into one premium page.
+ * Same endpoints, same data, same testids — presentation only. */
+function PassPage() {
+  const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
+  const onFeedback = (kind: 'success' | 'error', message: string) => setFeedback({ kind, message });
+  return (
+    <Shell onFeedback={onFeedback}>
+      <SeasonPassPanel onFeedback={onFeedback} />
+      <div className="mt-7 grid gap-7 lg:grid-cols-2">
+        <DailyRewardPanel onFeedback={onFeedback} />
+        <WheelCard onFeedback={onFeedback} />
+      </div>
+      <div className="mt-7 grid gap-7 lg:grid-cols-2">
+        <MissionsPanel kind="daily" onFeedback={onFeedback} />
+        <MissionsPanel kind="weekly" onFeedback={onFeedback} />
+      </div>
+      {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
+    </Shell>
+  );
+}
+
+function SeasonPassPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {
   const t = useT();
   const qc = useQueryClient();
-  const passQuery = useGetSeasonPass();
+  // Live progression: refetch periodically so points earned in matches move the bar.
+  const passQuery = useGetSeasonPass({ query: { queryKey: getGetSeasonPassQueryKey(), refetchInterval: 30000 } as any });
   const claim = useClaimSeasonPassTier();
   const vipSubscribe = useSubscribeVip();
   const premiumPurchase = usePurchaseSeasonPassPremium();
@@ -429,108 +452,203 @@ function SeasonPassCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error'
       },
       onError: (error) => onFeedback('error', errorText(error)),
     });
-  const progressPct = pass && pass.nextTierThreshold
-    ? Math.min(100, Math.round((pass.points / pass.nextTierThreshold) * 100))
-    : 100;
+  const tiers = pass?.tiers ?? [];
+  const reached = pass ? tiers.filter((tier) => tier.threshold <= pass.points).length : 0;
+  const nextTier = pass ? tiers.find((tier) => tier.threshold > pass.points) : undefined;
+  // REAL data only: cumulative season points over the next tier threshold.
+  const progressPct = pass && nextTier ? Math.min(100, (pass.points / nextTier.threshold) * 100) : pass ? 100 : 0;
   return (
-    <section data-testid="panel-season-pass" className="reveal-5 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5">
-      <div className="mb-4 flex items-start justify-between">
-        <div>
-          <div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(var(--accent))]">{t('pass.eyebrow')}</div>
-          <h2 className="font-display text-2xl">{t('pass.title')}</h2>
-          <div className="mt-1 text-[11px] font-bold text-[hsl(var(--muted-foreground))]">{pass?.seasonTitle}</div>
-        </div>
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]"><Crown size={21} /></div>
-      </div>
-      {passQuery.isLoading || !pass ? <Skeleton className="h-44" /> : (
-        <div className="space-y-4">
-          {/* VIP strip */}
-          <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl p-3 ${pass.vipActive ? 'bg-[hsl(var(--primary)/.14)]' : 'bg-[hsl(var(--muted))]'}`}>
-            <div className="flex items-center gap-2 text-xs font-extrabold">
-              <Crown size={15} className="text-[hsl(var(--primary))]" />
-              {pass.vipActive
-                ? t('pass.vip_active', { date: pass.vipUntil ? new Date(pass.vipUntil).toLocaleDateString() : '—' })
-                : t('pass.vip_pitch')}
+    <div>
+      <section data-testid="panel-season-pass" className="reveal carpet-night relative overflow-hidden rounded-[26px] border border-[hsl(42_82%_58%/.35)] p-5 text-[hsl(42_45%_93%)] sm:p-7">
+        <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
+        <div className="float-soft pointer-events-none absolute -left-10 -top-12 text-[hsl(42_82%_58%/.12)]"><Crown size={150} strokeWidth={1} /></div>
+        {passQuery.isLoading || !pass ? <Skeleton className="h-72" /> : (
+          <div className="relative space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <div className="mb-1.5 text-[10px] font-extrabold tracking-[.22em] text-[hsl(42_82%_58%)]">{t('pass.hero_eyebrow')}</div>
+                <h1 className="foil-text font-display text-4xl leading-tight">{pass.seasonTitle}</h1>
+                {pass.endsAt && <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-bold text-[hsl(42_45%_93%/.6)]"><CalendarDays size={12} /> {t('pass.season_ends', { date: new Date(pass.endsAt).toLocaleDateString('fa-IR') })}</div>}
+              </div>
+              <div data-testid="pass-level" className="flex flex-col items-center rounded-2xl border border-[hsl(42_82%_58%/.45)] bg-[hsl(351_60%_8%/.55)] px-5 py-3 text-center shadow-[inset_0_1px_0_hsl(45_90%_75%/.25)]">
+                <div className="text-[9px] font-extrabold tracking-[.15em] text-[hsl(42_82%_58%)]">{t('pass.level_badge')}</div>
+                <div className="font-display text-3xl text-[hsl(42_88%_62%)]">{formatNumber(reached)}</div>
+                <div className="mt-0.5 text-[9px] font-bold text-[hsl(42_45%_93%/.6)]">{t('pass.of_tiers', { n: formatNumber(tiers.length) })}</div>
+              </div>
             </div>
-            {!pass.vipActive && (
-              <button
-                data-testid="button-vip-subscribe"
-                onClick={() => openInvoice(vipSubscribe as never)}
-                disabled={vipSubscribe.isPending}
-                className="flex items-center gap-1.5 rounded-lg bg-[hsl(var(--primary))] px-3 py-2 text-[11px] font-extrabold text-[hsl(var(--primary-foreground))] shadow hover:opacity-90 disabled:opacity-60"
-              >
-                <Star size={12} /> {t('pass.vip_cta', { price: pass.vipStarsPrice })}
-              </button>
+            <div className="rounded-2xl border border-[hsl(42_45%_93%/.12)] bg-[hsl(351_60%_8%/.45)] p-4">
+              <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
+                <span className="text-[11px] font-extrabold text-[hsl(42_45%_93%/.85)]">{t('pass.points', { points: formatNumber(pass.points) })}</span>
+                <span className="text-[10px] font-bold text-[hsl(42_45%_93%/.6)]">{nextTier ? t('pass.next', { threshold: formatNumber(nextTier.threshold) }) : t('pass.maxed')}</span>
+              </div>
+              <div className="h-3.5 overflow-hidden rounded-full bg-[hsl(42_45%_93%/.12)]">
+                <div data-testid="pass-progress-fill" className="relative h-full rounded-full bg-gradient-to-r from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] shadow-[inset_0_1px_0_hsl(45_90%_75%/.6)] transition-all duration-700" style={{ width: `${progressPct}%` }}>
+                  <div className="btn-shine pointer-events-none absolute inset-0 rounded-full" />
+                </div>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[hsl(42_45%_93%/.65)]">
+                <span data-testid="pass-progress-nums">{formatNumber(pass.points)} / {formatNumber(nextTier?.threshold ?? pass.points)}</span>
+                {nextTier && <span data-testid="pass-next-reward" className="text-[hsl(42_82%_58%)]">{t('pass.next_reward', { n: formatNumber(nextTier.tier) })}</span>}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[hsl(42_45%_93%/.12)] bg-[hsl(351_60%_8%/.45)] p-3">
+              <div className="flex items-center gap-2 text-xs font-extrabold"><Crown size={15} className="text-[hsl(42_88%_62%)]" />{pass.vipActive ? t('pass.vip_active', { date: pass.vipUntil ? new Date(pass.vipUntil).toLocaleDateString() : '—' }) : t('pass.vip_pitch')}</div>
+              {!pass.vipActive && (
+                <button data-testid="button-vip-subscribe" onClick={() => openInvoice(vipSubscribe as never)} disabled={vipSubscribe.isPending} className="flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-3 py-2 text-[11px] font-extrabold text-[hsl(350_55%_12%)] shadow hover:opacity-90 disabled:opacity-60"><Star size={12} /> {t('pass.vip_cta', { price: formatNumber(pass.vipStarsPrice) })}</button>
+              )}
+            </div>
+            {!pass.premiumUnlocked ? (
+              <button data-testid="button-pass-premium" onClick={() => openInvoice(premiumPurchase as never)} disabled={premiumPurchase.isPending} className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[hsl(42_82%_58%/.45)] bg-[hsl(42_82%_58%/.12)] px-3 py-2.5 text-[11px] font-extrabold text-[hsl(42_88%_62%)] hover:bg-[hsl(42_82%_58%/.18)] disabled:opacity-60"><Sparkles size={13} /> {t('pass.premium_cta', { price: formatNumber(pass.premiumStarsPrice) })}</button>
+            ) : (
+              <div className="flex items-center justify-center gap-1.5 rounded-xl border border-[hsl(42_82%_58%/.45)] bg-[hsl(42_82%_58%/.14)] px-3 py-2.5 text-[11px] font-extrabold text-[hsl(42_88%_62%)]"><Check size={13} /> {t('pass.premium_on')}</div>
             )}
           </div>
-          {/* Points progress */}
-          <div>
-            <div className="mb-1.5 flex justify-between text-[10px] font-bold text-[hsl(var(--muted-foreground))]">
-              <span>{t('pass.points', { points: formatNumber(pass.points) })}</span>
-              <span>{pass.nextTierThreshold ? t('pass.next', { threshold: formatNumber(pass.nextTierThreshold) }) : t('pass.maxed')}</span>
-            </div>
-            <div className="h-2 overflow-hidden rounded-full bg-[hsl(var(--muted))]">
-              <div className="h-full rounded-full bg-[hsl(var(--primary))] transition-all" style={{ width: `${progressPct}%` }} />
+        )}
+      </section>
+      <section data-testid="panel-pass-track" className="reveal-2 mt-5 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div><div className="mb-1 text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]">{t('pass.eyebrow')}</div><h2 className="font-display text-2xl">{t('pass.track_title')}</h2></div>
+          <div className="flex items-center gap-1.5 text-[10px] font-extrabold">
+            <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-emerald-700">{t('pass.free_track')}</span>
+            <span className="rounded-lg border border-[hsl(var(--primary)/.4)] bg-[hsl(var(--primary)/.1)] px-2 py-1 text-[hsl(var(--primary))]">{t('pass.premium_track')}</span>
+          </div>
+        </div>
+        {passQuery.isLoading || !pass ? <Skeleton className="h-44" /> : (
+          <div data-testid="pass-tier-track" className="-mx-1 overflow-x-auto px-1 pb-2">
+            <div className="flex min-w-max gap-3 py-1">
+              {tiers.map((tier, index) => {
+                const tierReached = pass.points >= tier.threshold;
+                return (
+                  <div key={tier.tier} data-testid={`pass-tier-${tier.tier}`} className="relative flex w-[104px] shrink-0 flex-col items-center">
+                    {index > 0 && <div className={`absolute right-[-13px] top-[84px] h-[3px] w-[13px] rounded-full ${tierReached ? 'bg-[hsl(var(--primary))]' : 'bg-[hsl(var(--muted))]'}`} />}
+                    <PassTrackCell reward={tier.free} claimed={tier.freeClaimed} reached={tierReached} premiumLocked={false} tier={tier.tier} track="free" onClaim={() => doClaim(tier.tier, 'free')} pending={claim.isPending} />
+                    <div className={`relative z-10 mt-1.5 flex h-12 w-12 items-center justify-center rounded-full border-2 text-sm font-extrabold transition-all ${tierReached ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary)/.14)] text-[hsl(var(--primary))] shadow-[0_0_16px_hsl(42_82%_58%/.35)]' : 'border-[hsl(var(--border))] bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]'}`}>{formatNumber(tier.tier)}</div>
+                    <div className="mt-1 text-[10px] font-bold text-[hsl(var(--muted-foreground))]">{formatNumber(tier.threshold)} {t('pass.pts')}</div>
+                    <div className="mt-1.5 w-full">
+                      <PassTrackCell reward={tier.premium} claimed={tier.premiumClaimed} reached={tierReached} premiumLocked={!pass.premiumUnlocked} tier={tier.tier} track="premium" onClaim={() => doClaim(tier.tier, 'premium')} pending={claim.isPending} />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
-          {/* Premium unlock */}
-          {!pass.premiumUnlocked && (
-            <button
-              data-testid="button-pass-premium"
-              onClick={() => openInvoice(premiumPurchase as never)}
-              disabled={premiumPurchase.isPending}
-              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[hsl(var(--primary)/.4)] bg-[hsl(var(--primary)/.08)] px-3 py-2.5 text-[11px] font-extrabold text-[hsl(var(--primary))] hover:bg-[hsl(var(--primary)/.14)] disabled:opacity-60"
-            >
-              <Sparkles size={13} /> {t('pass.premium_cta', { price: pass.premiumStarsPrice })}
-            </button>
-          )}
-          {/* Tier rows */}
-          <div className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
-            {pass.tiers.map((tier) => {
-              const reached = pass.points >= tier.threshold;
+        )}
+      </section>
+    </div>
+  );
+}
+
+/** One reward cell on the tier track: free row / premium row. */
+function PassTrackCell({ reward, claimed, reached, premiumLocked, tier, track, onClaim, pending }: {
+  reward: { coins?: number; gems?: number }; claimed: boolean; reached: boolean; premiumLocked: boolean; tier: number; track: 'free' | 'premium'; onClaim: () => void; pending: boolean;
+}) {
+  const t = useT();
+  const claimable = reached && !claimed && !premiumLocked;
+  return (
+    <div className={`flex h-14 w-full flex-col items-center justify-center gap-0.5 rounded-xl border text-center transition-all ${claimed ? 'border-emerald-200 bg-emerald-50' : claimable ? (track === 'premium' ? 'border-[hsl(var(--primary)/.45)] bg-[hsl(var(--primary)/.08)]' : 'border-[hsl(var(--primary)/.4)] bg-[hsl(var(--primary)/.06)]') : 'border-[hsl(var(--border))] bg-[hsl(var(--muted)/.4)] opacity-60'}`}>
+      <span className="flex items-center gap-1 text-[11px] font-extrabold">
+        {reward.coins ? <><Coins size={10} className="text-[hsl(var(--primary))]" />{formatNumber(reward.coins)}</> : null}
+        {reward.gems ? <><Gem size={10} className="text-[hsl(var(--accent))]" />{formatNumber(reward.gems)}</> : null}
+      </span>
+      {claimed ? (
+        <span className="flex items-center gap-0.5 text-[9px] font-extrabold text-emerald-700"><Check size={11} />{t('pass.claimed')}</span>
+      ) : claimable ? (
+        <button data-testid={`button-claim-${tier}-${track}`} onClick={onClaim} disabled={pending} className="rounded-lg bg-[hsl(var(--primary))] px-2.5 py-0.5 text-[9px] font-extrabold text-[hsl(var(--primary-foreground))] disabled:cursor-not-allowed disabled:opacity-50 active:scale-95">{t('pass.claim')}</button>
+      ) : (
+        <span className="flex items-center gap-0.5 text-[9px] font-extrabold text-[hsl(var(--muted-foreground))]"><Lock size={9} />{premiumLocked && track === 'premium' ? t('pass.premium_track') : ''}</span>
+      )}
+    </div>
+  );
+}
+
+/** The daily gift — moved from Home, same endpoint and claim testid. */
+function DailyRewardPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const rewardQuery = useGetDailyReward();
+  const claimReward = useClaimDailyReward();
+  const reward = rewardQuery.data;
+  const claim = () => claimReward.mutate(undefined, {
+    onSuccess: () => { qc.invalidateQueries({ queryKey: getGetDailyRewardQueryKey() }); qc.invalidateQueries({ queryKey: getGetMyProfileQueryKey() }); onFeedback('success', t('home.reward_added')); },
+    onError: (error) => onFeedback('error', errorText(error)),
+  });
+  return (
+    <section data-testid="panel-daily-rewards" className="reveal-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5">
+      <div className="mb-4 flex items-start justify-between">
+        <div>
+          <div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(var(--accent))]">{t('home.reward_eyebrow')}</div>
+          <h2 className="font-display text-2xl">{t('home.reward_title')}</h2>
+        </div>
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]"><Gift size={21} /></div>
+      </div>
+      {rewardQuery.isLoading ? <Skeleton className="h-32" /> : (
+        <>
+          <div className="mb-4 grid grid-cols-7 gap-1.5">
+            {Array.from({ length: reward?.totalDays ?? 7 }, (_, i) => {
+              const day = i + 1;
+              const isToday = day === (reward?.day ?? 1);
+              const done = day < (reward?.day ?? 1) || (isToday && reward?.claimed);
               return (
-                <div key={tier.tier} className={`flex items-center gap-2 rounded-xl border p-2 ${reached ? 'border-[hsl(var(--primary)/.35)] bg-[hsl(var(--primary)/.06)]' : 'border-[hsl(var(--border))] opacity-70'}`}>
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[hsl(var(--muted))] text-[11px] font-extrabold">{tier.tier}</div>
-                  <div className="flex-1 text-[10px] font-bold text-[hsl(var(--muted-foreground))]">{formatNumber(tier.threshold)} {t('pass.pts')}</div>
-                  {(['free', 'premium'] as const).map((track) => {
-                    const reward = track === 'free' ? tier.free : tier.premium;
-                    const claimed = track === 'free' ? tier.freeClaimed : tier.premiumClaimed;
-                    const premiumLocked = track === 'premium' && !pass.premiumUnlocked;
-                    return (
-                      <div key={track} className="flex items-center gap-1">
-                        <span className="flex items-center gap-1 rounded-lg bg-[hsl(var(--muted))] px-1.5 py-1 text-[10px] font-extrabold">
-                          {reward.coins ? <><Coins size={10} className="text-[hsl(var(--primary))]" />{formatNumber(reward.coins)}</> : null}
-                          {reward.gems ? <><Gem size={10} className="text-[hsl(var(--accent))]" />{formatNumber(reward.gems)}</> : null}
-                        </span>
-                        {claimed ? (
-                          <span className="text-[10px] font-extrabold text-[hsl(var(--muted-foreground))]">{t('pass.claimed')}</span>
-                        ) : premiumLocked ? (
-                          <span className="text-[10px] font-extrabold text-[hsl(var(--muted-foreground))]"><Lock size={10} /></span>
-                        ) : (
-                          <button
-                            data-testid={`button-claim-${tier.tier}-${track}`}
-                            onClick={() => doClaim(tier.tier, track)}
-                            disabled={!reached || claim.isPending}
-                            className="rounded-lg bg-[hsl(var(--primary))] px-2 py-1 text-[10px] font-extrabold text-[hsl(var(--primary-foreground))] disabled:cursor-not-allowed disabled:bg-[hsl(var(--muted))] disabled:text-[hsl(var(--muted-foreground))]"
-                          >
-                            {t('pass.claim')}
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
+                <div key={day} data-testid={`daily-slot-${day}`} className={`flex h-10 items-center justify-center rounded-lg text-[10px] font-bold ${done ? 'bg-emerald-100 text-emerald-700' : isToday ? 'border-2 border-[hsl(var(--primary))] bg-[hsl(var(--primary)/.14)] text-[hsl(var(--primary))]' : 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))] opacity-70'}`}>
+                  {isToday && !done ? <Target size={14} /> : done ? <Check size={13} /> : formatNumber(day)}
                 </div>
               );
             })}
           </div>
-          <div className="text-[10px] leading-relaxed text-[hsl(var(--muted-foreground))]">{t('pass.hint')}</div>
-        </div>
+          <div className="flex items-center justify-between gap-3 border-t border-[hsl(var(--border))] pt-4">
+            <div>
+              <div className="text-xs font-bold text-[hsl(var(--muted-foreground))]">{reward?.claimed ? t('home.reward_claimed') : reward?.label ?? t('home.today_reward')}</div>
+              <div className="mt-1 flex items-center gap-1 text-base font-extrabold"><Coins size={15} className="text-[hsl(var(--primary))]" /> {formatNumber(reward?.rewardCoins)} <span className="text-[10px] font-bold text-[hsl(var(--muted-foreground))]">{t('common.coins')}</span></div>
+              {reward?.nextReward ? <div className="mt-1 text-[10px] text-[hsl(var(--muted-foreground))]">{t('rewards.tomorrow', { coins: formatNumber(reward.nextReward) })}</div> : null}
+            </div>
+            <button data-testid="button-claim-reward" disabled={reward?.claimed || claimReward.isPending} onClick={() => { sfx.play('coin'); claim(); }} className="rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] shadow-lg shadow-[hsl(var(--primary)/.18)] disabled:cursor-not-allowed disabled:opacity-45">{reward?.claimed ? t('home.reward_received') : claimReward.isPending ? t('home.reward_claiming') : t('home.reward_claim')}</button>
+          </div>
+          <p className="mt-3 text-center text-[10px] text-[hsl(var(--muted-foreground))]">{t('rewards.earned_hint')}</p>
+        </>
       )}
     </section>
   );
 }
 
-/** Phase 23 — fixed-partner ("Yar") card: standing partnership for ranked play. */
+/** Daily + weekly missions — moved from Profile, same endpoints and testids.
+ * `kind` is constant per instance, so the hook order never changes. */
+function MissionsPanel({ kind, onFeedback }: { kind: 'daily' | 'weekly'; onFeedback: (kind: 'success' | 'error', message: string) => void }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const missionsQuery = kind === 'daily' ? useListDailyMissions() : useListWeeklyMissions();
+  const claimMutation = kind === 'daily' ? useClaimDailyMission() : useClaimWeeklyMission();
+  const missions = missionsQuery.data?.missions ?? [];
+  const doClaim = (missionId: string) => claimMutation.mutate(
+    { missionId },
+    {
+      onSuccess: (entry) => {
+        qc.invalidateQueries({ queryKey: ['missions'] });
+        qc.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
+        onFeedback('success', `پاداش «${entry.title}» به کیف شما اضافه شد.`);
+      },
+      onError: (error) => onFeedback('error', errorText(error)),
+    },
+  );
+  return (
+    <section data-testid={`panel-${kind}-missions`}>
+      <SectionHeader eyebrow={kind === 'daily' ? t('rewards.today_eyebrow') : t('rewards.week_eyebrow')} title={kind === 'daily' ? t('rewards.daily_missions') : t('rewards.weekly_missions')} />
+      <div className="space-y-2.5">
+        {missionsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-20" />)}
+        {missions.map((mission) => (
+          <div key={mission.id} data-testid={kind === 'daily' ? `mission-${mission.id}` : `weekly-mission-${mission.id}`} className={`rounded-2xl border p-4 ${kind === 'weekly' ? 'border-[hsl(var(--accent)/.4)]' : 'border-[hsl(var(--border))]'} bg-[hsl(var(--card))]`}>
+            <div className="flex items-center justify-between"><div><div className="text-xs font-extrabold">{mission.title}</div><div className="mt-1 text-[10px] text-[hsl(var(--muted-foreground))]">{mission.description}</div></div><span className="flex items-center gap-1 text-[10px] font-bold text-[hsl(var(--accent))]"><Coins size={11} /> {formatNumber(mission.rewardCoins)}</span></div>
+            <div className="mt-3 flex items-center gap-3">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[hsl(var(--muted))]"><div className={`h-full rounded-full transition-all duration-500 ${kind === 'weekly' ? 'bg-[hsl(var(--accent))]' : 'bg-[hsl(var(--primary))]'}`} style={{ width: `${Math.min(100, (mission.progress / Math.max(mission.target, 1)) * 100)}%` }} /></div>
+              <span className="text-[10px] font-bold text-[hsl(var(--muted-foreground))]">{formatNumber(mission.progress)} / {formatNumber(mission.target)}</span>
+              {mission.claimed ? <span className="rounded-lg bg-emerald-100 px-2.5 py-1 text-[9px] font-extrabold text-emerald-700">گرفته شد</span> : mission.done ? <button data-testid={kind === 'daily' ? `button-claim-${mission.id}` : `button-claim-weekly-${mission.id}`} onClick={() => doClaim(mission.id)} disabled={claimMutation.isPending} className="rounded-lg bg-[hsl(var(--primary))] px-3 py-1 text-[9px] font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50">{t('pass.claim')}</button> : null}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function PartnerCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {
   const t = useT();
   const qc = useQueryClient();
@@ -709,20 +827,12 @@ function Home() {
   const lobbyQuery = useGetLobbySummary();
   const roomsQuery = useListRooms();
   const rankingsQuery = useListRankings();
-  const rewardQuery = useGetDailyReward();
   const liveTablesQuery = useListLiveTables();
-  const claimReward = useClaimDailyReward();
-  const qc = useQueryClient();
   const profile = profileQuery.data;
   const lobby = lobbyQuery.data;
   const rooms = roomsQuery.data ?? [];
   const rankings = rankingsQuery.data ?? [];
-  const reward = rewardQuery.data;
   const liveTables = liveTablesQuery.data ?? [];
-  const claim = () => claimReward.mutate(undefined, {
-    onSuccess: () => { qc.invalidateQueries({ queryKey: getGetDailyRewardQueryKey() }); qc.invalidateQueries({ queryKey: getGetMyProfileQueryKey() }); setFeedback({ kind: 'success', message: t('home.reward_added') }); },
-    onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
-  });
   return (
     <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}>
       <div className="reveal mb-8 flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
@@ -749,9 +859,11 @@ function Home() {
           <section className="reveal-3"><SectionHeader eyebrow={t('home.rooms_eyebrow')} title={t('home.rooms_title')} action={<Link href="/rooms" data-testid="link-view-all-rooms" className="flex items-center gap-1 text-xs font-bold text-[hsl(var(--accent))]">{t('home.all_rooms')}<ArrowLeft size={14} /></Link>} /><div className="space-y-3">{rooms.slice(0, 3).map((room) => <RoomRow key={room.id} room={room} onFeedback={(kind, message) => setFeedback({ kind, message })} />)}{!roomsQuery.isLoading && rooms.length === 0 && <EmptyState icon={LayoutGrid} title={t('home.rooms_empty_title')} detail={t('home.rooms_empty_detail')} href="/rooms" action={t('home.create_room')} />}{roomsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-[74px]" />)}</div></section>
         </div>
         <div className="space-y-7">
-          <section className="reveal-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5"><div className="mb-5 flex items-start justify-between"><div><div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(var(--accent))]">{t('home.reward_eyebrow')}</div><h2 className="font-display text-2xl">{t('home.reward_title')}</h2></div><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]"><Coins size={21} /></div></div>{rewardQuery.isLoading ? <Skeleton className="h-24" /> : <><div className="mb-4 grid grid-cols-7 gap-1.5">{Array.from({ length: reward?.totalDays ?? 7 }, (_, i) => <div key={i} className={`flex h-9 items-center justify-center rounded-lg text-[10px] font-bold ${i + 1 <= (reward?.day ?? 1) ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]'}`}>{i + 1 === reward?.day && !reward?.claimed ? <Target size={13} /> : formatNumber(i + 1)}</div>)}</div><div className="flex items-center justify-between border-t border-[hsl(var(--border))] pt-4"><div><div className="text-xs text-[hsl(var(--muted-foreground))]">{reward?.claimed ? t('home.reward_claimed') : reward?.label ?? t('home.today_reward')}</div><div className="mt-1 text-sm font-extrabold">{formatNumber(reward?.rewardCoins)} {t('common.coins')} </div></div><button data-testid="button-claim-reward" disabled={reward?.claimed || claimReward.isPending} onClick={() => { sfx.play('coin'); claim(); }} className="rounded-xl bg-[hsl(var(--primary))] px-3.5 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:cursor-not-allowed disabled:opacity-45">{reward?.claimed ? t('home.reward_received') : claimReward.isPending ? t('home.reward_claiming') : t('home.reward_claim')}</button></div></>}</section>
-          <WheelCard onFeedback={(kind, message) => setFeedback({ kind, message })} />
-          <SeasonPassCard onFeedback={(kind, message) => setFeedback({ kind, message })} /><section className="reveal-4 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5"><SectionHeader eyebrow={t('common.this_week')} title={t('home.rank_title')} action={<Link href="/rankings" data-testid="link-view-rankings" className="text-xs font-bold text-[hsl(var(--accent))]">{t('home.view_all')}</Link>} /><div className="space-y-1">{rankings.slice(0, 4).map((entry, i) => <RankingRow key={`${entry.rank}-${entry.player}`} entry={entry} highlight={i === 0} />)}{rankingsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-12" />)}</div></section>
+          <Link href="/pass" data-testid="link-pass-home" className="reveal-3 flex items-center justify-between gap-3 rounded-2xl border border-[hsl(var(--primary)/.35)] bg-[hsl(var(--primary)/.06)] p-4 transition-transform hover:-translate-y-0.5">
+            <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]"><Gift size={19} /></div><div><div className="text-xs font-extrabold">{t('rewards.teaser_title')}</div><div className="mt-0.5 text-[10px] text-[hsl(var(--muted-foreground))]">{t('rewards.teaser_sub')}</div></div></div>
+            <ArrowLeft size={16} className="text-[hsl(var(--primary))]" />
+          </Link>
+          <section className="reveal-4 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5"><SectionHeader eyebrow={t('common.this_week')} title={t('home.rank_title')} action={<Link href="/rankings" data-testid="link-view-rankings" className="text-xs font-bold text-[hsl(var(--accent))]">{t('home.view_all')}</Link>} /><div className="space-y-1">{rankings.slice(0, 4).map((entry, i) => <RankingRow key={`${entry.rank}-${entry.player}`} entry={entry} highlight={i === 0} />)}{rankingsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-12" />)}</div></section>
         </div>
       </div>
       {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
@@ -1195,11 +1307,7 @@ function Profile() {
   const profile = query.data;
   const achievementsQuery = useListMyAchievements();
   const historyQuery = useListMyMatchHistory();
-  const missionsQuery = useListDailyMissions();
   const friendsQuery = useListMyFriends();
-  const claimMission = useClaimDailyMission();
-  const weeklyMissionsQuery = useListWeeklyMissions();
-  const claimWeeklyMission = useClaimWeeklyMission();
   const transactionsQuery = useListMyTransactions();
   const addFriend = useAddFriend();
   const removeFriend = useRemoveFriend();
@@ -1208,35 +1316,9 @@ function Profile() {
   const achievements = achievementsQuery.data ?? [];
   const history = historyQuery.data?.matches ?? [];
   const summary = historyQuery.data?.summary;
-  const missions = missionsQuery.data?.missions ?? [];
-  const weeklyMissions = weeklyMissionsQuery.data?.missions ?? [];
   const transactions = (transactionsQuery.data ?? []).slice(0, 8);
   const friends = friendsQuery.data ?? [];
   const progress = profile ? Math.min(100, (profile.xp / Math.max(profile.xp + profile.xpToNext, 1)) * 100) : 0;
-
-  const doClaim = (missionId: string) => claimMission.mutate(
-    { missionId },
-    {
-      onSuccess: (entry) => {
-        qc.invalidateQueries({ queryKey: ['missions'] });
-        qc.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
-        setFeedback({ kind: 'success', message: `پاداش «${entry.title}» به کیف شما اضافه شد.` });
-      },
-      onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
-    },
-  );
-
-  const doClaimWeekly = (missionId: string) => claimWeeklyMission.mutate(
-    { missionId },
-    {
-      onSuccess: (entry) => {
-        qc.invalidateQueries({ queryKey: ['missions'] });
-        qc.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
-        setFeedback({ kind: 'success', message: `پاداش هفتگی «${entry.title}» به کیف شما اضافه شد.` });
-      },
-      onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
-    },
-  );
 
   const doAddFriend = () => {
     if (!friendQuery.trim()) return;
@@ -1304,39 +1386,7 @@ function Profile() {
         </section>
       </div>
       <div className="mt-7 grid gap-7 lg:grid-cols-[1fr_1.3fr]">
-        <section>
-          <SectionHeader eyebrow="امروز" title="مأموریت‌های روزانه" />
-          <div className="space-y-2.5">
-            {missionsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-20" />)}
-            {missions.map((mission) => (
-              <div key={mission.id} data-testid={`mission-${mission.id}`} className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4">
-                <div className="flex items-center justify-between"><div><div className="text-xs font-extrabold">{mission.title}</div><div className="mt-1 text-[10px] text-[hsl(var(--muted-foreground))]">{mission.description}</div></div><span className="flex items-center gap-1 text-[10px] font-bold text-[hsl(var(--accent))]"><Coins size={11} /> {formatNumber(mission.rewardCoins)}</span></div>
-                <div className="mt-3 flex items-center gap-3">
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[hsl(var(--muted))]"><div className="h-full rounded-full bg-[hsl(var(--primary))]" style={{ width: `${Math.min(100, (mission.progress / Math.max(mission.target, 1)) * 100)}%` }} /></div>
-                  <span className="text-[10px] font-bold text-[hsl(var(--muted-foreground))]">{formatNumber(mission.progress)} / {formatNumber(mission.target)}</span>
-                  {mission.claimed ? <span className="rounded-lg bg-emerald-100 px-2.5 py-1 text-[9px] font-extrabold text-emerald-700">گرفته شد</span> : mission.done ? <button data-testid={`button-claim-${mission.id}`} onClick={() => doClaim(mission.id)} disabled={claimMission.isPending} className="rounded-lg bg-[hsl(var(--primary))] px-3 py-1 text-[9px] font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50">دریافت پاداش</button> : null}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-        <section>
-          <SectionHeader eyebrow="این هفته" title="مأموریت‌های هفتگی" />
-          <div className="space-y-2.5">
-            {weeklyMissionsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-20" />)}
-            {weeklyMissions.map((mission) => (
-              <div key={mission.id} data-testid={`weekly-mission-${mission.id}`} className="rounded-2xl border border-[hsl(var(--accent)/.4)] bg-[hsl(var(--card))] p-4">
-                <div className="flex items-center justify-between"><div><div className="text-xs font-extrabold">{mission.title}</div><div className="mt-1 text-[10px] text-[hsl(var(--muted-foreground))]">{mission.description}</div></div><span className="flex items-center gap-1 text-[10px] font-bold text-[hsl(var(--accent))]"><Coins size={11} /> {formatNumber(mission.rewardCoins)}</span></div>
-                <div className="mt-3 flex items-center gap-3">
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[hsl(var(--muted))]"><div className="h-full rounded-full bg-[hsl(var(--accent))]" style={{ width: `${Math.min(100, (mission.progress / Math.max(mission.target, 1)) * 100)}%` }} /></div>
-                  <span className="text-[10px] font-bold text-[hsl(var(--muted-foreground))]">{formatNumber(mission.progress)} / {formatNumber(mission.target)}</span>
-                  {mission.claimed ? <span className="rounded-lg bg-emerald-100 px-2.5 py-1 text-[9px] font-extrabold text-emerald-700">گرفته شد</span> : mission.done ? <button data-testid={`button-claim-weekly-${mission.id}`} onClick={() => doClaimWeekly(mission.id)} disabled={claimWeeklyMission.isPending} className="rounded-lg bg-[hsl(var(--primary))] px-3 py-1 text-[9px] font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50">دریافت پاداش</button> : null}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-        <section>
+                        <section>
           <SectionHeader eyebrow="هم‌بازی‌ها" title="دوستان" />
           <div className="mb-3 flex gap-2">
             <input data-testid="input-add-friend" value={friendQuery} onChange={(event) => setFriendQuery(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && doAddFriend()} placeholder="نام دقیق بازیکن را بنویس..." className="h-11 flex-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 text-sm outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" />
@@ -2372,6 +2422,7 @@ const TABS = [
   { href: '/', label: 'nav.tab_home', icon: 'home' },
   { href: '/social', label: 'nav.tab_social', icon: 'social' },
   { href: '/play', label: 'nav.tab_play', icon: 'play' },
+  { href: '/pass', label: 'nav.tab_rewards', icon: 'rewards' },
   { href: '/rankings', label: 'nav.tab_ranking', icon: 'ranking' },
   { href: '/profile', label: 'nav.tab_profile', icon: 'profile' },
 ];
@@ -2385,7 +2436,7 @@ function BottomNav() {
         {TABS.map((tab, index) => {
           const active = location === tab.href || (tab.href === '/' && (location.startsWith('/table') || location.startsWith('/replay')));
           const center = index === 2;
-          const icon = tab.icon === 'home' ? <HomeIcon size={21} /> : tab.icon === 'social' ? <Users size={21} /> : tab.icon === 'play' ? <Swords size={25} /> : tab.icon === 'ranking' ? <Trophy size={21} /> : <Medal size={21} />;
+          const icon = tab.icon === 'home' ? <HomeIcon size={21} /> : tab.icon === 'social' ? <Users size={21} /> : tab.icon === 'play' ? <Swords size={25} /> : tab.icon === 'rewards' ? <Gift size={21} /> : tab.icon === 'ranking' ? <Trophy size={21} /> : <Medal size={21} />;
           if (center) {
             return (
               <Link key={tab.href} href={tab.href} data-testid="tab-play" className={`-mt-6 flex flex-col items-center gap-1 ${active ? '' : 'opacity-90'}`} aria-label={t(tab.label)}>
@@ -2758,7 +2809,7 @@ function Social() {
 
 function Router() {
   const [location] = useLocation();
-  return <ErrorBoundary resetKey={location}><Switch><Route path="/" component={Home} /><Route path="/play" component={PlayPage} /><Route path="/social" component={Social} /><Route path="/rooms" component={Rooms} /><Route path="/shop" component={Shop} /><Route path="/rankings" component={Rankings} /><Route path="/profile" component={Profile} /><Route path="/table/:id" component={Table} /><Route path="/replay/:id" component={Replay} /><Route component={NotFound} /></Switch></ErrorBoundary>;
+  return <ErrorBoundary resetKey={location}><Switch><Route path="/" component={Home} /><Route path="/play" component={PlayPage} /><Route path="/social" component={Social} /><Route path="/rooms" component={Rooms} /><Route path="/shop" component={Shop} /><Route path="/pass" component={PassPage} /><Route path="/rankings" component={Rankings} /><Route path="/profile" component={Profile} /><Route path="/table/:id" component={Table} /><Route path="/replay/:id" component={Replay} /><Route component={NotFound} /></Switch></ErrorBoundary>;
 }
 
 function Gate() {
