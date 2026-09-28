@@ -370,6 +370,8 @@ function WheelCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', mes
   return (
     <section data-testid="panel-wheel" className="reveal-3 carpet-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)]">
       <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
+      <div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Dices size={110} strokeWidth={1} /></div>
       <div className="relative">
         <div className="mb-4 flex items-start justify-between">
           <div>
@@ -414,6 +416,7 @@ function PassPage() {
         <MissionsPanel kind="daily" onFeedback={onFeedback} />
         <MissionsPanel kind="weekly" onFeedback={onFeedback} />
       </div>
+      <ReferralCard onFeedback={onFeedback} />
       {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
     </Shell>
   );
@@ -514,6 +517,8 @@ function SeasonPassPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'error
           </div>
         </div>
         <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
+          <div className="float-soft pointer-events-none absolute -left-8 -top-8 text-[hsl(42_82%_58%/.1)]"><Trophy size={140} strokeWidth={1} /></div>
         {passQuery.isLoading || !pass ? <Skeleton className="h-44" /> : (
           <div data-testid="pass-tier-track" className="relative -mx-1 overflow-x-auto px-1 pb-2">
             <div className="flex min-w-max gap-3 py-1">
@@ -617,6 +622,8 @@ function DailyRewardPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'erro
   return (
     <section data-testid="panel-daily-rewards" className="reveal-3 carpet-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)]">
       <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
+      <div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Gift size={110} strokeWidth={1} /></div>
       <div className="relative">
         <div className="mb-4 flex items-start justify-between">
           <div>
@@ -677,6 +684,8 @@ function MissionsPanel({ kind, onFeedback }: { kind: 'daily' | 'weekly'; onFeedb
   return (
     <section data-testid={`panel-${kind}-missions`} className="carpet-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)]">
       <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
+      <div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]">{kind === 'daily' ? <CalendarDays size={110} strokeWidth={1} /> : <Sparkles size={110} strokeWidth={1} />}</div>
       <div className="relative">
         <div className="mb-4 flex items-start justify-between">
           <div>
@@ -803,6 +812,7 @@ function PartnerCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', m
   );
 }
 
+/** Invite friends — moved from Profile into the Rewards hub. */
 function ReferralCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {
   const qc = useQueryClient();
   const referralQuery = useGetReferralState();
@@ -834,42 +844,47 @@ function ReferralCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', 
     });
   };
   return (
-    <section className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5">
-      <div className="mb-4 flex items-start justify-between">
-        <div>
-          <div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(var(--accent))]">رفیق بیار، سکه ببر</div>
-          <h2 className="font-display text-2xl">دعوت دوستان</h2>
+    <section data-testid="panel-referral" className="carpet-night relative mt-7 overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)]">
+      <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
+      <div className="float-soft pointer-events-none absolute -left-8 -top-8 text-[hsl(42_82%_58%/.1)]"><UserPlus size={130} strokeWidth={1} /></div>
+      <div className="relative">
+        <div className="mb-4 flex items-start justify-between">
+          <div>
+            <div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(42_82%_58%)]">رفیق بیار، سکه ببر</div>
+            <h2 className="font-display text-2xl">دعوت دوستان</h2>
+          </div>
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_82%_58%/.15)] text-[hsl(42_88%_62%)]"><UserPlus size={21} /></div>
         </div>
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]"><Gift size={21} /></div>
-      </div>
-      {referralQuery.isLoading ? <Skeleton className="h-36" /> : (
-        <div className="space-y-4">
-          <div className="flex items-center gap-2 rounded-xl border border-dashed border-[hsl(var(--primary)/.45)] bg-[hsl(var(--primary)/.06)] p-3">
-            <div dir="ltr" className="flex-1 text-center font-mono text-lg font-extrabold tracking-[.2em] text-[hsl(var(--primary))]">{state?.code ?? '—'}</div>
-            <button data-testid="button-copy-referral" onClick={copyCode} className="flex items-center gap-1 rounded-lg bg-[hsl(var(--primary))] px-3 py-1.5 text-[11px] font-extrabold text-[hsl(var(--primary-foreground))]"><Copy size={13} /> کپی</button>
-            <button data-testid="button-share-referral" onClick={share} className="flex items-center gap-1 rounded-lg border border-[hsl(var(--border))] px-3 py-1.5 text-[11px] font-extrabold"><Share2 size={13} /> دعوت</button>
-          </div>
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-[hsl(var(--muted-foreground))]">دوستان دعوت‌شده</span>
-            <span className="flex items-center gap-1.5 font-extrabold"><UserPlus size={14} className="text-[hsl(var(--accent))]" /> {formatNumber(state?.referralCount)}</span>
-          </div>
-          <div className="space-y-1.5">{(state?.milestones ?? []).map((milestone) => (
-            <div key={milestone.count} className="flex items-center justify-between rounded-xl bg-[hsl(var(--muted))] px-3 py-2 text-[11px]">
-              <span className="text-[hsl(var(--muted-foreground))]">{formatNumber(milestone.count)} دعوت</span>
-              <span className={`flex items-center gap-1 font-extrabold ${(state?.referralCount ?? 0) >= milestone.count ? 'text-[hsl(var(--primary))]' : ''}`}><Coins size={12} /> {formatNumber(milestone.bonusCoins)} پاداش پلکانی</span>
+        {referralQuery.isLoading ? <Skeleton className="h-36" /> : (
+          <div className="space-y-4">
+            <div className="flex items-center gap-2 rounded-xl border border-dashed border-[hsl(42_82%_58%/.45)] bg-[hsl(42_82%_58%/.08)] p-3">
+              <div dir="ltr" className="flex-1 text-center font-mono text-lg font-extrabold tracking-[.2em] text-[hsl(42_88%_62%)]">{state?.code ?? '—'}</div>
+              <button data-testid="button-copy-referral" onClick={copyCode} className="flex items-center gap-1 rounded-lg bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-3 py-1.5 text-[11px] font-extrabold text-[hsl(350_55%_12%)]"><Copy size={13} /> کپی</button>
+              <button data-testid="button-share-referral" onClick={share} className="flex items-center gap-1 rounded-lg border border-[hsl(42_45%_93%/.2)] px-3 py-1.5 text-[11px] font-extrabold text-[hsl(42_45%_93%/.85)] hover:bg-[hsl(42_45%_93%/.08)]"><Share2 size={13} /> دعوت</button>
             </div>
-          ))}</div>
-          {!state?.alreadyReferred && (
-            <div className="border-t border-[hsl(var(--border))] pt-4">
-              <label className="mb-2 block text-[11px] font-bold text-[hsl(var(--muted-foreground))]">کد معرف رفقت را دارید؟ ثبتش کن و سکه بگیر.</label>
-              <div className="flex gap-2">
-                <input dir="ltr" data-testid="input-redeem-referral" value={code} onChange={(event) => setCode(event.target.value)} placeholder="CODE" maxLength={32} className="h-10 flex-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 font-mono text-sm uppercase outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" />
-                <button data-testid="button-redeem-referral" disabled={code.trim().length < 3 || redeem.isPending} onClick={doRedeem} className="rounded-xl bg-[hsl(var(--primary))] px-4 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:cursor-not-allowed disabled:opacity-45">{redeem.isPending ? 'در حال ثبت...' : 'ثبت کد'}</button>
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-[hsl(42_45%_93%/.6)]">دوستان دعوت‌شده</span>
+              <span className="flex items-center gap-1.5 font-extrabold"><UserPlus size={14} className="text-[hsl(42_88%_62%)]" /> {formatNumber(state?.referralCount)}</span>
+            </div>
+            <div className="space-y-1.5">{(state?.milestones ?? []).map((milestone) => (
+              <div key={milestone.count} className={`flex items-center justify-between rounded-xl border px-3 py-2 text-[11px] ${(state?.referralCount ?? 0) >= milestone.count ? 'border-[hsl(150_60%_50%/.4)] bg-[hsl(150_60%_50%/.1)]' : 'border-[hsl(42_45%_93%/.1)] bg-[hsl(42_45%_93%/.06)]'}`}>
+                <span className="text-[hsl(42_45%_93%/.6)]">{formatNumber(milestone.count)} دعوت</span>
+                <span className={`flex items-center gap-1 font-extrabold ${(state?.referralCount ?? 0) >= milestone.count ? 'text-[hsl(150_60%_65%)]' : 'text-[hsl(42_88%_62%)]'}`}><Coins size={12} /> {formatNumber(milestone.bonusCoins)} پاداش پلکانی</span>
               </div>
-            </div>
-          )}
-        </div>
-      )}
+            ))}</div>
+            {!state?.alreadyReferred && (
+              <div className="border-t border-[hsl(42_45%_93%/.12)] pt-4">
+                <label className="mb-2 block text-[11px] font-bold text-[hsl(42_45%_93%/.6)]">کد معرف رفقت را دارید؟ ثبتش کن و سکه بگیر.</label>
+                <div className="flex gap-2">
+                  <input dir="ltr" data-testid="input-redeem-referral" value={code} onChange={(event) => setCode(event.target.value)} placeholder="CODE" maxLength={32} className="h-10 flex-1 rounded-xl border border-[hsl(42_45%_93%/.15)] bg-[hsl(351_60%_8%/.6)] px-3 font-mono text-sm uppercase text-[hsl(42_45%_93%)] outline-none focus:ring-2 focus:ring-[hsl(42_88%_62%)]" />
+                  <button data-testid="button-redeem-referral" disabled={code.trim().length < 3 || redeem.isPending} onClick={doRedeem} className="rounded-xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-4 py-2 text-xs font-extrabold text-[hsl(350_55%_12%)] disabled:cursor-not-allowed disabled:opacity-45">{redeem.isPending ? 'در حال ثبت...' : 'ثبت کد'}</button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }
@@ -1413,7 +1428,6 @@ function Profile() {
       </div>
 <div className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-4">{[{ label: 'امتیاز', value: profile?.rating, icon: Trophy }, { label: 'بُردهای بازی', value: profile?.wins, icon: Swords }, { label: 'کوت', value: profile?.koots, icon: Target }, { label: 'زنجیره برد', value: profile?.streak, icon: Zap }].map(({ label, value, icon: Icon }) => <div key={label} className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4"><Icon size={17} className="mb-4 text-[hsl(var(--accent))]" /><div data-testid={`profile-stat-${label}`} className="text-xl font-extrabold">{query.isLoading ? <Skeleton className="h-6 w-14" /> : formatNumber(value)}</div><div className="mt-1 text-[11px] text-[hsl(var(--muted-foreground))]">{label}</div></div>)}</div>
       <div className="grid gap-7 lg:grid-cols-[1fr_1.3fr]">
-        <ReferralCard onFeedback={(kind, message) => setFeedback({ kind, message })} />
         <PartnerCard onFeedback={(kind, message) => setFeedback({ kind, message })} />
         <section>
           <SectionHeader eyebrow="پیشرفت" title="دستاوردها" />
