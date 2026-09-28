@@ -747,72 +747,140 @@ function PartnerCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', m
   const inbound = state?.invitations.inbound ?? [];
   const outbound = state?.invitations.outbound ?? [];
   return (
-    <section data-testid="section-partner" className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5">
-      <div className="mb-4 flex items-start justify-between">
-        <div>
-          <div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(var(--accent))]">{t('partner.kicker')}</div>
-          <h2 className="font-display text-2xl">{t('partner.title')}</h2>
+    <section data-testid="section-partner" className="carpet-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)]">
+      <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
+      <div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Handshake size={110} strokeWidth={1} /></div>
+      <div className="relative">
+        <div className="mb-4 flex items-start justify-between">
+          <div>
+            <div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(42_82%_58%)]">{t('partner.kicker')}</div>
+            <h2 className="font-display text-2xl">{t('partner.title')}</h2>
+          </div>
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_82%_58%/.15)] text-[hsl(42_88%_62%)]"><Handshake size={21} /></div>
         </div>
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]"><Handshake size={21} /></div>
+        {partnersQuery.isLoading ? <Skeleton className="h-36" /> : state?.partnership ? (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[hsl(42_82%_58%/.45)] bg-[hsl(42_82%_58%/.1)] p-3">
+              <div className="text-lg font-extrabold" data-testid="partner-name">{state.partnership.partnerName}</div>
+              <div className="flex flex-wrap items-center gap-4 text-xs">
+                <span className="flex items-center gap-1.5 font-extrabold"><TrendingUp size={14} className="text-[hsl(42_88%_62%)]" /> {t('partner.rating')}: {formatNumber(state.partnership.partnerRating)}</span>
+                <span className="font-extrabold">{t('partner.record')}: {formatNumber(state.partnership.wins)}–{formatNumber(state.partnership.losses)}</span>
+                <span className="font-extrabold" data-testid="partner-win-rate">{t('partner.win_rate')}: {formatNumber(Math.round(state.partnership.winRate * 100))}٪</span>
+              </div>
+            </div>
+            <p className="text-[11px] leading-5 text-[hsl(42_45%_93%/.6)]">{t('partner.hint')}</p>
+            <button data-testid="button-dissolve-partner" disabled={dissolve.isPending} onClick={doDissolve} className="rounded-xl border border-[hsl(42_45%_93%/.2)] px-4 py-2 text-xs font-extrabold text-[hsl(0_70%_68%)] disabled:cursor-not-allowed disabled:opacity-45">{dissolve.isPending ? '…' : t('partner.dissolve')}</button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <p className="text-[11px] leading-5 text-[hsl(42_45%_93%/.6)]">{t('partner.empty')}</p>
+            <label className="mb-2 block text-[11px] font-bold text-[hsl(42_45%_93%/.6)]">{t('partner.invite_label')}</label>
+            <div className="flex gap-2">
+              <input data-testid="input-invite-partner" value={name} onChange={(event) => setName(event.target.value)} placeholder="…" maxLength={40} className="h-10 flex-1 rounded-xl border border-[hsl(42_45%_93%/.15)] bg-[hsl(351_60%_8%/.6)] px-3 text-sm text-[hsl(42_45%_93%)] outline-none focus:ring-2 focus:ring-[hsl(42_88%_62%)]" />
+              <button data-testid="button-invite-partner" disabled={!name.trim() || invite.isPending} onClick={doInvite} className="rounded-xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-4 py-2 text-xs font-extrabold text-[hsl(350_55%_12%)] disabled:cursor-not-allowed disabled:opacity-45">{invite.isPending ? '…' : t('partner.invite_button')}</button>
+            </div>
+            {(inbound.length > 0 || outbound.length > 0) && (
+              <div className="space-y-3 border-t border-[hsl(42_45%_93%/.12)] pt-4">
+                {inbound.length > 0 && (
+                  <div>
+                    <div className="mb-1.5 text-[11px] font-extrabold text-[hsl(42_88%_62%)]">{t('partner.inbound')}</div>
+                    <div className="space-y-1.5">{inbound.map((row) => (
+                      <div key={row.id} className="flex items-center justify-between rounded-xl bg-[hsl(42_45%_93%/.08)] px-3 py-2 text-xs">
+                        <span className="font-extrabold">{row.fromName}</span>
+                        <span className="flex gap-1.5">
+                          <button data-testid={`button-accept-${row.id}`} disabled={accept.isPending} onClick={() => doAccept(row.id)} className="rounded-lg bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-3 py-1 text-[11px] font-extrabold text-[hsl(350_55%_12%)] disabled:opacity-45">{t('partner.accept')}</button>
+                          <button data-testid={`button-decline-${row.id}`} disabled={decline.isPending} onClick={() => doDecline(row.id)} className="rounded-lg border border-[hsl(42_45%_93%/.2)] px-3 py-1 text-[11px] font-extrabold text-[hsl(42_45%_93%/.85)] disabled:opacity-45">{t('partner.decline')}</button>
+                        </span>
+                      </div>
+                    ))}</div>
+                  </div>
+                )}
+                {outbound.length > 0 && (
+                  <div>
+                    <div className="mb-1.5 text-[11px] font-extrabold text-[hsl(42_45%_93%/.6)]">{t('partner.outbound')}</div>
+                    <div className="space-y-1.5">{outbound.map((row) => (
+                      <div key={row.id} className="flex items-center justify-between rounded-xl bg-[hsl(42_45%_93%/.08)] px-3 py-2 text-xs">
+                        <span className="font-extrabold">{row.toName}</span>
+                        <button data-testid={`button-cancel-${row.id}`} disabled={decline.isPending} onClick={() => doDecline(row.id)} className="rounded-lg border border-[hsl(42_45%_93%/.2)] px-3 py-1 text-[11px] font-extrabold text-[hsl(42_45%_93%/.85)] disabled:opacity-45">{t('partner.decline')}</button>
+                      </div>
+                    ))}</div>
+                  </div>
+                )}
+              </div>
+            )}
+            <p className="text-[10px] leading-5 text-[hsl(42_45%_93%/.5)]">{t('partner.hint')}</p>
+          </div>
+        )}
       </div>
-      {partnersQuery.isLoading ? <Skeleton className="h-36" /> : state?.partnership ? (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[hsl(var(--primary)/.45)] bg-[hsl(var(--primary)/.06)] p-3">
-            <div className="text-lg font-extrabold" data-testid="partner-name">{state.partnership.partnerName}</div>
-            <div className="flex items-center gap-4 text-xs">
-              <span className="flex items-center gap-1.5 font-extrabold"><TrendingUp size={14} className="text-[hsl(var(--accent))]" /> {t('partner.rating')}: {formatNumber(state.partnership.partnerRating)}</span>
-              <span className="font-extrabold">{t('partner.record')}: {formatNumber(state.partnership.wins)}–{formatNumber(state.partnership.losses)}</span>
-              <span className="font-extrabold" data-testid="partner-win-rate">{t('partner.win_rate')}: {formatNumber(Math.round(state.partnership.winRate * 100))}٪</span>
-            </div>
-          </div>
-          <p className="text-[11px] leading-5 text-[hsl(var(--muted-foreground))]">{t('partner.hint')}</p>
-          <button data-testid="button-dissolve-partner" disabled={dissolve.isPending} onClick={doDissolve} className="rounded-xl border border-[hsl(var(--border))] px-4 py-2 text-xs font-extrabold text-destructive disabled:cursor-not-allowed disabled:opacity-45">{dissolve.isPending ? '…' : t('partner.dissolve')}</button>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          <p className="text-[11px] leading-5 text-[hsl(var(--muted-foreground))]">{t('partner.empty')}</p>
-          <label className="mb-2 block text-[11px] font-bold text-[hsl(var(--muted-foreground))]">{t('partner.invite_label')}</label>
-          <div className="flex gap-2">
-            <input data-testid="input-invite-partner" value={name} onChange={(event) => setName(event.target.value)} placeholder="…" maxLength={40} className="h-10 flex-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" />
-            <button data-testid="button-invite-partner" disabled={!name.trim() || invite.isPending} onClick={doInvite} className="rounded-xl bg-[hsl(var(--primary))] px-4 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:cursor-not-allowed disabled:opacity-45">{invite.isPending ? '…' : t('partner.invite_button')}</button>
-          </div>
-          {(inbound.length > 0 || outbound.length > 0) && (
-            <div className="space-y-3 border-t border-[hsl(var(--border))] pt-4">
-              {inbound.length > 0 && (
-                <div>
-                  <div className="mb-1.5 text-[11px] font-extrabold text-[hsl(var(--accent))]">{t('partner.inbound')}</div>
-                  <div className="space-y-1.5">{inbound.map((row) => (
-                    <div key={row.id} className="flex items-center justify-between rounded-xl bg-[hsl(var(--muted))] px-3 py-2 text-xs">
-                      <span className="font-extrabold">{row.fromName}</span>
-                      <span className="flex gap-1.5">
-                        <button data-testid={`button-accept-${row.id}`} disabled={accept.isPending} onClick={() => doAccept(row.id)} className="rounded-lg bg-[hsl(var(--primary))] px-3 py-1 text-[11px] font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-45">{t('partner.accept')}</button>
-                        <button data-testid={`button-decline-${row.id}`} disabled={decline.isPending} onClick={() => doDecline(row.id)} className="rounded-lg border border-[hsl(var(--border))] px-3 py-1 text-[11px] font-extrabold disabled:opacity-45">{t('partner.decline')}</button>
-                      </span>
-                    </div>
-                  ))}</div>
-                </div>
-              )}
-              {outbound.length > 0 && (
-                <div>
-                  <div className="mb-1.5 text-[11px] font-extrabold text-[hsl(var(--muted-foreground))]">{t('partner.outbound')}</div>
-                  <div className="space-y-1.5">{outbound.map((row) => (
-                    <div key={row.id} className="flex items-center justify-between rounded-xl bg-[hsl(var(--muted))] px-3 py-2 text-xs">
-                      <span className="font-extrabold">{row.toName}</span>
-                      <button data-testid={`button-cancel-${row.id}`} disabled={decline.isPending} onClick={() => doDecline(row.id)} className="rounded-lg border border-[hsl(var(--border))] px-3 py-1 text-[11px] font-extrabold disabled:opacity-45">{t('partner.decline')}</button>
-                    </div>
-                  ))}</div>
-                </div>
-              )}
-            </div>
-          )}
-          {(inbound.length === 0 && outbound.length === 0) && <p className="text-[11px] text-[hsl(var(--muted-foreground))]">{t('partner.no_invites')}</p>}
-        </div>
-      )}
     </section>
   );
 }
 
-/** Invite friends — moved from Profile into the Rewards hub. */
+/** Friends list + add/remove — moved from Profile into the rofagha hub. */
+function FriendsPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {
+  const qc = useQueryClient();
+  const friendsQuery = useListMyFriends();
+  const addFriend = useAddFriend();
+  const removeFriend = useRemoveFriend();
+  const [query, setQuery] = useState('');
+  const friends = friendsQuery.data ?? [];
+  const doAddFriend = () => {
+    if (!query.trim()) return;
+    addFriend.mutate(
+      { data: { query: query.trim() } },
+      {
+        onSuccess: (friend) => {
+          qc.invalidateQueries({ queryKey: getListMyNotificationsQueryKey() });
+          friendsQuery.refetch();
+          setQuery('');
+          onFeedback('success', `${friend.displayName} به دوستانت اضافه شد.`);
+        },
+        onError: (error) => onFeedback('error', errorText(error)),
+      },
+    );
+  };
+  const doRemoveFriend = (playerId: string) => removeFriend.mutate(
+    { playerId },
+    {
+      onSuccess: () => friendsQuery.refetch(),
+      onError: (error) => onFeedback('error', errorText(error)),
+    },
+  );
+  return (
+    <section data-testid="panel-friends" className="reveal carpet-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)]">
+      <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
+      <div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Users size={110} strokeWidth={1} /></div>
+      <div className="relative">
+        <div className="mb-4 flex items-start justify-between">
+          <div>
+            <div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(42_82%_58%)]">هم‌بازی‌ها</div>
+            <h2 className="font-display text-2xl">دوستان</h2>
+          </div>
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_82%_58%/.15)] text-[hsl(42_88%_62%)]"><UserPlus size={21} /></div>
+        </div>
+        <div className="mb-3 flex gap-2">
+          <input data-testid="input-add-friend" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && doAddFriend()} placeholder="نام دقیق بازیکن را بنویس..." className="h-11 flex-1 rounded-xl border border-[hsl(42_45%_93%/.15)] bg-[hsl(351_60%_8%/.6)] px-3 text-sm text-[hsl(42_45%_93%)] outline-none focus:ring-2 focus:ring-[hsl(42_88%_62%)]" />
+          <button data-testid="button-add-friend" onClick={doAddFriend} disabled={addFriend.isPending || !query.trim()} className="flex items-center gap-2 rounded-xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-4 text-xs font-extrabold text-[hsl(350_55%_12%)] disabled:opacity-50"><UserPlus size={15} /> اضافه</button>
+        </div>
+        <div className="space-y-2">
+          {friendsQuery.isLoading && <Skeleton className="h-14" />}
+          {!friendsQuery.isLoading && friends.length === 0 && <div className="rounded-2xl border border-dashed border-[hsl(42_45%_93%/.2)] p-6 text-center text-xs text-[hsl(42_45%_93%/.55)]">هنوز دوستی اضافه نکرده‌ای.</div>}
+          {friends.map((friend) => (
+            <div key={friend.playerId} data-testid={`friend-${friend.playerId}`} className="flex items-center gap-3 rounded-2xl border border-[hsl(42_45%_93%/.12)] bg-[hsl(351_60%_8%/.55)] p-3.5">
+              <Avatar name={friend.displayName} size="sm" online={friend.online} />
+              <div className="flex-1"><div className="text-xs font-extrabold">{friend.displayName}</div><div className="mt-0.5 text-[10px] text-[hsl(42_45%_93%/.55)]">{friend.levelTitle} · امتیاز {formatNumber(friend.rating)} · {formatNumber(friend.wins)} برد</div></div>
+              <span className={`text-[9px] font-extrabold ${friend.online ? 'text-emerald-300' : 'text-[hsl(42_45%_93%/.45)]'}`}>{friend.online ? 'آنلاین' : 'آفلاین'}</span>
+              <button onClick={() => doRemoveFriend(friend.playerId)} aria-label={`حذف ${friend.displayName}`} className="rounded-lg p-1.5 text-[hsl(42_45%_93%/.5)] hover:bg-[hsl(42_45%_93%/.08)]"><X size={13} /></button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function ReferralCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {
   const qc = useQueryClient();
   const referralQuery = useGetReferralState();
@@ -1376,42 +1444,13 @@ function Profile() {
   const profile = query.data;
   const achievementsQuery = useListMyAchievements();
   const historyQuery = useListMyMatchHistory();
-  const friendsQuery = useListMyFriends();
   const transactionsQuery = useListMyTransactions();
-  const addFriend = useAddFriend();
-  const removeFriend = useRemoveFriend();
   const qc = useQueryClient();
-  const [friendQuery, setFriendQuery] = useState('');
   const achievements = achievementsQuery.data ?? [];
   const history = historyQuery.data?.matches ?? [];
   const summary = historyQuery.data?.summary;
   const transactions = (transactionsQuery.data ?? []).slice(0, 8);
-  const friends = friendsQuery.data ?? [];
   const progress = profile ? Math.min(100, (profile.xp / Math.max(profile.xp + profile.xpToNext, 1)) * 100) : 0;
-
-  const doAddFriend = () => {
-    if (!friendQuery.trim()) return;
-    addFriend.mutate(
-      { data: { query: friendQuery.trim() } },
-      {
-        onSuccess: (friend) => {
-          qc.invalidateQueries({ queryKey: getListMyNotificationsQueryKey() });
-          friendsQuery.refetch();
-          setFriendQuery('');
-          setFeedback({ kind: 'success', message: `${friend.displayName} به دوستانت اضافه شد.` });
-        },
-        onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
-      },
-    );
-  };
-
-  const doRemoveFriend = (playerId: string) => removeFriend.mutate(
-    { playerId },
-    {
-      onSuccess: () => friendsQuery.refetch(),
-      onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
-    },
-  );
 
   return <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}>{profile?.equippedBanner && <div data-testid="profile-banner" data-banner={profile.equippedBanner} className={`reveal mb-2 h-3 rounded-full bg-gradient-to-r ${profile.equippedBanner === 'banner-naqsh' ? 'from-sky-300 via-indigo-400 to-sky-300' : 'from-amber-200 via-orange-400 to-amber-200'}`} title={t('shop.banner_title')} />}<div className="reveal mb-7 flex flex-col gap-5 rounded-[26px] bg-[hsl(var(--sidebar))] p-6 text-[hsl(var(--sidebar-foreground))] sm:flex-row sm:items-center sm:p-8"><Avatar name={profile?.displayName ?? 'بازیکن میدان'} size="lg" online /><div className="flex-1"><div className="mb-1 text-[10px] font-bold tracking-[.2em] text-[hsl(var(--primary))]">پروفایل بازیکن</div><h1 data-testid="text-profile-name" className="font-display text-3xl">{profile?.displayName ?? 'بازیکن میدان'}</h1><div className="mt-1 text-xs text-[hsl(var(--sidebar-foreground)/.6)]">{profile?.handle ?? '@arena_player'} · {profile?.levelTitle ?? 'تازه‌وارد میدان'}</div>{profile && <div data-testid="achievements-collection" className="mt-1 text-xs text-[hsl(var(--sidebar-foreground)/.6)]">دستاوردها: {formatNumber(profile.achievementsUnlocked ?? 0)} از {formatNumber(profile.achievementsTotal ?? 0)} ({formatNumber(profile.achievementsPercent ?? 0)}٪)</div>}<div className="mt-5 max-w-md"><div className="mb-1.5 flex justify-between text-[10px] text-[hsl(var(--sidebar-foreground)/.6)]"><span>سطح {formatNumber(profile?.level)}</span><span>{formatNumber(profile?.xp)} / {formatNumber((profile?.xp ?? 0) + (profile?.xpToNext ?? 0))} تجربه</span></div><div className="h-2 overflow-hidden rounded-full bg-[hsl(var(--sidebar-foreground)/.14)]"><div className="h-full rounded-full bg-[hsl(var(--primary))] transition-all" style={{ width: `${progress}%` }} /></div></div></div><div className="flex gap-2"><div className="rounded-2xl border border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar-accent)/.8)] px-4 py-3 text-center"><Coins size={17} className="mx-auto mb-1 text-[hsl(var(--primary))]" /><div className="text-sm font-extrabold">{formatNumber(profile?.coins)}</div><div className="text-[9px] text-[hsl(var(--sidebar-foreground)/.55)]">سکه</div></div><div className="rounded-2xl border border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar-accent)/.8)] px-4 py-3 text-center"><Gem size={17} className="mx-auto mb-1 text-[hsl(var(--accent))]" /><div className="text-sm font-extrabold">{formatNumber(profile?.gems)}</div><div className="text-[9px] text-[hsl(var(--sidebar-foreground)/.55)]">الماس</div></div></div></div>
       <section data-testid="section-settings" className="reveal mb-7 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5"><div className="flex items-center gap-2.5 text-sm font-extrabold"><Settings size={17} className="text-[hsl(var(--accent))]" /><span>{t('settings.language')}</span></div><LocaleToggle /></section>
@@ -1453,27 +1492,7 @@ function Profile() {
           </div>
         </section>
       </div>
-      <div className="mt-7 grid gap-7 lg:grid-cols-[1fr_1.3fr]">
-                        <section>
-          <SectionHeader eyebrow="هم‌بازی‌ها" title="دوستان" />
-          <div className="mb-3 flex gap-2">
-            <input data-testid="input-add-friend" value={friendQuery} onChange={(event) => setFriendQuery(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && doAddFriend()} placeholder="نام دقیق بازیکن را بنویس..." className="h-11 flex-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 text-sm outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" />
-            <button data-testid="button-add-friend" onClick={doAddFriend} disabled={addFriend.isPending || !friendQuery.trim()} className="flex items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50"><UserPlus size={15} /> اضافه</button>
-          </div>
-          <div className="space-y-2">
-            {friendsQuery.isLoading && <Skeleton className="h-14" />}
-            {!friendsQuery.isLoading && friends.length === 0 && <div className="rounded-2xl border border-dashed border-[hsl(var(--border))] p-6 text-center text-xs text-[hsl(var(--muted-foreground))]">هنوز دوستی اضافه نکرده‌ای.</div>}
-            {friends.map((friend) => (
-              <div key={friend.playerId} data-testid={`friend-${friend.playerId}`} className="flex items-center gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3.5">
-                <Avatar name={friend.displayName} size="sm" online={friend.online} />
-                <div className="flex-1"><div className="text-xs font-extrabold">{friend.displayName}</div><div className="mt-0.5 text-[10px] text-[hsl(var(--muted-foreground))]">{friend.levelTitle} · امتیاز {formatNumber(friend.rating)} · {formatNumber(friend.wins)} برد</div></div>
-                <span className={`text-[9px] font-extrabold ${friend.online ? 'text-emerald-600' : 'text-[hsl(var(--muted-foreground))]'}`}>{friend.online ? 'آنلاین' : 'آفلاین'}</span>
-                <button onClick={() => doRemoveFriend(friend.playerId)} className="rounded-lg p-1.5 text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))]"><X size={13} /></button>
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
+      
       <section className="mt-7">
         <SectionHeader eyebrow="کیف پول" title="گردش اخیر" action={<span className="text-xs font-bold text-[hsl(var(--muted-foreground))]">آخرین {formatNumber(transactions.length)} تراکنش</span>} />
         <div className="overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]">
@@ -2847,28 +2866,56 @@ function GameSetup({ initialMode, onBack, onFeedback }: { initialMode: SetupMode
 }
 
 // ---- Phase 11: Social tab — consolidation of social features (spec 11.20) ----
+// ---- Phase 11: Social tab — the rofagha hub (spec 11.20) ----
 function Social() {
   const t = useT();
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | undefined>(undefined);
+  const friendsQuery = useListMyFriends();
+  const friends = friendsQuery.data ?? [];
+  const onlineCount = friends.filter((friend) => friend.online).length;
+  const onFeedback = (kind: 'success' | 'error', message: string) => setFeedback({ kind, message });
   return (
-    <Shell>
-      <div className="reveal mb-8">
-        <div className="mb-2 text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]">{t('social.kicker')}</div>
-        <h1 className="font-display text-4xl">{t('social.title')}</h1>
-        <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">{t('social.subtitle')}</p>
-      </div>
-      <PartnerCard onFeedback={(kind, message) => setFeedback({ kind, message })} />
+    <Shell onFeedback={onFeedback}>
+      <section data-testid="social-hero" className="carpet-night reveal relative mb-8 overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-6 text-[hsl(42_45%_93%)]">
+        <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
+        <div className="float-soft pointer-events-none absolute -left-8 -top-10 text-[hsl(42_82%_58%/.1)]"><Users size={150} strokeWidth={1} /></div>
+        <div className="relative flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <div className="mb-1.5 text-[10px] font-extrabold tracking-[.22em] text-[hsl(42_82%_58%)]">{t('social.kicker')}</div>
+            <h1 className="font-display text-4xl text-[hsl(42_88%_62%)]">{t('social.title')}</h1>
+            <p className="mt-2 max-w-md text-sm text-[hsl(42_45%_93%/.65)]">{t('social.subtitle')}</p>
+          </div>
+          <div className="flex gap-2.5">
+            <div className="min-w-16 rounded-2xl border border-[hsl(42_45%_93%/.14)] bg-[hsl(42_45%_93%/.06)] px-4 py-2.5 text-center">
+              <div className="text-lg font-extrabold text-[hsl(42_88%_62%)]">{friendsQuery.isLoading ? '…' : formatNumber(friends.length)}</div>
+              <div className="text-[9px] font-bold text-[hsl(42_45%_93%/.55)]">دوست</div>
+            </div>
+            <div className="min-w-16 rounded-2xl border border-[hsl(150_60%_50%/.3)] bg-[hsl(150_60%_50%/.1)] px-4 py-2.5 text-center">
+              <div className="text-lg font-extrabold text-[hsl(150_60%_65%)]">{friendsQuery.isLoading ? '…' : formatNumber(onlineCount)}</div>
+              <div className="text-[9px] font-bold text-[hsl(150_60%_65%)]">آنلاین</div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <FriendsPanel onFeedback={onFeedback} />
       {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
-      <div className="reveal-2 mt-6 grid gap-3 sm:grid-cols-2">
-        <Link href="/play" className="rounded-2xl border border-[hsl(var(--accent)/.35)] bg-[hsl(var(--card))] p-5 shadow-sm transition-transform hover:-translate-y-0.5">
-          <Users size={20} className="mb-2 text-[hsl(var(--accent))]" />
+      <div className="reveal-2 mt-7 grid gap-7 lg:grid-cols-2">
+        <PartnerCard onFeedback={onFeedback} />
+        <ReferralCard onFeedback={onFeedback} />
+      </div>
+      <div className="reveal-3 mt-7 grid gap-3 sm:grid-cols-2">
+        <Link href="/play" className="carpet-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)] transition-transform hover:-translate-y-0.5">
+          <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
+          <div className="relative"><Users size={20} className="mb-2 text-[hsl(42_88%_62%)]" />
           <div className="text-sm font-extrabold">{t('social.private_title')}</div>
-          <p className="mt-1 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('social.private_desc')}</p>
+          <p className="mt-1 text-[11px] leading-6 text-[hsl(42_45%_93%/.62)]">{t('social.private_desc')}</p></div>
         </Link>
-        <Link href="/rankings" className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 shadow-sm transition-transform hover:-translate-y-0.5">
-          <Trophy size={20} className="mb-2 text-[hsl(var(--primary))]" />
+        <Link href="/rankings" className="carpet-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)] transition-transform hover:-translate-y-0.5">
+          <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
+          <div className="relative"><Trophy size={20} className="mb-2 text-[hsl(42_88%_62%)]" />
           <div className="text-sm font-extrabold">{t('social.rankings_title')}</div>
-          <p className="mt-1 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('social.rankings_desc')}</p>
+          <p className="mt-1 text-[11px] leading-6 text-[hsl(42_45%_93%/.62)]">{t('social.rankings_desc')}</p></div>
         </Link>
       </div>
     </Shell>
