@@ -4,7 +4,7 @@ import { sfx } from './sfx';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Link, Route, Switch, useLocation, useParams, Router as WouterRouter } from 'wouter';
 import {
-  Accessibility, ArrowLeft, ArrowRight, ArrowUpLeft, BarChart3, Bell, CalendarDays, Check, ChevronRight, Clock3, UserPlus,
+  Accessibility, ArrowLeft, ArrowRight, ArrowUpLeft, BarChart3, Bell, CalendarDays, Check, ChevronDown, ChevronRight, ChevronUp, Clock3, UserPlus,
   CircleHelp, Coins, Copy, Dices, Gift, Handshake, Share2, Crown, Eye, Flag, Gem, Home as HomeIcon, Info, LayoutGrid, Medal,
   Coffee, Flame,
   MessageCircle, Minus, MoreHorizontal, Play, Plus, RefreshCw, Search, Settings, ShieldAlert, ShieldCheck, Lock, Globe, KeyRound, UserMinus, TrendingDown,
@@ -2867,56 +2867,67 @@ function GameSetup({ initialMode, onBack, onFeedback }: { initialMode: SetupMode
 
 // ---- Phase 11: Social tab — consolidation of social features (spec 11.20) ----
 // ---- Phase 11: Social tab — the rofagha hub (spec 11.20) ----
+// ---- Phase 11: Social tab — the rofagha hub (spec 11.20) ----
 function Social() {
   const t = useT();
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | undefined>(undefined);
+  const [showMore, setShowMore] = useState(false);
   const friendsQuery = useListMyFriends();
   const friends = friendsQuery.data ?? [];
   const onlineCount = friends.filter((friend) => friend.online).length;
   const onFeedback = (kind: 'success' | 'error', message: string) => setFeedback({ kind, message });
   return (
     <Shell onFeedback={onFeedback}>
-      <section data-testid="social-hero" className="carpet-night reveal relative mb-8 overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-6 text-[hsl(42_45%_93%)]">
-        <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
-        <div className="float-soft pointer-events-none absolute -left-8 -top-10 text-[hsl(42_82%_58%/.1)]"><Users size={150} strokeWidth={1} /></div>
-        <div className="relative flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <div className="mb-1.5 text-[10px] font-extrabold tracking-[.22em] text-[hsl(42_82%_58%)]">{t('social.kicker')}</div>
-            <h1 className="font-display text-4xl text-[hsl(42_88%_62%)]">{t('social.title')}</h1>
-            <p className="mt-2 max-w-md text-sm text-[hsl(42_45%_93%/.65)]">{t('social.subtitle')}</p>
-          </div>
-          <div className="flex gap-2.5">
-            <div className="min-w-16 rounded-2xl border border-[hsl(42_45%_93%/.14)] bg-[hsl(42_45%_93%/.06)] px-4 py-2.5 text-center">
-              <div className="text-lg font-extrabold text-[hsl(42_88%_62%)]">{friendsQuery.isLoading ? '…' : formatNumber(friends.length)}</div>
-              <div className="text-[9px] font-bold text-[hsl(42_45%_93%/.55)]">دوست</div>
-            </div>
-            <div className="min-w-16 rounded-2xl border border-[hsl(150_60%_50%/.3)] bg-[hsl(150_60%_50%/.1)] px-4 py-2.5 text-center">
-              <div className="text-lg font-extrabold text-[hsl(150_60%_65%)]">{friendsQuery.isLoading ? '…' : formatNumber(onlineCount)}</div>
-              <div className="text-[9px] font-bold text-[hsl(150_60%_65%)]">آنلاین</div>
-            </div>
-          </div>
-        </div>
-      </section>
-      <FriendsPanel onFeedback={onFeedback} />
-      {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
-      <div className="reveal-2 mt-7 grid gap-7 lg:grid-cols-2">
-        <PartnerCard onFeedback={onFeedback} />
-        <ReferralCard onFeedback={onFeedback} />
-      </div>
-      <div className="reveal-3 mt-7 grid gap-3 sm:grid-cols-2">
-        <Link href="/play" className="carpet-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)] transition-transform hover:-translate-y-0.5">
+      <div data-testid="social-page" className="carpet-night carpet-vignette relative -mx-5 -mt-7 -mb-24 px-5 pb-24 pt-7 text-[hsl(42_45%_93%)] sm:-mx-8 lg:-mx-10 sm:px-8 lg:px-10">
+        <section data-testid="social-hero" className="reveal relative mb-8 overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-6">
           <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
-          <div className="relative"><Users size={20} className="mb-2 text-[hsl(42_88%_62%)]" />
-          <div className="text-sm font-extrabold">{t('social.private_title')}</div>
-          <p className="mt-1 text-[11px] leading-6 text-[hsl(42_45%_93%/.62)]">{t('social.private_desc')}</p></div>
-        </Link>
-        <Link href="/rankings" className="carpet-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)] transition-transform hover:-translate-y-0.5">
-          <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
-          <div className="relative"><Trophy size={20} className="mb-2 text-[hsl(42_88%_62%)]" />
-          <div className="text-sm font-extrabold">{t('social.rankings_title')}</div>
-          <p className="mt-1 text-[11px] leading-6 text-[hsl(42_45%_93%/.62)]">{t('social.rankings_desc')}</p></div>
-        </Link>
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
+          <div className="float-soft pointer-events-none absolute -left-8 -top-10 text-[hsl(42_82%_58%/.1)]"><Users size={150} strokeWidth={1} /></div>
+          <div className="relative flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <div className="mb-1.5 text-[10px] font-extrabold tracking-[.22em] text-[hsl(42_82%_58%)]">{t('social.kicker')}</div>
+              <h1 className="font-display text-4xl text-[hsl(42_88%_62%)]">{t('social.title')}</h1>
+              <p className="mt-2 max-w-md text-sm text-[hsl(42_45%_93%/.65)]">{t('social.subtitle')}</p>
+            </div>
+            <div className="flex gap-2.5">
+              <div className="min-w-16 rounded-2xl border border-[hsl(42_45%_93%/.14)] bg-[hsl(42_45%_93%/.06)] px-4 py-2.5 text-center">
+                <div className="text-lg font-extrabold text-[hsl(42_88%_62%)]">{friendsQuery.isLoading ? '…' : formatNumber(friends.length)}</div>
+                <div className="text-[9px] font-bold text-[hsl(42_45%_93%/.55)]">دوست</div>
+              </div>
+              <div className="min-w-16 rounded-2xl border border-[hsl(150_60%_50%/.3)] bg-[hsl(150_60%_50%/.1)] px-4 py-2.5 text-center">
+                <div className="text-lg font-extrabold text-[hsl(150_60%_65%)]">{friendsQuery.isLoading ? '…' : formatNumber(onlineCount)}</div>
+                <div className="text-[9px] font-bold text-[hsl(150_60%_65%)]">آنلاین</div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <FriendsPanel onFeedback={onFeedback} />
+        {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
+        {showMore && (
+          <>
+            <div className="reveal-2 mt-7 grid gap-7 lg:grid-cols-2">
+              <PartnerCard onFeedback={onFeedback} />
+              <ReferralCard onFeedback={onFeedback} />
+            </div>
+            <div className="reveal-3 mt-7 grid gap-3 sm:grid-cols-2">
+              <Link href="/play" className="relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 transition-transform hover:-translate-y-0.5">
+                <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
+                <div className="relative"><Users size={20} className="mb-2 text-[hsl(42_88%_62%)]" />
+                <div className="text-sm font-extrabold">{t('social.private_title')}</div>
+                <p className="mt-1 text-[11px] leading-6 text-[hsl(42_45%_93%/.62)]">{t('social.private_desc')}</p></div>
+              </Link>
+              <Link href="/rankings" className="relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 transition-transform hover:-translate-y-0.5">
+                <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
+                <div className="relative"><Trophy size={20} className="mb-2 text-[hsl(42_88%_62%)]" />
+                <div className="text-sm font-extrabold">{t('social.rankings_title')}</div>
+                <p className="mt-1 text-[11px] leading-6 text-[hsl(42_45%_93%/.62)]">{t('social.rankings_desc')}</p></div>
+              </Link>
+            </div>
+          </>
+        )}
+        <button data-testid="button-social-more" onClick={() => setShowMore(!showMore)} className="reveal-2 mx-auto mt-7 flex items-center gap-2 rounded-full bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-7 py-2.5 text-xs font-extrabold text-[hsl(350_55%_12%)] shadow-[0_10px_24px_-10px_hsl(42_80%_50%/.8)] transition-transform hover:-translate-y-0.5 active:scale-95">
+          {showMore ? <ChevronUp size={14} /> : <ChevronDown size={14} />} {showMore ? t('social.less') : t('social.more')}
+        </button>
       </div>
     </Shell>
   );
