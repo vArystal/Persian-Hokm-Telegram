@@ -2871,7 +2871,6 @@ function GameSetup({ initialMode, onBack, onFeedback }: { initialMode: SetupMode
 function Social() {
   const t = useT();
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | undefined>(undefined);
-  const [showMore, setShowMore] = useState(false);
   const friendsQuery = useListMyFriends();
   const friends = friendsQuery.data ?? [];
   const onlineCount = friends.filter((friend) => friend.online).length;
@@ -2903,9 +2902,7 @@ function Social() {
         </section>
         <FriendsPanel onFeedback={onFeedback} />
         {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
-        {showMore && (
-          <>
-            <div className="reveal-2 mt-7 grid gap-7 lg:grid-cols-2">
+                    <div className="reveal-2 mt-7 grid gap-7 lg:grid-cols-2">
               <PartnerCard onFeedback={onFeedback} />
               <ReferralCard onFeedback={onFeedback} />
             </div>
@@ -2923,11 +2920,6 @@ function Social() {
                 <p className="mt-1 text-[11px] leading-6 text-[hsl(42_45%_93%/.62)]">{t('social.rankings_desc')}</p></div>
               </Link>
             </div>
-          </>
-        )}
-        <button data-testid="button-social-more" onClick={() => setShowMore(!showMore)} className="reveal-2 mx-auto mt-7 flex items-center gap-2 rounded-full bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-7 py-2.5 text-xs font-extrabold text-[hsl(350_55%_12%)] shadow-[0_10px_24px_-10px_hsl(42_80%_50%/.8)] transition-transform hover:-translate-y-0.5 active:scale-95">
-          {showMore ? <ChevronUp size={14} /> : <ChevronDown size={14} />} {showMore ? t('social.less') : t('social.more')}
-        </button>
       </div>
     </Shell>
   );
