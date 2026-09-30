@@ -454,22 +454,17 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 .table-felt {
   --suit-red: 353 62% 46%;
   --suit-black: 222 34% 27%;
-  background-image:
-    radial-gradient(circle at 50% 42%, #1f8f86 0%, #12615d 55%, #0f3d5c 100%),
-    radial-gradient(circle at center, rgba(224, 167, 46, .16) 1.3px, transparent 1.9px),
-    linear-gradient(45deg, rgba(240, 245, 240, .05) 25%, transparent 25%, transparent 75%, rgba(240, 245, 240, .05) 75%),
-    linear-gradient(-45deg, rgba(240, 245, 240, .05) 25%, transparent 25%, transparent 75%, rgba(240, 245, 240, .05) 75%);
-  background-size: auto, 26px 26px, 26px 26px, 26px 26px;
+  background-image: url("/art/default-table.svg");
+  background-size: cover;
+  background-position: center;
   box-shadow: inset 0 0 0 12px rgba(224, 167, 46, .18), inset 0 0 70px rgba(8, 20, 30, .55);
 }
-.pattern-girih {
-  background-image:
-    radial-gradient(circle at center, rgba(224, 167, 46, .24) 1.4px, transparent 2px),
-    linear-gradient(45deg, rgba(26, 158, 150, .16) 25%, transparent 25%, transparent 75%, rgba(26, 158, 150, .16) 75%),
-    linear-gradient(-45deg, rgba(26, 158, 150, .16) 25%, transparent 25%, transparent 75%, rgba(26, 158, 150, .16) 75%);
-  background-size: 28px 28px, 28px 28px, 28px 28px;
+.pattern-girih, .pattern-khatam {
+  background-image: url("/art/girih-weave.svg");
+  background-size: 128px 128px;
+  background-repeat: repeat;
 }
-.pattern-khatam { background-image: linear-gradient(135deg, rgba(255,255,255,.055) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.055) 50%, rgba(255,255,255,.055) 75%, transparent 75%); background-size: 16px 16px; }
+.pattern-khatam { background-size: 96px 96px; }
 .scrollbar-thin::-webkit-scrollbar { width: 5px; height: 5px; }
 .scrollbar-thin::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 99px; }
 @keyframes reveal { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
@@ -516,39 +511,39 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 /* Shop art is the game skin: the thumbnail and equipped visual use the
    same checked-in /shop files, never a CSS approximation of another product. */
 [data-card-back="back-sheikh-lotfollah"] .mini-card-back {
-  background: url("/shop/back-sheikh-lotfollah.png") center / cover no-repeat;
+  background: url("/shop/back-sheikh-lotfollah.svg") center / cover no-repeat;
 }
 [data-card-back="back-hafez"] .mini-card-back {
-  background: url("/shop/back-hafez.png") center / cover no-repeat;
+  background: url("/shop/back-hafez.svg") center / cover no-repeat;
 }
 [data-card-back="back-kilim"] .mini-card-back {
-  background: url("/shop/back-kilim.png") center / cover no-repeat;
+  background: url("/shop/back-kilim.svg") center / cover no-repeat;
 }
 [data-card-back="back-shamseh"] .mini-card-back {
-  background: url("/shop/back-shamseh.png") center / cover no-repeat;
+  background: url("/shop/back-shamseh.svg") center / cover no-repeat;
 }
 .table-felt[data-table-skin="table-kashan"] {
-  background-image: linear-gradient(rgba(12, 24, 22, .24), rgba(12, 24, 22, .32)), url("/shop/table-kashan.png");
+  background-image: linear-gradient(rgba(12, 24, 22, .24), rgba(12, 24, 22, .32)), url("/shop/table-kashan.svg");
   background-size: cover;
   background-position: center;
 }
 .table-felt[data-table-skin="table-persian-garden"] {
-  background-image: linear-gradient(rgba(12, 24, 22, .24), rgba(12, 24, 22, .32)), url("/shop/table-persian-garden.png");
+  background-image: linear-gradient(rgba(12, 24, 22, .24), rgba(12, 24, 22, .32)), url("/shop/table-persian-garden.svg");
   background-size: cover;
   background-position: center;
 }
 .table-felt[data-table-skin="table-tabriz"] {
-  background-image: linear-gradient(rgba(12, 24, 22, .24), rgba(12, 24, 22, .32)), url("/shop/table-tabriz.png");
+  background-image: linear-gradient(rgba(12, 24, 22, .24), rgba(12, 24, 22, .32)), url("/shop/table-tabriz.svg");
   background-size: cover;
   background-position: center;
 }
 .table-felt[data-table-skin="table-qajar-royal"] {
-  background-image: linear-gradient(rgba(12, 24, 22, .24), rgba(12, 24, 22, .32)), url("/shop/table-qajar-royal.png");
+  background-image: linear-gradient(rgba(12, 24, 22, .24), rgba(12, 24, 22, .32)), url("/shop/table-qajar-royal.svg");
   background-size: cover;
   background-position: center;
 }
 .table-felt[data-table-skin="table-yalda"] {
-  background-image: linear-gradient(rgba(12, 24, 22, .24), rgba(12, 24, 22, .32)), url("/shop/table-yalda.png");
+  background-image: linear-gradient(rgba(12, 24, 22, .24), rgba(12, 24, 22, .32)), url("/shop/table-yalda.svg");
   background-size: cover;
   background-position: center;
 }
@@ -683,11 +678,8 @@ button:not(:disabled):active { transform: scale(.96); }
   inset: 0;
   pointer-events: none;
   opacity: .05;
-  background-image:
-    repeating-linear-gradient(45deg, hsl(42 80% 65%) 0 1px, transparent 1px 26px),
-    repeating-linear-gradient(-45deg, hsl(42 80% 65%) 0 1px, transparent 1px 26px),
-    repeating-linear-gradient(0deg, hsl(351 60% 45%) 0 1px, transparent 1px 34px),
-    repeating-linear-gradient(90deg, hsl(351 60% 45%) 0 1px, transparent 1px 34px);
+  background-image: url("/art/girih-weave.svg");
+  background-size: 192px 192px;
 }
 .carpet-night::after {
   content: "";
@@ -695,8 +687,8 @@ button:not(:disabled):active { transform: scale(.96); }
   inset: 0;
   pointer-events: none;
   opacity: .04;
-  background-image: radial-gradient(hsl(42 85% 62%) 1.5px, transparent 1.6px);
-  background-size: 22px 22px;
+  background-image: repeating-linear-gradient(0deg, hsl(42 85% 62% / .2) 0 .5px, transparent .5px 3px);
+  background-size: auto;
 }
 /* Subtle shadows around the edges, as requested. */
 .carpet-vignette { box-shadow: inset 0 0 130px 40px hsl(351 60% 4% / .85); }
@@ -891,3 +883,8 @@ button:not(:disabled):active { transform: scale(.96); }
 .festival-reward { border-color: hsl(var(--festival-accent) / .25); background: hsl(var(--festival-accent) / .07); }
 .festival-action { background: hsl(var(--festival-accent)); color: hsl(var(--festival-ground)); }
 .festival-table-decoration { box-shadow: inset 0 0 45px hsl(var(--festival-accent) / .16); border: 2px solid hsl(var(--festival-accent) / .4); border-radius: 20px; }
+
+/* Default shell background: subtle vector tracery, same theme/layout and readability. */
+.arena-shell { background-image: url("/art/girih-shell.svg"); background-size: 192px 192px; }
+.shop-art-stage { background: radial-gradient(ellipse at 50% 35%, #293a49, #14212d); }
+.shop-art-stage img { filter: none; }

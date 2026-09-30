@@ -1882,7 +1882,7 @@ function ProductCard({ item, isEquipped, onEquip, onBuy, onBuyStars, onOpenSheet
   const t = useT();
   const isCosmetic = !item.kind || item.kind === 'cosmetic';
   return <article data-item-id={item.id} className="group overflow-hidden rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-sm transition-transform hover:-translate-y-1">
-    <div className={`relative flex h-36 items-center justify-center ${item.category === 'میز' ? 'table-felt' : 'bg-[hsl(var(--muted))]'}`}>
+    <div className={`relative flex h-36 items-center justify-center ${item.category === 'میز' ? 'table-felt' : 'shop-art-stage'}`}>
       {item.image ? <img src={item.image} alt={item.name} className="h-full w-full object-contain" loading="lazy" /> : <span className="px-4 text-center text-xs text-[hsl(var(--muted-foreground))]">{t('shop.asset_unavailable')}</span>}
       <div className="absolute right-3 top-3 rounded-lg bg-[hsl(var(--card)/.88)] px-2 py-1 text-[9px] font-bold text-[hsl(var(--accent))]">{item.rarity}</div>
       {item.featured && <div className="absolute left-3 top-3 rounded-lg bg-[hsl(var(--primary))] px-2 py-1 text-[9px] font-extrabold text-[hsl(var(--primary-foreground))]">{t('home.today_picks')}</div>}
