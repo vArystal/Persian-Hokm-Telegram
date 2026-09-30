@@ -1,3 +1,4 @@
+import { festivalCalendar } from "../lib/iran-calendar";
 import { Router, type IRouter, type Response } from "express";
 import { randomBytes as cryptoRandomBytes } from "node:crypto";
 import {
@@ -202,6 +203,9 @@ import {
 import {
   awardTournamentPoints,
   currentSeason,
+  currentTournamentSeason,
+  settleEndedTournaments,
+  resolveTournamentSeason,
   joinTournament,
   redeemReferral,
   referralStateFor,
@@ -215,7 +219,6 @@ import {
   settleSeasonPrizes,
   transactionsFor,
   weeklyTournament,
-  type Season,
 } from "../lib/economy";
 import {
   PASS_POINTS_PER_HAND,
@@ -949,12 +952,11 @@ router.get("/lobby/summary", requireAuth, (_req, res) => {
       liveTables: liveMatchCount(),
       openRooms,
       quickMatchSeconds: 18,
-      featuredEvent: {
-        title: "جام پادشاهی یلدا",
-        subtitle: "با هر برد، یک دانه انار به جام اضافه کن",
-        daysLeft: 6,
-        accent: "pomegranate",
-      },
+      featuredEvent: (() => {
+        const calendar = festivalCalendar();
+        const event = calendar.active ?? calendar.upcoming;
+        return { title: calendar.active ? calendar.active.title : "جام هفتگی حکم", subtitle: calendar.active ? calendar.active.subtitle : `رویداد بعدی: ${event?.name ?? "جشن‌های ایرانی"} · ${event?.dateRule ?? "تقویم خورشیدی"}`, daysLeft: Math.max(0, Math.ceil((Date.parse(calendar.active?.endsAt ?? currentTournamentSeason().endsAt) - Date.now()) / 86400000)), accent: calendar.active?.key ?? "weekly" };
+      })(),
       recentActivity: [
         ...activityLog.slice(0, 2).map((entry) => ({ id: entry.id, text: entry.text, time: entry.time })),
         { id: "activity-rewards", text: "پاداش روزانه‌ات آماده‌ی دریافت است", time: "امروز" },
@@ -2447,7 +2449,7 @@ async function settleMatch(match: MatchState) {
     );
   }
   await addClanPoints(winnerIds);
-  await awardTournamentPoints(season, winnerIds, match.handsWon[winnerTeam] * 2);
+  await awardTournamentPoints(currentTournamentSeason(), winnerIds, match.handsWon[winnerTeam] * 2);
   await recordMatch({
     id: `record-${match.id}-${Date.now()}`,
     tableId: match.id,
@@ -3271,8 +3273,8 @@ router.get("/seasons/current", requireAuth, async (req, res) => {
   const season = currentSeason();
   if (activeSeasonId !== season.id) {
     if (activeSeasonId) {
-      const previous: Season = { ...season, id: activeSeasonId, title: `فصل ${activeSeasonId.replace("season-", "")}` };
-      await settleSeasonPrizes(previous, (playerId) => playerStore.get(playerId));
+      const previous = resolveTournamentSeason(activeSeasonId);
+      if (previous) await settleSeasonPrizes(previous, (playerId) => playerStore.get(playerId));
     }
     activeSeasonId = season.id;
   }
@@ -3456,7 +3458,8 @@ const nameResolver = async (playerId: string): Promise<string | undefined> => (a
 
 router.get("/tournaments/weekly", requireAuth, async (req, res) => {
   const request = req as AuthedRequest;
-  const view = await weeklyTournament(request.player!.id, request.player!.displayName, currentSeason(), nameResolver);
+  await settleEndedTournaments((id) => playerStore.get(id));
+  const view = await weeklyTournament(request.player!.id, request.player!.displayName, currentTournamentSeason(), nameResolver);
   res.json(GetWeeklyTournamentResponse.parse(view));
 });
 
@@ -3464,7 +3467,8 @@ router.post("/tournaments/weekly/join", requireAuth, rateLimit({ name: "tourname
   const request = req as AuthedRequest;
   const player = request.player!;
   try {
-    const view = await joinTournament(player, currentSeason(), nameResolver);
+    await settleEndedTournaments((id) => playerStore.get(id));
+    const view = await joinTournament(player, currentTournamentSeason(), nameResolver);
     await saveProfile(player);
     await recordTransaction(player, "coins", -TOURNAMENT_ENTRY_COINS, "ورود به تورنمنت هفتگی");
     res.json(JoinWeeklyTournamentResponse.parse(view));

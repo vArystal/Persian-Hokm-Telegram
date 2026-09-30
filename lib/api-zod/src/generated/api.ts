@@ -813,6 +813,52 @@ export const GetWeeklyTournamentResponse = zod.object({
   "endsAt": zod.string(),
   "joinedByMe": zod.boolean(),
   "myPoints": zod.number().int(),
+  "startsAt": zod.string().optional(),
+  "theme": zod.string().optional(),
+  "rewards": zod.array(zod.object({
+  "rank": zod.number().int(),
+  "coins": zod.number().int()
+})).optional(),
+  "calendar": zod.object({
+  "today": zod.string(),
+  "timeZone": zod.string(),
+  "active": zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "title": zod.string(),
+  "subtitle": zod.string(),
+  "motif": zod.string(),
+  "dateRule": zod.string(),
+  "year": zod.number().int(),
+  "startsAt": zod.string(),
+  "endsAt": zod.string(),
+  "status": zod.string()
+}).optional(),
+  "upcoming": zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "title": zod.string(),
+  "subtitle": zod.string(),
+  "motif": zod.string(),
+  "dateRule": zod.string(),
+  "year": zod.number().int(),
+  "startsAt": zod.string(),
+  "endsAt": zod.string(),
+  "status": zod.string()
+}).optional(),
+  "events": zod.array(zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "title": zod.string(),
+  "subtitle": zod.string(),
+  "motif": zod.string(),
+  "dateRule": zod.string(),
+  "year": zod.number().int(),
+  "startsAt": zod.string(),
+  "endsAt": zod.string(),
+  "status": zod.string()
+}))
+}).optional(),
   "standings": zod.array(zod.object({
   "playerId": zod.string(),
   "displayName": zod.string(),
@@ -833,6 +879,52 @@ export const JoinWeeklyTournamentResponse = zod.object({
   "endsAt": zod.string(),
   "joinedByMe": zod.boolean(),
   "myPoints": zod.number().int(),
+  "startsAt": zod.string().optional(),
+  "theme": zod.string().optional(),
+  "rewards": zod.array(zod.object({
+  "rank": zod.number().int(),
+  "coins": zod.number().int()
+})).optional(),
+  "calendar": zod.object({
+  "today": zod.string(),
+  "timeZone": zod.string(),
+  "active": zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "title": zod.string(),
+  "subtitle": zod.string(),
+  "motif": zod.string(),
+  "dateRule": zod.string(),
+  "year": zod.number().int(),
+  "startsAt": zod.string(),
+  "endsAt": zod.string(),
+  "status": zod.string()
+}).optional(),
+  "upcoming": zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "title": zod.string(),
+  "subtitle": zod.string(),
+  "motif": zod.string(),
+  "dateRule": zod.string(),
+  "year": zod.number().int(),
+  "startsAt": zod.string(),
+  "endsAt": zod.string(),
+  "status": zod.string()
+}).optional(),
+  "events": zod.array(zod.object({
+  "key": zod.string(),
+  "name": zod.string(),
+  "title": zod.string(),
+  "subtitle": zod.string(),
+  "motif": zod.string(),
+  "dateRule": zod.string(),
+  "year": zod.number().int(),
+  "startsAt": zod.string(),
+  "endsAt": zod.string(),
+  "status": zod.string()
+}))
+}).optional(),
   "standings": zod.array(zod.object({
   "playerId": zod.string(),
   "displayName": zod.string(),

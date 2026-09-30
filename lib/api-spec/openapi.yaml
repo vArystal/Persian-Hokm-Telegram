@@ -2810,10 +2810,48 @@ components:
         endsAt: { type: string }
         joinedByMe: { type: boolean }
         myPoints: { type: integer }
+        startsAt: { type: string }
+        theme: { type: string }
+        rewards:
+          type: array
+          items:
+            type: object
+            required: [rank, coins]
+            properties:
+              rank: { type: integer }
+              coins: { type: integer }
+        calendar:
+          type: object
+          required: [today, timeZone, events]
+          properties:
+            today: { type: string }
+            timeZone: { type: string }
+            active:
+              $ref: "#/components/schemas/IranFestival"
+            upcoming:
+              $ref: "#/components/schemas/IranFestival"
+            events:
+              type: array
+              items:
+                $ref: "#/components/schemas/IranFestival"
         standings:
           type: array
           items:
             $ref: "#/components/schemas/TournamentStandingEntry"
+    IranFestival:
+      type: object
+      required: [key, name, title, subtitle, motif, dateRule, year, startsAt, endsAt, status]
+      properties:
+        key: { type: string }
+        name: { type: string }
+        title: { type: string }
+        subtitle: { type: string }
+        motif: { type: string }
+        dateRule: { type: string }
+        year: { type: integer }
+        startsAt: { type: string }
+        endsAt: { type: string }
+        status: { type: string }
     StarsPurchaseBody:
       type: object
       required: [itemId]

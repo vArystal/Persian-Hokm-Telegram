@@ -1445,7 +1445,7 @@ export async function saveTournamentEntry(entry: TournamentEntrySnapshot): Promi
       .insert(database.tournamentEntries)
       .values({ ...entry, joinedAt: new Date(entry.joinedAt) })
       .onConflictDoUpdate({
-        target: database.tournamentEntries.playerId,
+        target: [database.tournamentEntries.playerId, database.tournamentEntries.seasonId],
         set: { seasonId: entry.seasonId, points: entry.points },
       });
   } catch (error) {

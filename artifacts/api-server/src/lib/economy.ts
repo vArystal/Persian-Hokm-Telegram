@@ -14,6 +14,7 @@ import {
   findWheelSpin,
   listTournamentEntries,
   listTransactions,
+  persistencePool,
   saveProfile,
   saveReferral,
   saveTournamentEntry,
@@ -23,6 +24,7 @@ import {
   type TransactionSnapshot,
 } from "./persistence";
 import { notify } from "./progression";
+import { festivalCalendar, festivalsForYear } from "./iran-calendar";
 
 // ---------------------------------------------------------------------------
 // Transaction ledger
@@ -115,6 +117,36 @@ export function currentSeason(now = new Date()): Season {
   };
 }
 
+/** Keep the existing weekly season outside ceremonies; never label September Yalda. */
+export function currentTournamentSeason(now = new Date()): Season {
+  const event = festivalCalendar(now).active;
+  if (!event) return currentSeason(now);
+  return { id: `festival-${event.year}-${event.key}`, title: event.title, startsAt: event.startsAt, endsAt: event.endsAt, accent: event.key, eventTitle: event.name, eventMultiplier: 1 };
+}
+
+export function resolveTournamentSeason(id: string): Season | null {
+  const festival = /^festival-(\d+)-([a-z]+)$/.exec(id);
+  if (festival) {
+    const event = festivalsForYear(Number(festival[1])).find(f => f.key === festival[2]);
+    return event ? { id, title: event.title, startsAt: event.startsAt, endsAt: event.endsAt, accent: event.key, eventTitle: event.name, eventMultiplier: 1 } : null;
+  }
+  const weekly = /^season-(\d+)-W(\d+)$/.exec(id);
+  if (!weekly) return null;
+  const jan4 = new Date(Date.UTC(Number(weekly[1]), 0, 4));
+  jan4.setUTCDate(jan4.getUTCDate() - ((jan4.getUTCDay() || 7) - 1) + (Number(weekly[2]) - 1) * 7);
+  return currentSeason(jan4);
+}
+
+/** Recover ended festival rewards on the next tournament read/join, including after restart. */
+export async function settleEndedTournaments(resolvePlayer: (id: string) => Promise<Player | null> | Player | null) {
+  const ids = new Set((await listTournamentEntries()).map(e => e.seasonId));
+  for (const id of ids) {
+    if (!id.startsWith("festival-")) continue;
+    const season = resolveTournamentSeason(id);
+    if (season && Date.parse(season.endsAt) <= Date.now()) await settleSeasonPrizes(season, resolvePlayer);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Weekly tournament
 // ---------------------------------------------------------------------------
@@ -139,6 +171,10 @@ export type TournamentView = {
   endsAt: string;
   joinedByMe: boolean;
   myPoints: number;
+  calendar: ReturnType<typeof festivalCalendar>;
+  rewards: Array<{ rank: number; coins: number }>;
+  startsAt: string;
+  theme: string;
   standings: Array<{ playerId: string; displayName: string; points: number }>;
 };
 
@@ -158,7 +194,7 @@ async function tournamentState(seasonId: string): Promise<TournamentState> {
 export async function weeklyTournament(
   playerId: string,
   displayName: string,
-  season = currentSeason(),
+  season = currentTournamentSeason(),
   nameOf?: (playerId: string) => string | undefined | Promise<string | undefined>,
 ): Promise<TournamentView> {
   const state = await tournamentState(season.id);
@@ -170,7 +206,11 @@ export async function weeklyTournament(
   }
   return {
     id: `tournament-${season.id}`,
-    title: `تورنمنت هفتگی ${season.title}`,
+    title: season.eventTitle && season.id.startsWith("festival-") ? season.title : "جام هفتگی حکم",
+    calendar: festivalCalendar(),
+    rewards: TOURNAMENT_PRIZES.map((coins, index) => ({ rank: index + 1, coins })),
+    startsAt: season.startsAt,
+    theme: season.id.startsWith("festival-") ? season.accent : "weekly",
     entryCoins: TOURNAMENT_ENTRY_COINS,
     prizeCoins: TOURNAMENT_PRIZES.reduce((sum, prize) => sum + prize, 0),
     joined: state.entries.size,
@@ -183,7 +223,7 @@ export async function weeklyTournament(
 
 export async function joinTournament(
   player: Player,
-  season = currentSeason(),
+  season = currentTournamentSeason(),
   nameOf?: (playerId: string) => string | undefined | Promise<string | undefined>,
 ): Promise<TournamentView> {
   const state = await tournamentState(season.id);
@@ -223,7 +263,7 @@ export async function settleSeasonPrizes(
   season: Season,
   resolvePlayer: (playerId: string) => Promise<Player | null> | Player | null,
 ): Promise<void> {
-  if (settledSeasons.has(season.id)) return;
+  if (Date.parse(season.endsAt) > Date.now() || settledSeasons.has(season.id)) return;
   settledSeasons.add(season.id);
   const state = await tournamentState(season.id);
   const ranked = [...state.entries.entries()].sort((a, b) => b[1] - a[1]).slice(0, TOURNAMENT_PRIZES.length);
@@ -236,8 +276,15 @@ export async function settleSeasonPrizes(
     const title = `در تورنمنت ${season.title} ${place} شدی!`;
     const body = `${points} امتیاز · جایزه ${prize} سکه`;
     if (player) {
+      const reason = `جایزه تورنمنت ${season.id} رتبه ${index + 1}`;
+      const pool = persistencePool();
+      const alreadyPaid = pool
+        ? (await pool.query<{ paid: boolean }>("SELECT EXISTS(SELECT 1 FROM player_transactions WHERE player_id = $1 AND reason = $2) AS paid", [player.id, reason])).rows[0]?.paid
+        : (await transactionsFor(player.id)).some(tx => tx.reason === reason);
+      if (alreadyPaid) continue;
       player.coins += prize;
-      await recordTransaction(player, "coins", prize, "جایزه تورنمنت هفتگی");
+      await recordTransaction(player, "coins", prize, reason);
+      await saveProfile(player);
     }
     await notify(playerId, "tournament", title, body);
   }

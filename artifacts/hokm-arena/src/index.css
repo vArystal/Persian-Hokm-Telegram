@@ -867,3 +867,27 @@ button:not(:disabled):active { transform: scale(.96); }
     radial-gradient(130% 95% at 50% 115%, hsl(12 42% 20%/.92) 0%, transparent 62%),
     linear-gradient(180deg, hsl(12 34% 16%) 0%, hsl(14 42% 11%) 100%);
 }
+
+/* Iranian ceremony skins: fixed dark surfaces, preserve all equipped table skins. */
+.festival-panel, .festival-table-decoration { --festival-accent: 42 88% 62%; --festival-ground: 350 44% 10%; }
+[data-festival="nowruz"] { --festival-accent: 150 60% 65%; --festival-ground: 156 40% 12%; }
+[data-festival="sizdah"] { --festival-accent: 80 65% 70%; --festival-ground: 132 34% 12%; }
+[data-festival="tirgan"] { --festival-accent: 185 70% 72%; --festival-ground: 205 50% 13%; }
+[data-festival="yalda"] { --festival-accent: 354 75% 75%; --festival-ground: 350 50% 13%; }
+[data-festival="sadeh"] { --festival-accent: 35 90% 65%; --festival-ground: 25 32% 10%; }
+[data-festival="chaharshanbe"] { --festival-accent: 15 90% 68%; --festival-ground: 355 42% 10%; }
+.festival-panel { color: hsl(42 45% 93%); background: hsl(var(--festival-ground)); border: 1px solid hsl(var(--festival-accent) / .35); }
+.festival-wash { background: radial-gradient(ellipse at 0% 40%, hsl(var(--festival-accent) / .14), transparent 65%); }
+[data-festival="nowruz"] .festival-wash { background: radial-gradient(circle at 15% 25%, hsl(var(--festival-accent) / .13) 0 4%, transparent 4% 9%, hsl(var(--festival-accent) / .07) 9% 10%, transparent 10%), radial-gradient(ellipse at 0% 40%, hsl(var(--festival-accent) / .12), transparent 60%); }
+[data-festival="sizdah"] .festival-wash { background: repeating-linear-gradient(130deg, transparent 0 35px, hsl(var(--festival-accent) / .025) 36px 38px); }
+[data-festival="tirgan"] .festival-wash { background: repeating-radial-gradient(ellipse at 0% 100%, transparent 0 24px, hsl(var(--festival-accent) / .035) 25px 27px); }
+[data-festival="yalda"] .festival-wash { background: radial-gradient(ellipse at 5% 20%, hsl(354 80% 60% / .16), transparent 65%); }
+[data-festival="sadeh"] .festival-wash { background: radial-gradient(circle at 5% 40%, hsl(var(--festival-accent) / .18), transparent 40%); }
+[data-festival="chaharshanbe"] .festival-wash { background: repeating-conic-gradient(from 20deg at 5% 50%, transparent 0deg 18deg, hsl(var(--festival-accent) / .035) 18deg 20deg); }
+.festival-art, .festival-accent { color: hsl(var(--festival-accent)); }
+.festival-seed { fill: hsl(var(--festival-ground)); }
+.festival-tab { background: hsl(42 45% 93% / .06); color: hsl(42 45% 93% / .7); border: 1px solid transparent; }
+.festival-tab-selected { color: hsl(var(--festival-accent)); border-color: hsl(var(--festival-accent) / .55); background: hsl(var(--festival-accent) / .12); }
+.festival-reward { border-color: hsl(var(--festival-accent) / .25); background: hsl(var(--festival-accent) / .07); }
+.festival-action { background: hsl(var(--festival-accent)); color: hsl(var(--festival-ground)); }
+.festival-table-decoration { box-shadow: inset 0 0 45px hsl(var(--festival-accent) / .16); border: 2px solid hsl(var(--festival-accent) / .4); border-radius: 20px; }

@@ -1,3 +1,4 @@
+import { FestivalTournament, FestivalArtwork } from './festival-tournament';
 import { useEffect, useRef, useState } from 'react';
 import { animate, AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { sfx } from './sfx';
@@ -982,7 +983,7 @@ function Home() {
       </div>
       <div className="grid gap-7 xl:grid-cols-[1.45fr_1fr]">
         <div className="space-y-7">
-          <section className="reveal-2 relative overflow-hidden rounded-[26px] bg-[hsl(var(--sidebar))] p-6 text-[hsl(var(--sidebar-foreground))] sm:p-8"><div className="pattern-khatam absolute inset-0 opacity-20" /><div className="relative max-w-xl"><div className="mb-7 flex items-center gap-2 text-xs font-bold text-[hsl(var(--primary))]"><Sparkles size={15} />{t('home.event_eyebrow')}</div><h2 data-testid="text-featured-event" className="font-display text-3xl leading-tight sm:text-4xl">{lobby?.featuredEvent?.title ?? t('home.event_title')}</h2><p className="mt-3 max-w-md text-sm leading-7 text-[hsl(var(--sidebar-foreground)/.65)]">{lobby?.featuredEvent?.subtitle ?? t('home.event_desc')}</p><div className="mt-7 flex flex-wrap items-center gap-3"><button data-testid="button-join-event" onClick={() => setFeedback({ kind: 'success', message: t('shop.event_signed_up') })} className="rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))]">{t('home.event_join')}</button><span className="flex items-center gap-1.5 text-xs text-[hsl(var(--sidebar-foreground)/.6)]"><CalendarDays size={14} /> {formatNumber(lobby?.featuredEvent?.daysLeft)} {t('home.days_left')} </span></div></div><div className="float-soft absolute -left-8 -bottom-10 flex h-40 w-40 items-center justify-center rounded-full border border-[hsl(var(--primary)/.25)] text-[hsl(var(--primary)/.65)]"><Crown size={72} strokeWidth={1} /></div></section>
+          <section className="reveal-2 relative overflow-hidden rounded-[26px] bg-[hsl(var(--sidebar))] p-6 text-[hsl(var(--sidebar-foreground))] sm:p-8"><div className="pattern-khatam absolute inset-0 opacity-20" /><div className="relative max-w-xl"><div className="mb-7 flex items-center gap-2 text-xs font-bold text-[hsl(var(--primary))]"><Sparkles size={15} />{t('home.event_eyebrow')}</div><h2 data-testid="text-featured-event" className="font-display text-3xl leading-tight sm:text-4xl">{lobby?.featuredEvent?.title ?? 'جام جشن‌های ایرانی'}</h2><p className="mt-3 max-w-md text-sm leading-7 text-[hsl(var(--sidebar-foreground)/.65)]">{lobby?.featuredEvent?.subtitle ?? t('home.event_desc')}</p><div className="mt-7 flex flex-wrap items-center gap-3"><Link href="/rankings#iran-tournaments" data-testid="button-join-event" className="rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))]">مشاهده جام و تقویم</Link><span className="flex items-center gap-1.5 text-xs text-[hsl(var(--sidebar-foreground)/.6)]"><CalendarDays size={14} /> {formatNumber(lobby?.featuredEvent?.daysLeft)} {t('home.days_left')} </span></div></div><div className="float-soft absolute -left-8 -bottom-10 flex h-40 w-40 items-center justify-center rounded-full border border-[hsl(var(--primary)/.25)] text-[hsl(var(--primary)/.65)]"><Crown size={72} strokeWidth={1} /></div></section>
           <QuickMatch onFeedback={(kind, message) => setFeedback({ kind, message })} />
           <section className="reveal-3"><SectionHeader eyebrow={t('home.spectate_eyebrow')} title={t('home.live_title')} />{liveTables.length > 0 ? <div className="space-y-3">{liveTables.map((table) => (
             <Link key={table.id} href={`/table/${table.id}`} data-testid={`card-live-table-${table.id}`} className="flex items-center justify-between gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3.5 shadow-sm transition-transform hover:-translate-y-0.5">
@@ -1574,7 +1575,7 @@ function Rankings() {
   const rewardsQuery = useGetLadderRewards();
   const profileQuery = useGetMyProfile();
   const partnersQuery = useListPartnerRankings();
-  const tournamentQuery = useGetWeeklyTournament();
+  const tournamentQuery = useGetWeeklyTournament({ query: { queryKey: getGetWeeklyTournamentQueryKey(), refetchInterval: 60000 } });
   const joinTournament = useJoinWeeklyTournament();
   const clansQuery = useListClans();
   const createClan = useCreateClan();
@@ -1592,7 +1593,7 @@ function Rankings() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: getGetWeeklyTournamentQueryKey() });
       qc.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
-      setFeedback({ kind: 'success', message: 'در تورنمنت هفتگی این فصل ثبت‌نام شدی. با هر برد، امتیاز جمع کن!' });
+      setFeedback({ kind: 'success', message: 'ثبت‌نام انجام شد. بازی کن و با هر برد امتیاز جمع کن!' });
     },
     onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
   });
@@ -1618,26 +1619,7 @@ function Rankings() {
   return <Shell><div className="reveal mb-8 flex flex-col justify-between gap-5 lg:flex-row lg:items-end"><div><div className="mb-2 text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]">داده‌های واقعی · به‌روزرسانی لحظه‌ای</div><h1 className="font-display text-4xl">نردبان نام‌آوران</h1><p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">هر بردِ واقعی، یک پله. پاداش ۵ نفر برتر هر هفته و هر ماه.</p></div><div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-1.5">{LADDER_PERIODS.map((item) => <button key={item.key} data-testid={`button-ladder-${item.key}`} onClick={() => setPeriod(item.key)} className={`rounded-xl px-3 py-2 text-xs font-extrabold transition-colors ${period === item.key ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))]'}`}>{item.label}</button>)}</div></div>
       <div className="grid gap-7 lg:grid-cols-[1.25fr_1fr]"><section className="rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 sm:p-7"><div className="mb-6 flex items-center justify-between"><div><div className="text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">دوره {periodLabel}</div><h2 className="mt-1 font-display text-2xl">برترین‌ها</h2></div><button data-testid="button-refresh-rankings" onClick={() => query.refetch()} className="rounded-xl border border-[hsl(var(--border))] p-2 text-[hsl(var(--muted-foreground))]"><RefreshCw size={16} /></button></div>{query.isLoading ? [1, 2, 3, 4, 5].map((n) => <Skeleton key={n} className="mb-2 h-14" />) : <>{entries.length === 0 && <div className="rounded-xl border border-dashed border-[hsl(var(--border))] p-6 text-center text-xs text-[hsl(var(--muted-foreground))]">هنوز بازی ثبت‌شده‌ای در این دوره نیست؛ اولین برد را تو ثبت کن.</div>}<PodiumCards entries={entries} />{entries.filter((entry: any) => entry.rank > 3).length > 0 && <div className="mt-4 space-y-1">{entries.filter((entry: any) => entry.rank > 3).map((entry: any) => <RankingRow key={`${entry.rank}-${entry.player}`} entry={entry} period={period} highlight={entry.playerId === profileQuery.data?.id} />)}</div>}</>}</section><section className="rounded-3xl bg-[hsl(var(--sidebar))] p-6 text-[hsl(var(--sidebar-foreground))]"><div className="mb-8 flex h-12 w-12 items-center justify-center rounded-2xl bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]"><Trophy size={24} /></div><h2 className="font-display text-3xl">جای تو اینجاست</h2><p className="mt-3 text-sm leading-7 text-[hsl(var(--sidebar-foreground)/.65)]">این نردبان از بازی‌های واقعی ساخته می‌شود؛ هر برد تازه پله‌ات را بالا می‌برد.</p><div className="mt-9 grid grid-cols-2 gap-3"><div className="rounded-2xl border border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar-accent))] p-4"><BarChart3 size={16} className="mb-3 text-[hsl(var(--primary))]" /><div className="text-lg font-extrabold">{myEntry ? `رتبه ${formatNumber(myEntry.rank)}` : '—'}</div><div className="mt-1 text-[10px] text-[hsl(var(--sidebar-foreground)/.55)]">جایگاه تو در {periodLabel}</div></div><div className="rounded-2xl border border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar-accent))] p-4"><Target size={16} className="mb-3 text-[hsl(var(--accent))]" /><div className="text-lg font-extrabold">{formatNumber(period === 'all' ? (myEntry?.wins ?? 0) : (myEntry?.periodWins ?? 0))} برد</div><div className="mt-1 text-[10px] text-[hsl(var(--sidebar-foreground)/.55)]">بردِ تو در این دوره</div></div></div><div className="mt-7"><div className="mb-3 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--sidebar-foreground)/.55)]">پاداش‌های دوره</div><RewardStrip rewards={rewardsQuery.data} /></div></section></div>
       <div className="mt-7 grid gap-7 lg:grid-cols-2">
-        <section className="rounded-3xl border border-[hsl(var(--primary)/.35)] bg-[hsl(var(--card))] p-5 sm:p-7">
-          <div className="mb-5 flex items-start justify-between">
-            <div>
-              <div className="mb-1 flex items-center gap-2 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]"><Trophy size={13} /> تورنمنت هفتگی</div>
-              <h2 className="font-display text-2xl">{tournament?.title ?? 'تورنمنت هفتگی'}</h2>
-              <p className="mt-2 text-xs text-[hsl(var(--muted-foreground))]">جایگاه: {formatNumber(tournament?.myPoints ?? 0)} امتیاز · جایزه کل: {formatNumber(tournament?.prizeCoins ?? 0)} سکه میان سه نفر اول</p>
-            </div>
-            <button data-testid="button-join-tournament" onClick={doJoinTournament} disabled={tournament?.joinedByMe || joinTournament.isPending} className="rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:cursor-not-allowed disabled:opacity-45">{tournament?.joinedByMe ? 'ثبت‌نام شدی' : `ورود · ${formatNumber(tournament?.entryCoins ?? 0)} سکه`}</button>
-          </div>
-          <div className="space-y-1.5">
-            {(tournament?.standings ?? []).map((standing, index) => (
-              <div key={standing.playerId} data-testid={`tournament-standing-${index}`} className="flex items-center justify-between rounded-xl bg-[hsl(var(--muted))] px-3 py-2 text-xs font-bold">
-                <span className="flex items-center gap-2">{index < 3 ? <Crown size={13} className="text-[hsl(var(--accent))]" /> : <span className="w-4 text-center text-[hsl(var(--muted-foreground))]">{formatNumber(index + 1)}</span>}{standing.displayName}</span>
-                <span>{formatNumber(standing.points)} امتیاز</span>
-              </div>
-            ))}
-            {(tournament?.standings?.length ?? 0) === 0 && !tournamentQuery.isLoading && <div className="rounded-xl border border-dashed border-[hsl(var(--border))] p-5 text-center text-xs text-[hsl(var(--muted-foreground))]">هنوز کسی در جدول نیست؛ اولین نفر باش.</div>}
-            {tournamentQuery.isLoading && <Skeleton className="h-12" />}
-          </div>
-        </section>
+        <FestivalTournament tournament={tournament} loading={tournamentQuery.isLoading} error={tournamentQuery.isError} retry={() => tournamentQuery.refetch()} pending={joinTournament.isPending} onJoin={doJoinTournament} />
         <section data-testid="section-partner-rankings" className="rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 sm:p-7">
           <div className="mb-5">
             <div className="mb-1 flex items-center gap-2 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]"><Handshake size={13} /> {t('rankings.partner_title')}</div>
@@ -1990,6 +1972,8 @@ function Table() {
   const { player } = useAuth();
   const queryClient = useQueryClient();
   const tableQuery = useGetTableState(id);
+  const festivalQuery = useGetWeeklyTournament({ query: { queryKey: getGetWeeklyTournamentQueryKey(), refetchInterval: 60000 } });
+  const festivalTheme = festivalQuery.data?.joinedByMe && festivalQuery.data?.calendar?.active ? festivalQuery.data.theme : undefined;
   // Cosmetics are fetched once per session and cached for its lifetime.
   const inventoryQuery = useGetMyInventory({ query: { queryKey: getGetMyInventoryQueryKey(), refetchOnMount: 'always', refetchOnWindowFocus: 'always', refetchInterval: 5000 } as any });
   const equipped = inventoryQuery.data?.equipped;
@@ -2358,6 +2342,7 @@ function Table() {
       <div className="grid gap-4 xl:grid-cols-[1fr_290px]">
         <section data-table-skin={equipped?.table ?? undefined} className="table-felt relative min-h-[650px] overflow-hidden rounded-[30px] border-8 border-[hsl(var(--primary)/.17)] p-4 text-[hsl(var(--sidebar-foreground))] sm:p-7">
           <div className="pointer-events-none absolute inset-0 z-0"><div className="absolute left-1/2 top-1/2 h-[88%] w-[86%] -translate-x-1/2 -translate-y-1/2 rounded-[40%] border border-[hsl(var(--primary)/.2)]" /><div className="felt-landing pointer-events-none absolute bottom-12 left-1/2 z-0 h-[112px] w-[250px] -translate-x-1/2 rounded-[50%]" /></div>
+          {festivalTheme && <div data-testid="festival-table-decoration" data-festival={festivalTheme} className="festival-table-decoration pointer-events-none absolute inset-0 z-[1]"><div className="absolute bottom-8 left-5 w-20 opacity-30"><FestivalArtwork theme={festivalTheme}/></div><span className="absolute bottom-4 right-5 rounded-full bg-[hsl(350_44%_10%/.85)] px-3 py-1 text-[9px] text-[hsl(42_45%_93%)]">{festivalQuery.data?.calendar?.active?.name} · جام جشن</span></div>}
           <div className="felt-vignette pointer-events-none absolute inset-0 z-[1]" />
           {myTableProp && (
             <div data-testid="table-prop" data-prop={myTableProp} className="absolute left-4 top-4 z-10 flex items-center gap-1.5 rounded-xl border border-[hsl(var(--primary)/.3)] bg-[hsl(var(--sidebar)/.72)] px-2.5 py-1.5 text-[10px] font-bold">

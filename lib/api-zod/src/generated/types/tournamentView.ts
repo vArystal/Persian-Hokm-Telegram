@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { TournamentStandingEntry } from './tournamentStandingEntry';
+import type { TournamentViewCalendar } from './tournamentViewCalendar';
+import type { TournamentViewRewardsItem } from './tournamentViewRewardsItem';
 
 export interface TournamentView {
   id: string;
@@ -16,5 +18,9 @@ export interface TournamentView {
   endsAt: string;
   joinedByMe: boolean;
   myPoints: number;
+  startsAt?: string;
+  theme?: string;
+  rewards?: TournamentViewRewardsItem[];
+  calendar?: TournamentViewCalendar;
   standings: TournamentStandingEntry[];
 }

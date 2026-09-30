@@ -770,6 +770,32 @@ export interface TournamentStandingEntry {
   points: number;
 }
 
+export type TournamentViewRewardsItem = {
+  rank: number;
+  coins: number;
+};
+
+export interface IranFestival {
+  key: string;
+  name: string;
+  title: string;
+  subtitle: string;
+  motif: string;
+  dateRule: string;
+  year: number;
+  startsAt: string;
+  endsAt: string;
+  status: string;
+}
+
+export type TournamentViewCalendar = {
+  today: string;
+  timeZone: string;
+  active?: IranFestival;
+  upcoming?: IranFestival;
+  events: IranFestival[];
+};
+
 export interface TournamentView {
   id: string;
   title: string;
@@ -779,6 +805,10 @@ export interface TournamentView {
   endsAt: string;
   joinedByMe: boolean;
   myPoints: number;
+  startsAt?: string;
+  theme?: string;
+  rewards?: TournamentViewRewardsItem[];
+  calendar?: TournamentViewCalendar;
   standings: TournamentStandingEntry[];
 }
 

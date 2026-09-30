@@ -375,12 +375,13 @@ export const clanMembers = pgTable(
 export const tournamentEntries = pgTable(
   "tournament_entries",
   {
-    playerId: text("player_id").primaryKey(),
+    playerId: text("player_id").notNull(),
     seasonId: text("season_id").notNull(),
     points: integer("points").notNull().default(0),
     joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => ({
+    pk: primaryKey({ columns: [table.playerId, table.seasonId] }),
     seasonIdx: index("tournament_entries_season_idx").on(table.seasonId, table.points),
   }),
 );
