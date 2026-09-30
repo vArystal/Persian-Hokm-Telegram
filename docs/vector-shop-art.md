@@ -13,7 +13,7 @@ Visual-only replacement. Product IDs, prices, rarity, currencies, bundle content
 
 Table and card-back shop previews and equipped game skins reference the SAME SVG files. Other cosmetics keep their existing in-game presentation; supplying a shop illustration does not claim that previously unfinished cosmetic animation/equipment systems have been rebuilt.
 
-The original PNG files remain in the repository for rollback but the updated catalogue and table/card-back CSS no longer request them. The old 19 PNGs total about 6265 KiB; all 30 SVGs total about 1015 KiB before transport compression. SVGs scale with the screen instead of depending on a raster resolution. Decorative patterns are static, keeping the existing reduced-motion behavior.
+The original PNG files remain in the repository for rollback but the updated catalogue and table/card-back CSS no longer request them. The old 19 PNGs total about 6265 KiB; all 30 SVGs total about 1479 KiB before transport compression. SVGs scale with the screen instead of depending on a raster resolution. Decorative patterns are static, keeping the existing reduced-motion behavior.
 
 ## Checks
 
@@ -23,3 +23,11 @@ The original PNG files remain in the repository for rollback but the updated cat
 - Real local 450-coin tea-glass purchase and equip, payment-sheet artwork and existing controls.
 - Mobile/desktop shop screenshots, coded Home/carpet backgrounds, default game table and a paid skin's shared SVG URL.
 - Type checks and API/web builds pass. Existing guest admin-purchase-query 403 responses are excluded from art-loading assertions; that unrelated behavior is not changed here.
+
+## Richer material/detail pass
+
+The second visual pass retains the same 30 product identities and 3 backgrounds. New layers include subtle woven-silk textures and directional material sheen, enriched eight-point interlace, raised border rails and palmette embroidery. Garden cypresses and fountain ripples, Qajar palmettes, Yalda pomegranate cross-sections and detailed card-back motifs remain quieter in the central playing field than at the edges.
+
+Currency artwork now uses engraved reusable gold coin faces, distinct bags/coffers by tier, multi-tone ruby facets and a crown motif on the existing crown pack. Samovar art includes a teapot, the tea glass has reflective waisted geometry, and existing cosmetic illustrations have additional feather, floral, etched-metal and portrait details. No extra purchasable product, reward, equip slot or price has been invented.
+
+Repeated SVG coin details use internal `use` references, not remote assets. Safety/ref-resolution and deterministic regeneration checks pass. All five shop sections, real local purchase/equip, the payment sheet, mobile/desktop layouts, default game felt and matching equipped-skin paths were checked again. No UI or economy implementation file changed in this second pass.

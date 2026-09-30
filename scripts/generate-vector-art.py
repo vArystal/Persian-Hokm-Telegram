@@ -24,12 +24,39 @@ def floral(x,y,scale=1,color=GOLD):
  b+=rosette(-16,-35,11,color,8)
  return group(b,f'translate({x} {y}) scale({scale})')
 def girih(color=GOLD):
- return f'<pattern id="girih" width="128" height="128" patternUnits="userSpaceOnUse">{star(64,64,43,22,8,color,sw=1.2)}{path("M0 0L32 32H96L128 0M0 128L32 96H96L128 128M0 0L32 32V96L0 128M128 0L96 32V96L128 128",stroke=color,sw=1.2)}{star(0,0,17,8,8,color,sw=1)}{star(128,128,17,8,8,color,sw=1)}</pattern>'
+ lace=path('M43 43Q64 28 85 43Q100 64 85 85Q64 100 43 85Q28 64 43 43M12 64Q23 51 32 64Q23 77 12 64M96 64Q105 51 116 64Q105 77 96 64',stroke=color,sw=.8,extra='opacity=".4"')+circle(64,64,8,stroke=color,sw=.7)
+ return f'<pattern id="girih" width="128" height="128" patternUnits="userSpaceOnUse">{star(64,64,43,22,8,color,sw=1.2)}{path("M0 0L32 32H96L128 0M0 128L32 96H96L128 128M0 0L32 32V96L0 128M128 0L96 32V96L128 128",stroke=color,sw=1.2)}{star(0,0,17,8,8,color,sw=1)}{star(128,128,17,8,8,color,sw=1)}{lace}</pattern>'
+def material_defs():
+ return '<linearGradient id="glaze" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff1ce" stop-opacity=".12"/><stop offset=".42" stop-color="#fff1ce" stop-opacity="0"/><stop offset=".72" stop-color="#000" stop-opacity=".12"/><stop offset="1" stop-color="#fff1ce" stop-opacity=".035"/></linearGradient><linearGradient id="silvergold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff1bd"/><stop offset=".22" stop-color="#c09247"/><stop offset=".48" stop-color="#f2d29a"/><stop offset=".73" stop-color="#a87b37"/><stop offset="1" stop-color="#e9c68a"/></linearGradient><pattern id="silk" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 1H6M1 0V6" fill="none" stroke="#f6e0b1" stroke-opacity=".075" stroke-width=".6"/><path d="M0 4H6M4 0V6" fill="none" stroke="#000" stroke-opacity=".1" stroke-width=".6"/></pattern>'
 def defs(base='#153f42',edge='#071b22',accent=GOLD):
- return f'''<defs><radialGradient id="cloth"><stop stop-color="{base}"/><stop offset="1" stop-color="{edge}"/></radialGradient><linearGradient id="metal" x2=".8" y2="1"><stop stop-color="#f7e4b5"/><stop offset=".35" stop-color="#c49a51"/><stop offset=".62" stop-color="#eed7a0"/><stop offset="1" stop-color="#8f662f"/></linearGradient><linearGradient id="ruby" x2=".7" y2="1"><stop stop-color="#ef8a97"/><stop offset=".5" stop-color="#b62e4d"/><stop offset="1" stop-color="#64182c"/></linearGradient>{girih(accent)}</defs>'''
+ return f'''<defs><radialGradient id="cloth" cx=".44" cy=".35" r=".8"><stop stop-color="{base}"/><stop offset="1" stop-color="{edge}"/></radialGradient><linearGradient id="metal" x1="0" y1="0" x2=".85" y2="1"><stop stop-color="#fff1c5"/><stop offset=".22" stop-color="#c59b54"/><stop offset=".47" stop-color="#f8dc9b"/><stop offset=".72" stop-color="#ad7734"/><stop offset="1" stop-color="#e0b264"/></linearGradient><linearGradient id="ruby" x2=".7" y2="1"><stop stop-color="#f69caa"/><stop offset=".45" stop-color="#be3152"/><stop offset="1" stop-color="#581729"/></linearGradient>{girih(accent)}{material_defs()}{coin_face()}</defs>'''
+def cypress(x,y,size=1,color='#3d7b76'):
+ return group(path('M0-83C-17-42-34-5-27 26Q-20 53 0 67Q20 53 27 26C34-5 17-42 0-83Z',fill=color,stroke=GOLD,sw=1.2)+path('M0-56V66M0-26L-15-9M0-8L16 7M0 15L-17 32M0 33L17 46',stroke='#a4ba92',sw=1,extra='opacity=".65"'),f'translate({x} {y}) scale({size})')
+def palmette(x,y,size=1,color=GOLD):
+ b=''.join(group(path('M0 33C-40 15-22-29 0-56C22-29 40 15 0 33Z',fill=color,stroke='none'),f'rotate({a} 0 33)','opacity=".55"') for a in [-48,-24,0,24,48])
+ return group(b+path('M0-28V35',stroke='#f5e8bf',sw=1),f'translate({x} {y}) scale({size})')
+def pomegranate(x,y,size=1,color='#b84a5d'):
+ b=path('M-19-32L-24-52L-9-43L0-60L9-43L24-52L19-32',fill=color,stroke=GOLD,sw=1)+path('M-22-33C-59-11-43 44 0 46C43 44 59-11 22-33Q0-22-22-33Z',fill=color,stroke=GOLD,sw=1.2)
+ b+=path('M0-19C-25-8-27 28 0 36C27 28 25-8 0-19Z',fill='#e1b1aa',stroke='none')
+ for xx,yy in [(0,-6),(-10,6),(10,6),(0,14),(-8,24),(8,24)]:b+=circle(xx,yy,3.7,fill='#8b293e',stroke='none')
+ return group(b,f'translate({x} {y}) scale({size})')
 def svg(body,w,h,title):
  return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" role="img" aria-labelledby="art-title"><title id="art-title">{title}</title>{body}</svg>'
 def write(name,body,w,h,title,folder=SHOP):
+ if name.startswith('frame-'):
+  body+=circle(320,220,89,stroke='#f0d6a2',sw=.8,extra='opacity=".65"')+circle(320,220,83,stroke='#558a85',sw=2,extra='opacity=".45"')
+ if name.startswith('banner-'):
+  for x in [175,273,373,471]:body+=path(f'M{x} 185V287M{x+5} 185V287',stroke='#eee0b3',sw=.7,extra='opacity=".35"')
+  body+=path('M115 315H525M120 319H520',stroke=GOLD,sw=1,extra='opacity=".4"')
+ if name.startswith('phrases-') or name=='chat-tea':
+  body+=path('M178 151H462',stroke='#f1d3a2',sw=1,extra='opacity=".35"')+floral(190,240,.38,GOLD)+group(floral(190,240,.38,GOLD),'translate(640 0) scale(-1 1)')
+ if name=='effect-simorgh':
+  for i in range(6):
+   body+=group(path('M0 0Q-20-50 0-76Q20-50 0 0Z',fill='#34877e',stroke=GOLD,sw=1)+circle(0,-48,9,fill='#263b64',stroke=GOLD,sw=1),f'translate({205+i*12} {244+i*8}) rotate({-55+i*5})')
+   body+=group(path('M0 0Q-20-50 0-76Q20-50 0 0Z',fill='#34877e',stroke=GOLD,sw=1)+circle(0,-48,9,fill='#263b64',stroke=GOLD,sw=1),f'translate({437-i*12} {244+i*8}) rotate({55-i*5})')
+  body+=circle(340,192,2,fill='#273243',stroke='none')
+ if name=='avatar-gordafarid':
+  body+=path('M294 190l12-3M335 187l12 3',stroke='#5c4035',sw=2)+path('M317 203l-4 15h9',stroke='#ad8267',sw=1)+rosette(320,312,15,GOLD,8)
  text=svg(body,w,h,title);ET.fromstring(text);(folder/(name+'.svg')).write_text(text)
 
 def rug(key):
@@ -38,63 +65,100 @@ def rug(key):
  'table-tabriz':('#203b57','#101b30','#cec0a4'),'table-persian-garden':('#234e43','#102b28','#b6c79d'),
  'table-qajar-royal':('#572537','#260f20',GOLD),'table-yalda':('#4b2130','#250e1a','#d4aa8c')}
  base,edge,accent=palettes[key]
- b=defs(base,edge,accent)+rect(0,0,1600,1000,'url(#cloth)')
+ b=defs(base,edge,accent)+rect(0,0,1600,1000,'url(#cloth)')+rect(0,0,1600,1000,'url(#silk)')
+ b+=rect(16,16,1568,968,'none',22,edge,16)+rect(23,23,1554,954,'none',19,'url(#silvergold)',3)
  b+=rect(0,0,1600,1000,'url(#girih)') .replace('/>',' opacity=".075"/>')
- # Fine guard stripes and a populated floral border, no busy motif behind cards.
+ # Intricate edge embroidery; the playing field stays quiet and readable.
  for inset,sw,opacity in [(24,2,.75),(36,1,.45),(100,2,.65),(116,1,.3)]:
   b+=rect(inset,inset,1600-2*inset,1000-2*inset,'none',18,accent,sw).replace('/>',f' opacity="{opacity}"/>')
  for x in range(160,1490,105):
   b+=floral(x,66,.42,accent)+group(floral(x,66,.42,accent),'translate(0 1000) scale(1 -1)')
  for y in range(158,870,104):
   b+=rosette(65,y,17,accent,8)+rosette(1535,y,17,accent,8)
+ for x in range(160,1490,105):
+  b+=palmette(x+48,76,.23,accent)+group(palmette(x+48,76,.23,accent),'translate(0 1000) scale(1 -1)')
  for x,y,a in [(132,132,0),(1468,132,90),(1468,868,180),(132,868,270)]:
   b+=group(path('M0 115Q60 60 115 0L0 0Z',fill=accent,stroke='none')+floral(28,40,.85,edge),f'translate({x} {y}) rotate({a})','opacity=".22"')
  if key=='table-persian-garden':
   b+=group(path('M800 160V840M150 500H1450',stroke='#85aca0',sw=28)+path('M800 160V840M150 500H1450',stroke='#547e7b',sw=8),'', 'opacity=".1"')
   for x,y in [(260,250),(1340,250),(260,750),(1340,750)]:
-   b+=group(path('M0-68Q-38 2 0 60Q38 2 0-68Z',fill=accent,stroke='none'),f'translate({x} {y})','opacity=".18"')
+   b+=group(cypress(x,y,.78,accent),'','opacity=".35"')
+   b+=group(palmette(x+70,y+20,.55,accent),'','opacity=".17"')
   b+=group(rosette(800,500,110,accent,12)+circle(800,500,80,stroke=accent),'','opacity=".1"')
+  b+=group(circle(800,500,65,fill='#385f65',stroke=accent)+circle(800,500,45,stroke='#82b5b1')+path('M760 502q20-15 40 0t40 0M760 514q20-15 40 0t40 0',stroke='#82b5b1',sw=2),'','opacity=".14"')
  elif key=='table-qajar-royal':
   for x in [260,440,1160,1340]:
    b+=group(path('M-45 0V-100Q-45-140 0-170Q45-140 45-100V0',stroke=accent,sw=3)+path('M-25 0V-98Q-25-121 0-140Q25-121 25-98V0',stroke=accent),f'translate({x} 840)','opacity=".14"')
+  for x in [260,440,1160,1340]:b+=group(palmette(x,645,.6,accent),'','opacity=".22"')
   b+=group(rosette(800,500,125,accent,16),'','opacity=".1"')
  elif key=='table-yalda':
   for x,y in [(190,190),(1410,190),(190,810),(1410,810)]:
-   b+=group(path('M-8-17l-6-15 13 6 8-12 9 12 13-6-6 15',stroke=accent)+circle(4,2,23,fill=accent,stroke='none')+circle(0,0,10,fill=edge,stroke='none'),f'translate({x} {y})','opacity=".32"')
+   b+=group(pomegranate(x,y,.73,accent),'','opacity=".7"')
   b+=group(rosette(800,500,140,accent,12),'','opacity=".08"')
  else:
   center=star(800,500,185,118,8,accent,sw=2) if key=='table-tabriz' else rosette(800,500,150,accent,16)
   b+=group(center+circle(800,500,205,stroke=accent,sw=1),'','opacity=".12"')
+ b+=rect(0,0,1600,1000,'url(#glaze)')
  return b
 
 def back(key):
  base,edge,accent={'back-sheikh-lotfollah':('#265f68','#122a43','#d5c69a'),'back-hafez':('#efe2c1','#bd9b73','#654c48'),'back-kilim':('#8a453e','#472736','#e2b892'),'back-shamseh':('#21344e','#101b2d',GOLD)}[key]
- b=defs(base,edge,accent)+rect(0,0,360,540,'url(#cloth)',20)+rect(12,12,336,516,'none',15,accent,2)+rect(22,22,316,496,'none',10,accent,1)
+ b=defs(base,edge,accent)+rect(0,0,360,540,'url(#cloth)',20)+rect(0,0,360,540,'url(#silk)',20)+rect(12,12,336,516,'none',15,accent,2)+rect(22,22,316,496,'none',10,accent,1)
  b+=rect(30,30,300,480,'url(#girih)',8).replace('/>',' opacity=".18"/>')
  if key=='back-sheikh-lotfollah':
   for radius,op in [(130,.95),(102,.8),(77,.85)]: b+=group(rosette(180,270,radius,accent,16),'',f'opacity="{op}"')
+  for i in range(16):
+   a=i*math.pi/8;b+=star(180+113*math.cos(a),270+113*math.sin(a),8,4,8,'#deb970',fill='#986c4a',sw=1)
   b+=circle(180,270,37,fill='#24404c',stroke=accent)+star(180,270,28,13,8,accent,sw=1)
  elif key=='back-hafez':
   for x,y,a in [(92,145,-18),(263,381,162),(236,125,35),(110,400,220)]:b+=group(floral(0,0,1.4,accent),f'translate({x} {y}) rotate({a})')
   b+=path('M180 120C125 170 124 222 180 270C236 318 235 370 180 420',stroke=accent,sw=2)+rosette(180,270,56,accent,12)
+  b+=cypress(185,273,.72,'#3f7775')
+  b+=group(path('M-20 0q17-27 35-15q8 10 17 11q-10 7-21 5q-9 15-31-1',fill='#8e3e48',stroke=accent,sw=1), 'translate(108 211) rotate(-20)')
  elif key=='back-kilim':
   for y in [112,270,428]:
    b+=star(180,y,65,39,4,accent,fill=edge,sw=4)+star(180,y,37,20,4,accent,sw=3)
+   b+=path(f'M180 {y-47}l17 13v12h15v12l17 10l-17 10v12h-15v12l-17 13l-17-13v-12h-15v-12l-17-10l17-10v-12h15v-12Z',fill='#304e4f',stroke=accent,sw=2)
+   b+=star(180,y,19,10,8,accent,fill='#71343a',sw=1)
    for x in [70,290]:b+=star(x,y,19,10,4,accent,sw=2)
  else:
+  b+=group(star(180,270,137,82,16,'url(#silvergold)',fill='#977443',sw=2),'','opacity=".65"')
   b+=rosette(180,270,133,accent,24)+star(180,270,100,57,8,accent,sw=2)+star(180,270,43,22,8,accent,fill=edge,sw=2)
+ for x in [53,307]:
+  for y in [120,420]:b+=palmette(x,y,.18,accent)
+ b+=rect(0,0,360,540,'url(#glaze)',20)
  for x,y in [(43,43),(317,43),(43,497),(317,497)]:b+=rosette(x,y,12,accent,8)
  return b
 
+def coin_face():
+ r=45
+ rim=''.join(group(path(f'M0 {-r*.86}V{-r*.95}',stroke='#79531f',sw=1),f'rotate({i*10})') for i in range(36))
+ b=circle(0,3,r,'#8b622d',stroke='#5d411e',sw=1)+circle(0,0,r,'url(#metal)',stroke='#f4d69a',sw=2)+rim+circle(0,0,r*.77,stroke='#976c31',sw=1.5)
+ b+=star(0,0,r*.46,r*.26,8,'#906226',fill='#c19957',sw=1.4)+star(-1,-1,r*.42,r*.23,8,'#fce7b4',sw=.7)
+ b+=path(f'M{-r*.55} {-r*.47}Q0 {-r*.8} {r*.45} {-r*.55}',stroke='#fff2cf',sw=2,extra='opacity=".7"')
+ return '<g id="coin-face">'+b+'</g>'
 def coin(x,y,r=45):
- return group(circle(0,0,r,'url(#metal)',stroke='#f4d69a',sw=2)+circle(0,0,r*.8,stroke='#976c31',sw=1.5)+star(0,0,r*.46,r*.26,8,'#906226',sw=1.4),f'translate({x} {y})')
+ return group('<use href="#coin-face"/>',f'translate({x} {y}) scale({r/45})')
 def gem(x,y,r=55):
- return group(path(f'M{-r} {-r*.3}L{-r*.45} {-r*.85}H{r*.45}L{r} {-r*.3}L0 {r}Z',fill='url(#ruby)',stroke='#edacb6',sw=1.5)+path(f'M{-r} {-r*.3}H{r}M{-r*.45} {-r*.85}L{-r*.22} {-r*.3}L0 {r}L{r*.22} {-r*.3}L{r*.45} {-r*.85}',stroke='#f3bdc5',sw=1,extra='opacity=".65"'),f'translate({x} {y})')
+ outline=f'M{-r} {-r*.3}L{-r*.45} {-r*.85}H{r*.45}L{r} {-r*.3}L0 {r}Z'
+ b=path(outline,fill='url(#ruby)',stroke='#edacb6',sw=1.5)
+ facets=[(f'M{-r} {-r*.3}L{-r*.45} {-r*.85}L{-r*.22} {-r*.3}Z','#ec8496'),(f'M{-r*.45} {-r*.85}H{r*.45}L{r*.22} {-r*.3}H{-r*.22}Z','#efb4be'),(f'M{r*.45} {-r*.85}L{r} {-r*.3}H{r*.22}Z','#c55170'),(f'M{-r} {-r*.3}H{-r*.22}L0 {r}Z','#8a2344'),(f'M{-r*.22} {-r*.3}H{r*.22}L0 {r}Z','#dc526f'),(f'M{r} {-r*.3}H{r*.22}L0 {r}Z','#751c39')]
+ b+=''.join(path(d,fill=c,stroke='#f8c4ca',sw=.6,extra='opacity=".83"') for d,c in facets)
+ b+=path(f'M{-r*.4} {-r*.73}L{r*.3} {-r*.73}',stroke='#fff0e8',sw=2,extra='opacity=".8"')
+ return group(b,f'translate({x} {y})')
 def stage():
- return defs('#263443','#101d2b')+rect(0,0,640,440,'url(#cloth)',0)+rect(0,0,640,440,'url(#girih)').replace('/>',' opacity=".075"/>')+f'<ellipse cx="320" cy="360" rx="200" ry="18" fill="#000" opacity=".16"/>'
+ return defs('#2e3e4c','#101b29')+rect(0,0,640,440,'url(#cloth)')+rect(0,0,640,440,'url(#girih)').replace('/>',' opacity=".065"/>')+rect(0,0,640,440,'url(#glaze)')+path('M65 363Q320 406 575 363',stroke='#ddbd86',sw=1,extra='opacity=".12"')+f'<ellipse cx="320" cy="360" rx="195" ry="17" fill="#000" opacity=".23"/>'
+def treasure(tier):
+ if tier<2:
+  return path('M232 140Q320 185 408 140L374 183Q469 302 399 330Q320 357 241 330Q171 302 266 183Z',fill='#6a3b39' if tier==0 else '#245b58',stroke='#b58c64',sw=2)+path('M260 175Q320 190 380 175M280 125Q320 100 360 125',stroke=GOLD,sw=3)+floral(320,256,.52,GOLD)
+ b=path('M165 239L186 163Q320 113 454 163L475 239Z',fill='#624237',stroke=GOLD,sw=2)+path('M170 245H470V340Q320 365 170 340Z',fill='#473235',stroke=GOLD,sw=2)
+ for x in [201,432]:b+=rect(x,240,7,105,'url(#metal)',2)+path(f'M{x} 238L{x+12} 161',stroke=GOLD,sw=6)
+ b+=rect(305,255,30,48,'url(#metal)',5)+circle(320,281,4,fill='#674628',stroke='none')
+ if tier==3:b+=palmette(320,163,.52,GOLD)+star(320,311,21,11,8,GOLD,fill='#275b62',sw=2)
+ return b
 def prefix(body,tag):
  ids=re.findall(r'id="([^"]+)"',body)
- for old in ids:body=body.replace(f'id="{old}"',f'id="{tag}-{old}"').replace(f'url(#{old})',f'url(#{tag}-{old})')
+ for old in ids:body=body.replace(f'id="{old}"',f'id="{tag}-{old}"').replace(f'url(#{old})',f'url(#{tag}-{old})').replace(f'href="#{old}"',f'href="#{tag}-{old}"')
  return body
 
 def bundle(table,card,money):
@@ -107,14 +171,16 @@ for key in ['table-kashan','table-tabriz','table-persian-garden','table-qajar-ro
 write('default-table',rug('default'),1600,1000,'Default turquoise woven table',ART)
 for key in ['back-sheikh-lotfollah','back-hafez','back-kilim','back-shamseh']:write(key,back(key),360,540,key)
 for i,key in enumerate(['coins-5k','coins-12k','coins-30k','coins-80k']):
- b=stage()
+ b=stage()+treasure(i)
  for j in range(2+i):
-  x=205+j*50
-  for k in range(2+i):b+=group(coin(x,290-k*10,48),'','')
- b+=coin(280,230,55)+coin(350,225,57)
+  x=227+j*37
+  for k in range(2+i):b+=group(coin(x,307-k*8,38),'','')
+ b+=coin(254,288,52)+coin(371,298,48)
  write(key,b,640,440,key)
 for i,key in enumerate(['gems-40','gems-100','gems-220']):
- b=stage()+gem(320,215,86)+gem(214,293,48)+gem(415,286,50)
+ b=stage()
+ if i==2:b+=path('M190 237L163 142L246 177L320 120L394 177L477 142L450 237Z',fill='url(#metal)',stroke=GOLD,sw=2)+path('M185 239H455',stroke='#f8dfad',sw=6)
+ b+=gem(320,215,86)+gem(214,293,48)+gem(415,286,50)
  for j in range(i): b+=gem(285+j*70,330,30)
  write(key,b,640,440,key)
 for key,table,card,money in [('bundle-royal-table','table-tabriz','back-shamseh','coins'),('bundle-golden-night','table-yalda','back-hafez','gems'),('bundle-legend','table-qajar-royal','back-kilim','gems')]:write(key,bundle(table,card,money),640,440,key)
@@ -125,8 +191,16 @@ for key in ['frame-eslimi','frame-peacock']:
   a=i*math.pi/6;x=320+115*math.cos(a);y=220+115*math.sin(a)
   b+=rosette(x,y,13,GOLD,8) if key=='frame-eslimi' else group(path('M0 0Q-25-43 0-63Q25-43 0 0',fill='#387d79',stroke=GOLD)+circle(0,-36,9,fill='#233956',stroke=GOLD),f'translate({x} {y}) rotate({i*30+90})')
  write(key,b,640,440,key)
-write('prop-tea-glass',stage()+path('M264 133H373L355 307Q320 330 285 307Z',fill='#e6d5ac',stroke='#f1e8d4',sw=3)+path('M278 182H358L345 285Q320 304 297 285Z',fill='#713a20',stroke='none')+path('M293 101Q278 73 300 48M322 108Q344 83 327 55',stroke='#d3c9bc',extra='opacity=".5"')+f'<ellipse cx="320" cy="330" rx="86" ry="17" fill="#b99358"/>',640,440,'Tea glass')
-write('prop-samovar',stage()+path('M257 152Q231 222 273 287H367Q410 222 383 152Z',fill='url(#metal)',stroke=GOLD)+path('M245 154H395L371 119H269Z',fill='url(#metal)',stroke=GOLD)+circle(320,101,12,'url(#metal)')+path('M268 190Q209 151 213 225Q215 251 265 252M379 208H414V242M287 289L268 333M352 289L371 333',stroke=GOLD,sw=10)+rect(295,286,50,48,'url(#metal)',4)+path('M285 350H380',stroke=GOLD,sw=8),640,440,'Samovar')
+tea=stage()+f'<ellipse cx="320" cy="342" rx="103" ry="19" fill="url(#metal)" stroke="#e4c58d"/>'
+tea+=path('M264 132H376C371 184 346 193 355 231L366 302Q320 330 274 302L285 231C294 193 269 184 264 132Z',fill='#b5c9c1',stroke='#e9e6d4',sw=2,extra='fill-opacity=".22"')
+tea+=path('M278 185H362Q341 217 354 277L357 295Q320 313 283 295L286 277Q299 217 278 185Z',fill='#8a4a25',stroke='#c59154',sw=1)
+tea+=path('M287 154Q305 181 298 204M298 211L294 276M358 151Q342 179 349 191',stroke='#f5eee0',sw=3,extra='opacity=".75"')
+tea+=path('M295 100Q278 71 300 46M324 108Q342 80 329 53',stroke='#d3c9bc',extra='opacity=".45"')
+write('prop-tea-glass',tea,640,440,'Tea glass')
+sam=stage()+path('M257 152Q231 222 273 287H367Q410 222 383 152Z',fill='url(#metal)',stroke=GOLD)+path('M245 154H395L371 119H269Z',fill='url(#metal)',stroke=GOLD)+circle(320,101,12,'url(#metal)')+path('M268 190Q209 151 213 225Q215 251 265 252M379 208H414V242M287 289L268 333M352 289L371 333',stroke=GOLD,sw=10)+rect(295,286,50,48,'url(#metal)',4)+path('M285 350H380',stroke=GOLD,sw=8)
+sam+=rosette(320,216,31,'#80592e',12)+path('M278 170Q264 215 287 267',stroke='#fff0bf',sw=5,extra='opacity=".6"')
+sam+=group(path('M-32 0Q-50 46 0 49Q50 46 32 0Z',fill='#b8cec4',stroke=GOLD,sw=2)+path('M-34 5Q-79-14-50 30Q-38 38-33 30M31 12Q61 4 66-12',stroke='#c5d8cd',sw=7)+path('M-26-3H26L12-18H-12Z',fill='#ded4b1',stroke=GOLD)+floral(0,22,.3,'#467775'),'translate(467 281)')
+write('prop-samovar',sam,640,440,'Samovar and teapot')
 for key in ['phrases-friendly','phrases-competitive','chat-tea']:
  b=stage()+path('M173 129H467Q495 129 495 157V269Q495 297 467 297H292L237 339V297H173Q145 297 145 269V157Q145 129 173 129Z',fill='#214848' if key!='phrases-competitive' else '#452a3a',stroke=GOLD,sw=2)
  b+=rosette(320,214,51,GOLD,8) if key=='chat-tea' else ''.join(circle(x,214,10,fill=GOLD,stroke='none') for x in [260,320,380])
