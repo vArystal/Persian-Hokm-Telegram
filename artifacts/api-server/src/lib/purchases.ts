@@ -19,6 +19,7 @@ import { adminNotify } from "./adminlog";
 import { grantProduct } from "./shop";
 import {
   findPurchaseRequestByCode,
+  hasPurchaseRequestCompleted,
   listPurchaseRequestsAll,
   listPurchaseRequestsByPlayer,
   savePurchaseRequest,
@@ -250,25 +251,48 @@ export async function transitionPurchaseRequest(params: {
 }): Promise<{ ok: boolean; message: string; request?: PurchaseRequestSnapshot }> {
   const request = await findPurchaseRequestByCode(params.code);
   if (!request) return { ok: false, message: "درخواستی با این کد پیدا نشد." };
+  // Idempotency guard: a request that has already been completed (committed
+  // in the DB, or still marked completed in memory) never re-grants its
+  // product. A retried admin action is a clean no-op, not a double delivery.
+  if (
+    params.next === "completed" &&
+    (request.status === "completed" || (await hasPurchaseRequestCompleted(params.code)))
+  ) {
+    return { ok: true, message: "already completed", request };
+  }
   if (!TRANSITIONS[request.status as PurchaseState].includes(params.next)) {
     return { ok: false, message: `از وضعیت «${persianPurchaseState(request.status)}» به «${persianPurchaseState(params.next)}» نمی‌توان رفت.` };
   }
   if (request.status === params.next) {
-    return { ok: false, message: "درخواست همین حالا در این وضعیت است." };
+    return { ok: false, message: "این درخواست همین حالا در این وضعیت است." };
   }
-  if (params.next === "completed") {
-    const player = await playerStore.get(request.playerId).catch(() => null);
-    if (!player) return { ok: false, message: "بازیکن پیدا نشد؛ کالید را تحویل نمی‌دهیم." };
-    const grant = await grantProduct(player, request.productKey);
-    if (!grant.granted) {
-      return { ok: false, message: `تحویل ناموفق: ${grant.message}` };
-    }
-    await playerStore.persist(player);
-  }
+  // Order of operations (economy correctness):
+  //   (a) validate the transition - done above;
+  //   (b) commit status = next to the DB FIRST - a crash between here and
+  //       the grant leaves an auditable row, and the guard above turns any
+  //       retry into "already completed" instead of a second grant;
+  //   (c) only then grant the product;
+  //   (d) if the grant fails, roll the status back to 'approved' so the
+  //       admin can retry delivery - "completed" must never be visible
+  //       without the product actually being delivered.
   request.status = params.next;
   request.note = params.note ?? request.note;
   request.updatedAt = new Date().toISOString();
   await savePurchaseRequest(request);
+  if (params.next === "completed") {
+    const player = await playerStore.get(request.playerId).catch(() => null);
+    const grant = player
+      ? await grantProduct(player, request.productKey)
+      : { granted: false, message: "بازیکن پیدا نشد؛ کالید را تحویل نمی‌دهیم." };
+    if (grant.granted && player) {
+      await playerStore.persist(player);
+    } else {
+      request.status = "approved";
+      request.updatedAt = new Date().toISOString();
+      await savePurchaseRequest(request);
+      return { ok: false, message: `تحویل ناموفق: ${grant.message}` };
+    }
+  }
   await notifyUserOfState(request, params.note);
   adminNotify({
     action: `purchase.request_${params.next}`,

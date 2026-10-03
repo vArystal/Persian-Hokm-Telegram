@@ -1965,6 +1965,31 @@ export async function findPurchaseRequestByCode(
   }
 }
 
+/**
+ * Idempotency probe for the admin "completed" transition: true once this
+ * request_code has a committed row with status='completed'. Checked BEFORE
+ * granting so a retried transition can never double-deliver the product.
+ */
+export async function hasPurchaseRequestCompleted(requestCode: string): Promise<boolean> {
+  if (!database) return false;
+  try {
+    const rows = await database.db
+      .select({ id: database.purchaseRequests.id })
+      .from(database.purchaseRequests)
+      .where(
+        and(
+          eq(database.purchaseRequests.requestCode, requestCode),
+          eq(database.purchaseRequests.status, "completed"),
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
+  } catch (error) {
+    logger.warn({ err: error }, "Purchase request completion probe failed");
+    return false;
+  }
+}
+
 export async function savePurchaseRequestMessage(
   message: PurchaseRequestMessageSnapshot,
 ): Promise<void> {

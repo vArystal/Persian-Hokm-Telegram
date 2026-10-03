@@ -1406,20 +1406,37 @@ async function startRoomMatch(room: Room): Promise<void> {
   if (room.status !== "در انتظار" && room.status !== "آماده‌ی شروع") return;
   room.status = "در حال بازی";
   if (room.stake > 0) {
-    for (const member of room.members) {
-      const seated = await playerStore.get(member.playerId);
-      if (!seated || seated.isBot) continue;
-      if (seated.coins < room.stake) {
-        room.status = "در انتظار"; // release the claim so the room stays startable
-        throw new PlayError("سکه کافی برای شرط این میز نداری.", 400);
+    // Single-pass guarantee: every member's balance is CHECKED and DEBITED in
+    // one pass over the room (one playerStore.get per member). There is no
+    // window between the two old for-loops where a member could go below the
+    // stake after being validated, and if any member fails mid-pass, everyone
+    // debited so far is refunded below before the room is released — the room
+    // never ends up holding coins without a live match.
+    const debited: Player[] = [];
+    try {
+      for (const member of room.members) {
+        const seated = await playerStore.get(member.playerId);
+        if (!seated || seated.isBot) continue;
+        if (seated.coins < room.stake) {
+          throw new PlayError("سکه کافی برای شرط این میز نداری.", 400);
+        }
+        seated.coins -= room.stake;
+        await recordTransaction(seated, "coins", -room.stake, "شرط ورود به بازی");
+        await playerStore.persist(seated);
+        debited.push(seated);
       }
-    }
-    for (const member of room.members) {
-      const seated = await playerStore.get(member.playerId);
-      if (!seated || seated.isBot) continue;
-      seated.coins -= room.stake;
-      await recordTransaction(seated, "coins", -room.stake, "شرط ورود به بازی");
-      await playerStore.persist(seated);
+    } catch (error) {
+      for (const player of debited) {
+        player.coins += room.stake;
+        try {
+          await recordTransaction(player, "coins", room.stake, "بازگشت شرط میز");
+          await playerStore.persist(player);
+        } catch (refundError) {
+          logger.warn({ err: refundError, playerId: player.id }, "Stake refund failed");
+        }
+      }
+      room.status = "در انتظار"; // release the claim so the room stays startable
+      throw error;
     }
   }
   const match = createMatch({
@@ -1787,7 +1804,21 @@ router.post(
         try {
           await startRoomMatch(room);
         } catch (error) {
-          logger.warn({ err: error, roomId: room.id }, "Bot-filled room failed to auto-start");
+          // Correctness guard: a failed auto-start must not leave the room in
+          // a zombie state (bots seated, no match running). Undo the bot fill:
+          // drop every bot member, compact the seats back to 0..n-1, release
+          // the room to the waiting state, and tell the humans what happened
+          // (room SSE snapshot broadcast + activity feed) so they can retry.
+          logger.warn({ err: error, roomId: room.id }, "Bot-filled room failed to auto-start; rolling back bot fill");
+          room.members = room.members
+            .filter((entry) => !entry.isBot)
+            .map((entry, index) => ({ ...entry, seat: index }));
+          room.players = room.members.length;
+          room.status = "در انتظار";
+          room.botFill = null;
+          await persistRoom(room);
+          pushActivity(`میز «${room.name}»: شروع خودکار با ربات ناموفق بود و ربات‌ها حذف شدند`);
+          broadcastRoom(room.id, () => roomSnapshot(room));
         }
       }
     } else {
