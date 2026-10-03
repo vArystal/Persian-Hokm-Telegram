@@ -1,3 +1,4 @@
+import { env } from "../lib/env";
 import { randomInt } from "node:crypto";
 import { saveMatch } from "../lib/persistence";
 import {
@@ -181,7 +182,7 @@ function shuffle<T>(items: T[]): T[] {
 }
 
 const TRICKS_TO_WIN = 7;
-export const HANDS_TO_WIN = Number(process.env.HANDS_TO_WIN ?? 7) || 7;
+export const HANDS_TO_WIN = env.handsToWin;
 
 /** Create a fresh dealt match for a room with exactly four seated members. */
 export function createMatch(input: {

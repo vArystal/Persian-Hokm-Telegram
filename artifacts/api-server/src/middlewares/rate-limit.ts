@@ -1,3 +1,4 @@
+import { env } from "../lib/env";
 import type { AuthedRequest } from "./auth";
 import type { Response, NextFunction } from "express";
 
@@ -99,7 +100,7 @@ const TEST_BUDGETS: Record<LimitName, { windowMs: number; max: number }> = {
 
 /** The active profile (production unless RATE_LIMIT_PROFILE=test). */
 export function activeRateLimitProfile(): RateLimitProfile {
-  return process.env["RATE_LIMIT_PROFILE"] === "test" ? "test" : "production";
+  return env.rateLimitProfile;
 }
 
 /** Profile-aware budget for a named limiter. */
@@ -107,7 +108,7 @@ export function budgetFor(name: LimitName): { windowMs: number; max: number } {
   const table = activeRateLimitProfile() === "test" ? TEST_BUDGETS : PRODUCTION_BUDGETS;
   const budget = { ...table[name] };
   if (name === "global") {
-    budget.max = Number(process.env["RATE_LIMIT_GLOBAL_MAX"] ?? budget.max);
+    if (env.rateLimitGlobalMax > 0) budget.max = env.rateLimitGlobalMax;
   }
   return budget;
 }

@@ -1,3 +1,4 @@
+import { env } from "./env";
 import { and, desc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { logger } from "./logger";
 
@@ -154,7 +155,7 @@ export const EXPECTED_TABLES = [
   "ladder_payouts",
 ] as const;
 
-const isProduction = () => process.env.NODE_ENV === "production";
+const isProduction = () => env.isProduction;
 
 /** Fail loudly in production; in dev we may keep booting for iteration. */
 const failStartup = (message: string, err?: unknown) => {
@@ -223,7 +224,7 @@ export async function listBotProfileIds(): Promise<string[]> {
 }
 
 export async function initPersistence() {
-  if (!process.env.DATABASE_URL) {
+  if (!env.databaseUrl) {
     if (isProduction()) {
       logger.error(
         "FATAL: DATABASE_URL is not set. Production requires Postgres persistence " +
@@ -889,7 +890,9 @@ export async function saveReferral(referral: ReferralSnapshot) {
 }
 
 /** Resolve a referral code back to its owner's profile (Phase 19 lookup). */
-export async function findProfileByReferralCode(code: string): Promise<ProfileSnapshot | null> {
+export async function findProfileByReferralCode(
+  code: string,
+): Promise<{ id: string; displayName: string } | null> {
   if (!database) return null;
   try {
     const rows = await database.db
@@ -897,7 +900,7 @@ export async function findProfileByReferralCode(code: string): Promise<ProfileSn
       .from(database.playerProfiles)
       .where(eq(database.playerProfiles.referralCode, code))
       .limit(1);
-    return rows[0] ? { id: rows[0].id, displayName: rows[0].displayName } as ProfileSnapshot : null;
+    return rows[0] ? { id: rows[0].id, displayName: rows[0].displayName } : null;
   } catch (error) {
     logger.warn({ err: error }, "Referral code lookup failed");
     return null;

@@ -1,3 +1,4 @@
+import { env } from "../lib/env";
 /**
  * Bot brain + seat replacement (Phases 16/17).
  *
@@ -28,7 +29,7 @@ import {
 } from "./matches";
 
 /** How long a bot-controlled turn waits before acting (ms). */
-export const BOT_MOVE_DELAY_MS = Number(process.env.BOT_MOVE_DELAY_MS ?? 2500);
+export const BOT_MOVE_DELAY_MS = env.botMoveDelayMs;
 
 /** Rank helper — a card's strength inside a trick. */
 function strength(card: Card, ledSuit: string | null, trumpSuit: string | null): number {

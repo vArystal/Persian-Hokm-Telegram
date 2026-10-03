@@ -1,3 +1,4 @@
+import { env } from "./env";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { logger } from "./logger";
@@ -40,8 +41,8 @@ export function maskPhone(phone: string): string {
 // local/test boots working, at the cost of OTP challenges not surviving a
 // restart.
 const otpPepper: string =
-  process.env.SESSION_SECRET ??
-  (process.env.NODE_ENV === "production"
+  env.sessionSecret ??
+  (env.isProduction
     ? (() => {
         logger.error(
           "FATAL: SESSION_SECRET is not set; cannot derive the OTP pepper. " +
@@ -208,7 +209,7 @@ export async function verifyPhoneOtp(purpose: "phone_link" | "phone_recovery", p
 // Pluggable sender. Kavenegar is wired; more providers can be added without
 // touching the account system (spec §10.15).
 export async function sendOtpSms(phone: string, code: string): Promise<{ ok: boolean; reason?: string }> {
-  const key = process.env.KAVENEGAR_API_KEY;
+  const key = env.kavenegarApiKey;
   if (!key) {
     // Delivery not configured. The code is ONLY logged server-side (never in
     // API responses) so the operator can test the flow before adding a provider.

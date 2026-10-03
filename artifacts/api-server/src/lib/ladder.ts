@@ -1,3 +1,4 @@
+import { env } from "./env";
 /**
  * Ladder (2026-09-21) — real-data period leaderboards.
  *
@@ -253,12 +254,12 @@ export function ladderRewardConfig(): {
 } {
   return {
     weekly: tiers(
-      commaList(process.env.LADDER_WEEKLY_TOP5_COINS, "5000,3500,2500,1500,1000"),
+      commaList(env.ladderWeeklyTop5Coins, "5000,3500,2500,1500,1000"),
       [],
     ),
     monthly: tiers(
-      commaList(process.env.LADDER_MONTHLY_TOP5_COINS, "15000,10000,7000,4000,2500"),
-      commaList(process.env.LADDER_MONTHLY_TOP5_GEMS, "60,40,25,15,10"),
+      commaList(env.ladderMonthlyTop5Coins, "15000,10000,7000,4000,2500"),
+      commaList(env.ladderMonthlyTop5Gems, "60,40,25,15,10"),
     ),
   };
 }

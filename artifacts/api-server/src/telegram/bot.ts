@@ -1,3 +1,4 @@
+import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 import { describeOpenRooms, describeRoomByToken } from "../routes/hokm";
 import { playerStore } from "../auth/players";
@@ -66,9 +67,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Numeric Telegram ids from ADMIN_IDS — the admins we can DM directly. */
 function adminChatIds(): number[] {
-  return (process.env.ADMIN_IDS ?? "")
-    .split(",")
-    .map((entry) => entry.trim())
+  return env.adminIds
     .filter((entry) => /^\d+$/.test(entry))
     .map((entry) => Number(entry));
 }

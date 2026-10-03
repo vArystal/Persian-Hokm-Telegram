@@ -1,3 +1,4 @@
+import { env } from "./env";
 /**
  * Administrative audit logging (2026-09-21 friends-room rewrite).
  *
@@ -21,18 +22,18 @@ const LEVELS = ["ERROR", "WARNING", "INFO", "DEBUG"] as const;
 export type AdminLogLevel = (typeof LEVELS)[number];
 
 const configuredLevel = (): AdminLogLevel => {
-  const raw = (process.env.ADMIN_LOG_LEVEL ?? "INFO").toUpperCase();
+  const raw = env.adminLogLevel;
   return (LEVELS as readonly string[]).includes(raw) ? (raw as AdminLogLevel) : "INFO";
 };
 
 export const adminLogChannelId = (): string | undefined => {
-  const id = process.env.ADMIN_LOG_CHANNEL_ID?.trim();
+  const id = env.adminLogChannelId;
   return id ? id : undefined;
 };
 
 export const adminLogEnabled = (): boolean => {
-  if ((process.env.ADMIN_LOG_ENABLED ?? "true").toLowerCase() === "false") return false;
-  return Boolean(adminLogChannelId() && process.env.TELEGRAM_BOT_TOKEN);
+  if (!env.adminLogEnabled) return false;
+  return Boolean(adminLogChannelId() && env.telegramBotToken);
 };
 
 const shouldSend = (level: AdminLogLevel) =>
@@ -117,7 +118,7 @@ const drain = async () => {
       const entry = queue[0];
       try {
         const response = await fetch(
-          `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`,
+          `https://api.telegram.org/bot${env.telegramBotToken}/sendMessage`,
           {
             method: "POST",
             headers: { "content-type": "application/json" },

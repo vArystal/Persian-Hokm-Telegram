@@ -1,3 +1,4 @@
+import { env } from "./lib/env";
 /**
  * Standalone schema migration entry point.
  *
@@ -14,10 +15,10 @@
  */
 import { logger } from "./lib/logger";
 
-const isProduction = process.env.NODE_ENV === "production";
+const isProduction = env.isProduction;
 
 async function main() {
-  if (!process.env.DATABASE_URL) {
+  if (!env.databaseUrl) {
     if (isProduction) {
       logger.error(
         "MIGRATION ABORTED: DATABASE_URL is not set in production. " +

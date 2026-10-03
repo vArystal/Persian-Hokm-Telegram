@@ -1,3 +1,4 @@
+import { env } from "../lib/env";
 import { createHmac, randomBytes, timingSafeEqual, createHash } from "node:crypto";
 import { logger } from "../lib/logger";
 
@@ -27,7 +28,7 @@ let cachedSecret: Buffer | null = null;
  */
 function sessionSecret(): Buffer {
   if (cachedSecret) return cachedSecret;
-  const explicit = process.env["SESSION_SECRET"];
+  const explicit = env.sessionSecret;
   if (explicit && explicit.length >= 16) {
     cachedSecret = createHash("sha256").update(explicit).digest();
     return cachedSecret;
@@ -35,14 +36,14 @@ function sessionSecret(): Buffer {
   // Prod fail-fast: never silently derive or randomize the session signing
   // secret in production — a degraded secret would either invalidate every
   // session (restart) or let forged tokens pass. Refuse to run instead.
-  if (process.env.NODE_ENV === "production") {
+  if (env.isProduction) {
     logger.error(
       "FATAL: SESSION_SECRET is not set (or shorter than 16 chars) while NODE_ENV=production. " +
       "Refusing to start; set a strong SESSION_SECRET before deploying.",
     );
     process.exit(1);
   }
-  const botToken = process.env["TELEGRAM_BOT_TOKEN"];
+  const botToken = env.telegramBotToken;
   if (botToken) {
     logger.warn("SESSION_SECRET not set; deriving session secret from TELEGRAM_BOT_TOKEN");
     cachedSecret = createHash("sha256").update(`hokm-session:${botToken}`).digest();

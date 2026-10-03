@@ -1,3 +1,4 @@
+import { env } from "../lib/env";
 import { festivalCalendar } from "../lib/iran-calendar";
 import { Router, type IRouter, type Response } from "express";
 import { randomBytes as cryptoRandomBytes } from "node:crypto";
@@ -414,11 +415,11 @@ const roomCode = () => Math.random().toString(36).slice(2, 8).toUpperCase();
 //
 // Configurable lifecycle (spec §20): production defaults, overridable via env
 // so tests can shrink them. Never hard-coded into the frontend.
-const ROOM_WAITING_EXPIRY_MS = Number(process.env.ROOM_WAITING_EXPIRY_MS ?? 30 * 60_000);
-const ROOM_EMPTY_EXPIRY_MS = Number(process.env.ROOM_EMPTY_EXPIRY_MS ?? 5 * 60_000);
-const ROOM_FINISHED_CLOSE_MS = Number(process.env.ROOM_FINISHED_CLOSE_MS ?? 10 * 60_000);
-const ROOM_HOST_GRACE_MS = Number(process.env.ROOM_HOST_GRACE_MS ?? 90_000);
-const ROOM_MAX_ACTIVE_PER_HOST = Number(process.env.ROOM_MAX_ACTIVE_PER_HOST ?? 5);
+const ROOM_WAITING_EXPIRY_MS = env.roomWaitingExpiryMs;
+const ROOM_EMPTY_EXPIRY_MS = env.roomEmptyExpiryMs;
+const ROOM_FINISHED_CLOSE_MS = env.roomFinishedCloseMs;
+const ROOM_HOST_GRACE_MS = env.roomHostGraceMs;
+const ROOM_MAX_ACTIVE_PER_HOST = env.roomMaxActivePerHost;
 
 /** Unambiguous alphabet for human-typed codes (no O/0, I/1, L — spec §8). */
 const ROOM_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -464,12 +465,12 @@ function roomBrowseable(room: Room): boolean {
 let botUsernameCache: string | null | undefined;
 async function getBotUsername(): Promise<string | null> {
   if (botUsernameCache !== undefined) return botUsernameCache;
-  const override = process.env.TELEGRAM_BOT_USERNAME?.trim();
+  const override = env.telegramBotUsername;
   if (override) {
     botUsernameCache = override;
     return override;
   }
-  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const token = env.telegramBotToken;
   if (!token) {
     botUsernameCache = null;
     return null;
@@ -870,7 +871,7 @@ const router: IRouter = Router();
 
 router.post("/auth/telegram", async (req, res) => {
   const input = AuthenticateTelegramBody.parse(req.body);
-  const botToken = process.env["TELEGRAM_BOT_TOKEN"];
+  const botToken = env.telegramBotToken;
   if (!botToken) {
     res.status(401).json({ error: "Telegram login is not configured on this server" });
     return;
@@ -888,7 +889,7 @@ router.post("/auth/telegram", async (req, res) => {
 });
 
 router.post("/auth/guest", async (req, res) => {
-  if (process.env["ALLOW_GUEST_AUTH"] === "false") {
+  if (!env.allowGuestAuth) {
     res.status(403).json({ error: "Guest login is disabled on this server" });
     return;
   }
@@ -1602,9 +1603,9 @@ router.post("/rooms/:roomId/leave", requireAuth, async (req, res) => {
 // room, every seated player is asked; the room fills with bots only when ALL
 // of them approve. Declining re-cools the proposal.
 
-export const BOT_FILL_WAIT_SECONDS = Number(process.env.BOT_FILL_WAIT_SECONDS ?? 30);
-export const RECONNECT_GRACE_SECONDS = Number(process.env.RECONNECT_GRACE_SECONDS ?? 120);
-const BOT_SWEEP_INTERVAL_MS = Number(process.env.BOT_SWEEP_INTERVAL_MS ?? 2000);
+export const BOT_FILL_WAIT_SECONDS = env.botFillWaitSeconds;
+export const RECONNECT_GRACE_SECONDS = env.reconnectGraceSeconds;
+const BOT_SWEEP_INTERVAL_MS = env.botSweepIntervalMs;
 const BOT_NAMES = ["ربات سیمرغ", "ربات هما", "ربات سروش", "ربات انقا"];
 
 /** Fill every empty seat with a ready bot. Room becomes startable. */
@@ -2053,7 +2054,7 @@ async function createStarsInvoice(params: {
   payload: string;
   amount: number;
 }): Promise<string | null> {
-  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  const botToken = env.telegramBotToken;
   if (!botToken) return null;
   let data: { ok: boolean; result?: string; description?: string };
   try {
@@ -3615,7 +3616,7 @@ router.post("/shop/stars/purchase", requireAuth, async (req, res) => {
     res.status(403).json({ error: "این بسته فقط برای اعضای VIP است." });
     return;
   }
-  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  const botToken = env.telegramBotToken;
   if (!botToken) {
     res.status(400).json({ error: "خرید با ستاره فقط درون اپلیکیشن تلگرام فعال است." });
     return;

@@ -1,3 +1,4 @@
+import { env } from "./lib/env";
 import app from "./app";
 import { logger } from "./lib/logger";
 import { startTelegramBot } from "./telegram/bot";
@@ -5,10 +6,10 @@ import { hydratePersistentState } from "./routes/hokm";
 
 // --- Boot diagnostics: these lines must appear in any log stream ---
 console.error(
-  `[boot] api-server starting — pid=${process.pid} node=${process.version} NODE_ENV=${process.env.NODE_ENV ?? "unset"}`,
+  `[boot] api-server starting — pid=${process.pid} node=${process.version} NODE_ENV=${env.nodeEnv}`,
 );
 console.error(
-  `[boot] env check — PORT=${process.env.PORT ?? "MISSING"} DATABASE_URL=${process.env.DATABASE_URL ? "set" : "MISSING"} TELEGRAM_BOT_TOKEN=${process.env.TELEGRAM_BOT_TOKEN ? "set" : "MISSING"} SESSION_SECRET=${process.env.SESSION_SECRET ? "set" : "MISSING"}`,
+  `[boot] env check — PORT=${env.port || "MISSING"} DATABASE_URL=${env.databaseUrl ? "set" : "MISSING"} TELEGRAM_BOT_TOKEN=${env.telegramBotToken ? "set" : "MISSING"} SESSION_SECRET=${env.sessionSecret ? "set" : "MISSING"}`,
 );
 
 process.on("unhandledRejection", (reason) => {
@@ -20,18 +21,14 @@ process.on("uncaughtException", (err) => {
   process.exit(1);
 });
 
-const rawPort = process.env["PORT"];
+// PORT value/shape is validated by lib/env.ts at load; only presence is
+// enforced here so plain `migrate` runs do not require a listen port.
+const port = env.port;
 
-if (!rawPort) {
+if (!port) {
   throw new Error(
     "PORT environment variable is required but was not provided.",
   );
-}
-
-const port = Number(rawPort);
-
-if (Number.isNaN(port) || port <= 0) {
-  throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
 await hydratePersistentState();
@@ -44,11 +41,11 @@ app.listen(port, (err) => {
 
   logger.info({ port }, "Server listening");
 
-  const token = process.env["TELEGRAM_BOT_TOKEN"];
-  if (token && process.env["TELEGRAM_BOT_MODE"] !== "off") {
+  const token = env.telegramBotToken;
+  if (token && env.telegramBotMode !== "off") {
     startTelegramBot({
       token,
-      webAppUrl: process.env["TELEGRAM_WEB_APP_URL"],
+      webAppUrl: env.telegramWebAppUrl,
     });
   } else {
     logger.info(

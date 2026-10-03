@@ -1,3 +1,4 @@
+import { env } from "../lib/env";
 import { Router, type IRouter } from "express";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth";
 import { rateLimit } from "../middlewares/rate-limit";
@@ -32,7 +33,7 @@ router.post(
   rateLimit({ name: "account.telegram_link", message: "چند لحظه صبر کن و دوباره امتحان کن." }),
   async (req, res) => {
     const initData = (req.body as { initData?: unknown })?.initData;
-    const botToken = process.env["TELEGRAM_BOT_TOKEN"];
+    const botToken = env.telegramBotToken;
     if (!botToken || typeof initData !== "string") {
       res.status(400).json({ error: "اتصال تلگرام ممکن نیست؛ دوباره از داخل تلگرام باز کن." });
       return;

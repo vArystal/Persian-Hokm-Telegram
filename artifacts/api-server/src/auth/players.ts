@@ -1,3 +1,4 @@
+import { env } from "../lib/env";
 import { createHash, randomBytes } from "node:crypto";
 import {
   findProfile,
@@ -314,11 +315,7 @@ export const playerStore = new PlayerStore();
 
 /** Phase 7 admin check: ADMIN_IDS env holds player ids or Telegram ids. */
 export function isAdminPlayer(player: { id: string }): boolean {
-  const raw = process.env["ADMIN_IDS"] ?? "";
-  const adminIds = raw
-    .split(",")
-    .map((entry) => entry.trim())
-    .filter(Boolean);
+  const adminIds = env.adminIds;
   if (adminIds.length === 0) return false;
   const telegramId = player.id.startsWith("tg-") ? player.id.slice(3) : null;
   return adminIds.includes(player.id) || (telegramId !== null && adminIds.includes(telegramId));

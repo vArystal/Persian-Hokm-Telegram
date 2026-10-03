@@ -1,3 +1,4 @@
+import { env } from "../lib/env";
 /**
  * Server-side turn timers.
  *
@@ -34,8 +35,8 @@ import {
 import { bestLegalCardId, bestTrumpSuit, BOT_MOVE_DELAY_MS } from "./bot";
 import { autoPassBid, isShelemMode, placeBid, SHELEM_MIN_BID } from "./shelem";
 
-export const TURN_TIMEOUT_MS = Number(process.env.TURN_TIMEOUT_MS ?? 30000);
-export const HAND_BREAK_MS = Number(process.env.HAND_BREAK_MS ?? 5000);
+export const TURN_TIMEOUT_MS = env.turnTimeoutMs;
+export const HAND_BREAK_MS = env.handBreakMs;
 /** Turn timers only run when TURN_TIMEOUT_MS is a positive number. */
 export const TURN_TIMERS_ENABLED = TURN_TIMEOUT_MS > 0;
 
