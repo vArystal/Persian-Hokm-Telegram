@@ -17,6 +17,7 @@
  * Bots only exist in UNRANKED play. A player can explicitly opt in after
  * five seconds in the casual quick queue; ranked matches never use bots.
  */
+import { logger } from "../lib/logger";
 import { saveMatch } from "../lib/persistence";
 import { isShelemMode } from "./shelem";
 import {
@@ -139,6 +140,15 @@ export async function replaceSeatWithBot(
   player.name = botName;
   player.isBot = true;
   player.disconnectedAt = null;
+
+  // A mid-trick replacement must not leave the trick pointing at the departed
+  // player: trick-winner resolution reads currentTrick, and the winner's id
+  // captured at play time would be a stale seat id whose hand no longer
+  // exists — arming a turn for it froze the match ("no legal card").
+  // The seat's bot continues the trick instead.
+  match.currentTrick = match.currentTrick.map((entry) =>
+    entry.playerId === oldId ? { ...entry, playerId: botId } : entry,
+  );
 
   if (match.currentTurn === oldId) match.currentTurn = botId;
   if (match.hakemId === oldId) match.hakemId = botId;

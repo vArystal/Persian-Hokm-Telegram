@@ -105,7 +105,7 @@ export type RoomSnapshot = {
   roomType: "FRIENDS" | "QUICK_MATCH" | "RANKED";
   /** PUBLIC = browsable; PRIVATE = code/deep-link only. */
   visibility: "PUBLIC" | "PRIVATE";
-  /** Deep-link token (FRIENDS rooms only). */
+  /** Deep-link token (FRIENDS rooms only). persistence-only; never include in API responses. */
   joinToken: string | null;
   /** Short public description. */
   description: string;

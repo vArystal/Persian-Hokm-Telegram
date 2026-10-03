@@ -19,6 +19,7 @@
  * The acting token (currentTurn + turnStartedAt) guards against stale timers
  * firing after the state has already moved on.
  */
+import { trackMission } from "../lib/progression";
 import { logger } from "../lib/logger";
 import {
   chooseTrump,
@@ -145,7 +146,13 @@ async function botPlayCard(live: MatchState) {
     );
     return;
   }
+  // The actor may be a real bot OR a disconnected human the bot proxies for
+  // (isBotControlledTurn). Only humans feed the tricks-30 daily mission —
+  // real bot seats are never credited. Capture the seat before playCard:
+  // playCard advances currentTurn.
+  const seat = live.players.find((player) => player.playerId === live.currentTurn);
   await playCard(live, live.currentTurn!, cardId);
+  if (seat && !seat.isBot) await trackMission(seat.playerId, "trickPlayed");
 
   if (live.status === "پایان بازی" || live.matchWinner) {
     cancelTurnTimer(live.id);
@@ -177,6 +184,11 @@ async function autoPlayCard(live: MatchState) {
   }
   const seat = live.players.find((player) => player.playerId === live.currentTurn);
   await playCard(live, live.currentTurn!, cardId);
+  // AFK auto-play must still feed the tricks-30 daily mission for humans —
+  // otherwise an AFK player's daily mission never progresses. Bot seats are
+  // never credited. NB: seat (captured before playCard) is the actor —
+  // live.currentTurn has already advanced past the play.
+  if (seat && !seat.isBot) await trackMission(seat.playerId, "trickPlayed");
   pushChat(live, "system", "سیستم", `${seat?.name ?? "بازیکن"} وقتش تمام شد و برگه‌ی خودکار بازی شد.`);
 
   if (live.status === "پایان بازی" || live.matchWinner) {

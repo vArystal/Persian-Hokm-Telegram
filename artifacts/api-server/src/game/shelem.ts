@@ -214,6 +214,9 @@ function concludeAuction(match: MatchState) {
 }
 
 function redealAllPassed(match: MatchState) {
+  match.players.forEach((p) => {
+    p.handStartPlayerId = p.playerId;
+  });
   match.bidding!.allPassedRedeals += 1;
   match.bidding!.highestBid = null;
   match.bidding!.highestBidderId = null;
@@ -336,6 +339,7 @@ export async function nextHandShelem(match: MatchState): Promise<MatchState> {
   dealFreshHands(match);
   match.players.forEach((p) => {
     p.isHakem = p.playerId === nextDealer.playerId;
+    p.handStartPlayerId = p.playerId;
   });
   match.hakemId = nextDealer.playerId;
   const firstBidder = ordered[(dealerIndex + 2) % ordered.length];

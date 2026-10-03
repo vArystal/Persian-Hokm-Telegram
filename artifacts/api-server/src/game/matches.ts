@@ -49,6 +49,10 @@ export type MatchPlayer = {
   isHakem: boolean;
   /** True when this seat is played by the server bot (unranked rooms only). */
   isBot?: boolean;
+  /** The human who occupied this seat when the current hand was dealt —
+   *  bot replacement swaps playerId mid-hand, but per-hand credit
+   *  (tricksPlayed, hand settlement) belongs to this player. */
+  handStartPlayerId?: string;
   /** Since when this seat's human has been offline (grace clock, null = online). */
   disconnectedAt?: string | null;
   /** Cosmetic card back this player has equipped (null = default). */
@@ -212,6 +216,7 @@ export function createMatch(input: {
     team: index % 2 === 0 ? "blue" : "red",
     isHakem: index === hakemIndex,
     isBot: member.isBot ?? false,
+    handStartPlayerId: member.playerId,
     disconnectedAt: null,
     equippedCardBack: member.equippedCardBack ?? null,
     equippedTableProp: member.equippedTableProp ?? null,
@@ -291,6 +296,7 @@ export async function nextHand(match: MatchState): Promise<MatchState> {
   }
   match.players.forEach((player) => {
     player.isHakem = player.playerId === hakem.playerId;
+    player.handStartPlayerId = player.playerId;
   });
   match.hakemId = hakem.playerId;
   match.awaitingTrump = true;

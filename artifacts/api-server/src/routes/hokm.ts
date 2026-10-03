@@ -776,6 +776,12 @@ function matchOfPlayer(playerId: string): MatchState | undefined {
 function roomSnapshot(room: Room): Room {
   return {
     ...room,
+    // API boundary: joinToken is a membership secret. It is broadcast on
+    // /lobby/events and returned by every room response, so it must NEVER ride
+    // the snapshot — the only legitimate consumer is GET /rooms/:id/invite
+    // (member-gated, reads room.joinToken directly). persistRoom re-attaches
+    // the real token because the persistence layer still needs it.
+    joinToken: null,
     botFill: room.botFill ?? null,
     botFillCooldownUntil: room.botFillCooldownUntil ?? null,
     members: room.members.map((member) => ({
@@ -792,7 +798,9 @@ function broadcastMatch(match: MatchState) {
 }
 
 async function persistRoom(room: Room) {
-  await saveRoom(roomSnapshot(room));
+  // roomSnapshot() strips joinToken for API consumers; persistence still
+  // needs the real token (RoomSnapshot.joinToken is persistence-only).
+  await saveRoom({ ...roomSnapshot(room), joinToken: room.joinToken });
 }
 
 async function profileResponse(player: Player) {
@@ -2047,18 +2055,27 @@ async function createStarsInvoice(params: {
 }): Promise<string | null> {
   const botToken = process.env.TELEGRAM_BOT_TOKEN;
   if (!botToken) return null;
-  const response = await fetch(`https://api.telegram.org/bot${botToken}/createInvoiceLink`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      title: params.title,
-      description: params.description,
-      payload: params.payload,
-      currency: "XTR",
-      prices: [{ label: params.title, amount: params.amount }],
-    }),
-  });
-  const data = (await response.json()) as { ok: boolean; result?: string; description?: string };
+  let data: { ok: boolean; result?: string; description?: string };
+  try {
+    const response = await fetch(`https://api.telegram.org/bot${botToken}/createInvoiceLink`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        title: params.title,
+        description: params.description,
+        payload: params.payload,
+        currency: "XTR",
+        prices: [{ label: params.title, amount: params.amount }],
+      }),
+    });
+    // A non-2xx (or non-JSON body) means Telegram is unreachable or rejecting —
+    // surface the friendly Persian error, never a raw 500.
+    if (!response.ok) throw new Error("ارتباط با تلگرام برقرار نشد.");
+    data = (await response.json()) as { ok: boolean; result?: string; description?: string };
+  } catch {
+    // Network error or undecodable body (captive portal, proxy garbage, …).
+    throw new Error("ارتباط با تلگرام برقرار نشد.");
+  }
   if (!data.ok || !data.result) throw new Error(data.description ?? "ساخت فاکتور ستاره ناموفق بود.");
   return data.result;
 }
@@ -2382,8 +2399,13 @@ async function settleHand(match: MatchState) {
   const perfectHand = match.teamScores[loserTeam] === 0;
   const clock = tehranNow();
   for (const seat of match.players) {
-    const player = await playerStore.get(seat.playerId);
-    if (!player || player.isBot || seat.isBot) continue;
+    // Bot replacement swaps seat.playerId mid-hand; per-hand credit goes to
+    // the human who occupied the seat when the hand was dealt. (The
+    // hand-start occupant may itself be a bot — the isBot guard below skips
+    // those.)
+    const creditId = seat.handStartPlayerId ?? seat.playerId;
+    const player = await playerStore.get(creditId);
+    if (!player || player.isBot) continue;
     const won = seat.team === winnerTeam;
     const handCoins = won ? 40 : 10;
     player.coins += handCoins;
@@ -2395,7 +2417,8 @@ async function settleHand(match: MatchState) {
     player.tricksPlayed = (player.tricksPlayed ?? 0) + 13; // one hand = 13 tricks per seat
     if (clock.hour < 5) player.nightHands = (player.nightHands ?? 0) + 1;
     else if (clock.hour < 8) player.morningHands = (player.morningHands ?? 0) + 1;
-    const wasHakem = seat.playerId === hakemSeat?.playerId;
+    const wasHakem =
+      creditId === (hakemSeat?.handStartPlayerId ?? hakemSeat?.playerId);
     if (wasHakem) {
       player.hakemCount = (player.hakemCount ?? 0) + 1;
       player.bestHakemStreak = Math.max(player.bestHakemStreak ?? 0, match.hakemRun ?? 1);
@@ -3339,13 +3362,29 @@ router.get("/profile/transactions", requireAuth, async (req, res) => {
 
 // --- Seasons (Phase 6) ------------------------------------------------------
 let activeSeasonId: string | null = null;
+/** Prevents two concurrent /seasons/current callers from double-settling. */
+let seasonSettlementInFlight: Promise<void> | null = null;
 
 router.get("/seasons/current", requireAuth, async (req, res) => {
   const season = currentSeason();
   if (activeSeasonId !== season.id) {
     if (activeSeasonId) {
       const previous = resolveTournamentSeason(activeSeasonId);
-      if (previous) await settleSeasonPrizes(previous, (playerId) => playerStore.get(playerId));
+      if (previous) {
+        // Check-then-set raced under concurrency: two callers crossing a
+        // season boundary together would settle the previous season twice.
+        // If a settlement is already in-flight, await it instead of starting
+        // a second one.
+        if (!seasonSettlementInFlight) {
+          const settle = (async () => {
+            await settleSeasonPrizes(previous, (playerId) => playerStore.get(playerId));
+          })();
+          seasonSettlementInFlight = settle.finally(() => {
+            if (seasonSettlementInFlight === settle) seasonSettlementInFlight = null;
+          });
+        }
+        await seasonSettlementInFlight;
+      }
     }
     activeSeasonId = season.id;
   }

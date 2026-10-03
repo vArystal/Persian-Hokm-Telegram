@@ -121,8 +121,28 @@ type RateLimitOptions = {
   message?: string;
 };
 
-const buckets = new Map<string, number[]>();
+/**
+ * Two-counter sliding-window approximation (the standard Cloudflare scheme):
+ * each bucket keeps { windowStart, count, prevCount } and estimates the true
+ * sliding-window count as
+ *   count + prevCount * (1 - (now - windowStart) / windowMs)
+ * O(1) memory and time per request, ~95% accurate against the exact window.
+ */
+type BucketState = { windowStart: number; count: number; prevCount: number; windowMs: number };
+
+const buckets = new Map<string, BucketState>();
 let limiterSeq = 0;
+
+// Periodic sweep: delete buckets whose newest activity is older than twice
+// their window, so per-player keys never accumulate unboundedly. .unref() so
+// the interval never keeps the process alive on its own.
+const bucketSweeper = setInterval(() => {
+  const now = Date.now();
+  for (const [key, bucket] of buckets) {
+    if (now - bucket.windowStart > bucket.windowMs * 2) buckets.delete(key);
+  }
+}, 60_000);
+bucketSweeper.unref();
 
 export function rateLimit(options: RateLimitOptions) {
   const { name, key, message = "درخواست‌های شما زیاد سریع است؛ کمی صبر کنید." } = options;
@@ -133,13 +153,23 @@ export function rateLimit(options: RateLimitOptions) {
   return (req: AuthedRequest, res: Response, next: NextFunction) => {
     const key = `${namespace}:${name}:${keyOf(req)}`;
     const now = Date.now();
-    const stamps = (buckets.get(key) ?? []).filter((stamp) => now - stamp < windowMs);
-    if (stamps.length >= max) {
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = { windowStart: now, count: 0, prevCount: 0, windowMs };
+      buckets.set(key, bucket);
+    }
+    if (now - bucket.windowStart > windowMs) {
+      // The previous window closed: its count decays into the new one.
+      bucket.prevCount = bucket.count;
+      bucket.count = 0;
+      bucket.windowStart = now;
+    }
+    const estimated = bucket.count + bucket.prevCount * (1 - (now - bucket.windowStart) / windowMs);
+    if (estimated >= max) {
       res.status(429).set("Retry-After", String(Math.ceil(windowMs / 1000))).json({ error: message });
       return;
     }
-    stamps.push(now);
-    buckets.set(key, stamps);
+    bucket.count += 1;
     next();
   };
 }

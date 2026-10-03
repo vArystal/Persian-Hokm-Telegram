@@ -132,8 +132,10 @@ const drain = async () => {
           queue.shift();
           continue;
         }
-        // 4xx (except 429) = permanent misconfiguration; drop, don't loop.
-        if (response.status !== 429) {
+        // Only 4xx (except 429) is a permanent misconfiguration — drop, don't
+        // loop. 5xx is transient Telegram trouble: treat it exactly like a
+        // network error and retry below.
+        if (response.status >= 400 && response.status < 500 && response.status !== 429) {
           logger.warn({ status: response.status }, "Admin Telegram log dropped (permanent error)");
           queue.shift();
           continue;
@@ -142,7 +144,7 @@ const drain = async () => {
         // network error — retried below
       }
       entry.attempts += 1;
-      if (entry.attempts >= 3) {
+      if (entry.attempts >= 5) {
         logger.warn({ attempts: entry.attempts }, "Admin Telegram log dropped after retries");
         queue.shift();
       } else {
