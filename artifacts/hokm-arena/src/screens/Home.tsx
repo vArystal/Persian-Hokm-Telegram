@@ -18,12 +18,13 @@ import {
 import { readStoredToken } from '@/auth';
 import { useT } from '@/i18n';
 import { errorText, formatNumber } from '../lib/format';
-import { HERO_MOTES, LadderPeriodKey, apiBaseUrl } from '../constants';
+import { HERO_MOTES, apiBaseUrl } from '../constants';
 import { Skeleton } from '../components/Skeleton';
 import { Feedback } from '../components/Feedback';
 import { Shell } from '../components/Shell';
 import { SectionHeader } from '../components/SectionHeader';
 import { EmptyState } from '../components/EmptyState';
+import { RankingRow } from './Rankings';
 import { RoomRow } from './Rooms';
 
 type QuickMatchShape = {
@@ -202,7 +203,7 @@ function SeasonBanner() {
 
 // --- Phase 19: lucky wheel & referral ------------------------------------------------
 
-export function Home({ RankingRow }: { RankingRow: React.ComponentType<{ entry: any; highlight?: boolean; period?: LadderPeriodKey; dark?: boolean }> }) {
+export function Home() {
   const t = useT();
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
   const profileQuery = useGetMyProfile();
