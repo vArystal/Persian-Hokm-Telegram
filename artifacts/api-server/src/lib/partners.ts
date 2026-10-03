@@ -11,6 +11,7 @@
  * layout — instead of the plain FIFO order.
  */
 
+import { logger } from "./logger";
 import type { MatchState } from "../game/matches";
 import { deletePartnershipRow, listPartnershipRows, savePartnershipRow, type PartnershipRow } from "./persistence";
 
@@ -134,13 +135,22 @@ export async function dissolvePartnership(playerId: string): Promise<string | nu
  * Seats alternate teams (0+2 blue, 1+3 red), so a pair goes to {0,2} or {1,3}.
  */
 export function seatBatchForPartnerships(playerIds: string[]): string[] {
+  // Single pass: record each player at most once. A player must not end up in
+  // two partnerships — the invariant says it can't happen, but the data comes
+  // from partnership rows, so enforce it here instead of letting a second
+  // pairing silently overwrite the first (which would strand a stale
+  // partnerOf entry that the pairs loop below then consumes twice).
   const partnerOf = new Map<string, string>();
   for (const id of playerIds) {
     const partner = partnerIdFor(id);
-    if (partner && playerIds.includes(partner) && !partnerOf.has(partner)) {
-      partnerOf.set(id, partner);
-      partnerOf.set(partner, id);
+    if (!partner || !playerIds.includes(partner)) continue;
+    if (partnerOf.get(id) === partner) continue; // same pair seen from the other side
+    if (partnerOf.has(id) || partnerOf.has(partner)) {
+      logger.warn({ id, partner }, "duplicate partnership in batch; skipping second pair");
+      continue;
     }
+    partnerOf.set(id, partner);
+    partnerOf.set(partner, id);
   }
   const seats: (string | null)[] = [null, null, null, null];
   const rest = [...playerIds];
@@ -158,6 +168,12 @@ export function seatBatchForPartnerships(playerIds: string[]): string[] {
   }
   for (let i = 0; i < seats.length; i++) {
     if (seats[i] === null) seats[i] = rest.shift() ?? null;
+  }
+  // Invariant: a 4-slot batch with unfilled seats but nobody left to fill
+  // them is a bookkeeping violation (more pairs than slots). Best-effort:
+  // drop the nulls rather than crashing the quick-match.
+  if (seats.some((seat) => seat === null) && rest.length === 0) {
+    logger.error({ playerIds, seats }, "seatBatchForPartnerships invariant violated: null seats with an empty rest pool");
   }
   return seats.filter((id): id is string => id !== null);
 }

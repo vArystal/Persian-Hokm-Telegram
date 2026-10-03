@@ -402,6 +402,7 @@ export const REFERRAL_MILESTONES: Array<{ count: number; bonusCoins: number }> =
 type ReferralRow = { id: string; referrerId: string; inviteeId: string; createdAt: string };
 
 const referralsCache = new Map<string, ReferralRow>(); // inviteeId -> row
+const inFlightReferrals = new Set<string>(); // inviteeId -> redemption in progress
 
 export type ReferralView = {
   code: string;
@@ -451,23 +452,34 @@ export async function redeemReferral(
   if (code === (player.referralCode || referralCodeFor(player.id))) {
     throw new Error("کد خودت را نمی‌توانی وارد کنی — کدت را برای دوستانت بفرست.");
   }
-  // Synchronous claim → no await between check and insert, so concurrent
-  // requests can never double-redeem the same invitee.
+  // Two-phase dedupe. The in-flight set is the synchronous gate: a second
+  // request for the same invitee while the first is still awaiting the
+  // persistence check gets "in progress" instead of a definitive rejection
+  // the first request might yet invalidate. referralsCache stays the
+  // definitive claim and is only populated AFTER findReferralByInvitee
+  // returns null. Two truly concurrent requests can never both pass the gate:
+  // the set claim is synchronous, so the loser throws before any await.
+  if (inFlightReferrals.has(player.id)) {
+    throw new Error("درخواست در حال بررسی است؛ لطفاً صبر کن.");
+  }
   if (referralsCache.has(player.id)) {
     throw new Error("هر بازیکن فقط یک بار می‌تواند کد معرفی بخورد.");
   }
-  const draft: ReferralRow = {
-    id: `ref-${Date.now()}-${randomInt(1, 1_000_000).toString(36)}`,
-    referrerId: "",
-    inviteeId: player.id,
-    createdAt: new Date().toISOString(),
-  };
-  referralsCache.set(player.id, draft);
+  inFlightReferrals.add(player.id);
   try {
     const persisted = await findReferralByInvitee(player.id);
     if (persisted) {
       throw new Error("هر بازیکن فقط یک بار می‌تواند کد معرفی بخورد.");
     }
+    const row: ReferralRow = {
+      id: `ref-${Date.now()}-${randomInt(1, 1_000_000).toString(36)}`,
+      referrerId: "",
+      inviteeId: player.id,
+      createdAt: new Date().toISOString(),
+    };
+    // Cached only once the persisted dedupe passed — a failed validation
+    // (wrong code, etc.) must not poison a later retry with a fixed code.
+    referralsCache.set(player.id, row);
 
     let referrer: Player | null = null;
     const inMemory = players.find((candidate) => !candidate.isBot && candidate.referralCode === code);
@@ -477,12 +489,12 @@ export async function redeemReferral(
       throw new Error("چنین کد معرفی‌ای پیدا نشد.");
     }
 
-    draft.referrerId = referrer.id;
+    row.referrerId = referrer.id;
     player.coins += REFERRAL_INVITEE_COINS;
     await recordTransaction(player, "coins", REFERRAL_INVITEE_COINS, "پاداش کد معرفی دوست");
     referrer.coins += REFERRAL_REFERRER_COINS;
     await recordTransaction(referrer, "coins", REFERRAL_REFERRER_COINS, "معرفی بازیکن جدید");
-    await saveReferral({ ...draft });
+    await saveReferral(row);
 
     const referralCount = await countReferralsOf(referrer.id);
     const milestone = REFERRAL_MILESTONES.find((entry) => entry.count === referralCount);
@@ -512,10 +524,13 @@ export async function redeemReferral(
       milestoneBonusCoins,
     };
   } catch (error) {
-    // P29 fix: a failed validation (wrong code, already referred) used to
-    // leave the draft cached forever, permanently blocking this invitee
-    // from redeeming — even with a corrected code.
-    if (referralsCache.get(player.id) === draft) referralsCache.delete(player.id);
+    // A failed validation (wrong code, already referred) must not leave a
+    // stale cache entry blocking this invitee forever. Only this request can
+    // hold the cache entry here — the in-flight gate guarantees single-flight
+    // — so presence implies ownership.
+    if (referralsCache.has(player.id)) referralsCache.delete(player.id);
     throw error;
+  } finally {
+    inFlightReferrals.delete(player.id);
   }
 }

@@ -112,8 +112,9 @@ export async function linkTelegramIdentity(playerId: string, user: TgUserLike): 
   if (row) {
     await d.pool.query("UPDATE player_identities SET player_id = $1, updated_at = now() WHERE id = $2", [playerId, row.id]);
   }
+  // A single call covers both cases: taking over the player's own row (insert
+  // or refresh is idempotent) and refreshing the mutable profile fields.
   await ensureTelegramIdentity(playerId, user);
-  await ensureTelegramIdentity(playerId, user); // refresh mutable profile
   return { ok: true };
 }
 
