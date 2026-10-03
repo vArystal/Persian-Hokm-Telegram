@@ -1,4 +1,5 @@
 import type { Response } from "express";
+import { logger } from "./lib/logger";
 import { closeConnection, openConnection } from "./presence";
 
 /**
@@ -37,6 +38,80 @@ const quickMatchSubscribers = new Set<QuickMatchSubscriber>();
 
 const HEARTBEAT_MS = 20_000;
 
+/**
+ * Shared SSE attach pipeline for all four hubs. Order of operations is
+ * load-bearing and fixes two long-standing bugs:
+ *
+ *   1. SSE headers are set and flushed.
+ *   2. res.on("close", cleanup) is registered BEFORE onOpen, and onOpen is
+ *      wrapped in try/catch — a throwing onOpen used to strand the subscriber
+ *      in its Set forever (unbounded growth, broadcasts writing to a dead
+ *      response) with its presence signal leaked and no heartbeat or close
+ *      handler ever registered.
+ *   3. The heartbeat is started only AFTER onOpen succeeds, and it references
+ *      the `heartbeat` binding declared before `cleanup` — the old table/room
+ *      streams referenced `cleanup` above its const declaration (TDZ
+ *      ReferenceError hazard).
+ *
+ * `cleanedUp` keeps double-fires (heartbeat write-error plus res close event)
+ * from removing a *new* subscriber set (Phase 29 hardening).
+ *
+ * Hub wrappers register their subscriber inside onOpen: headers are flushed
+ * and cleanup is armed by then, so a presence flip (openConnection notifies
+ * synchronously and broadcasts back into this very stream) can safely write.
+ */
+function attachSseStream(
+  res: Response,
+  opts: {
+    /** hub identity of this stream, for diagnostics */
+    key: string;
+    /** unique connection identity, for diagnostics */
+    connectionKey: string;
+    /** passed straight back to onClose; absent for presence-less hubs */
+    playerId?: string;
+    onOpen: (res: Response) => void;
+    onClose: (playerId?: string) => void;
+    onRemove: () => void;
+  },
+): void {
+  res.status(200);
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.flushHeaders();
+
+  let heartbeat: ReturnType<typeof setInterval> | undefined;
+  let cleanedUp = false;
+  const cleanup = () => {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    if (heartbeat) clearInterval(heartbeat);
+    opts.onRemove();
+    opts.onClose(opts.playerId);
+  };
+
+  res.on("close", cleanup);
+
+  try {
+    opts.onOpen(res);
+  } catch (err) {
+    logger.error(
+      { err, key: opts.key, connectionKey: opts.connectionKey },
+      "SSE onOpen failed; subscriber cleaned up",
+    );
+    cleanup();
+    return;
+  }
+
+  heartbeat = setInterval(() => {
+    try {
+      res.write(": heartbeat\n\n");
+    } catch {
+      cleanup();
+    }
+  }, HEARTBEAT_MS);
+}
+
 export function attachTableStream(
   tableId: string,
   playerId: string,
@@ -44,12 +119,6 @@ export function attachTableStream(
   onOpen: (res: Response, playerId: string) => void,
   onClose: (playerId: string) => void,
 ) {
-  res.status(200);
-  res.setHeader("Content-Type", "text/event-stream");
-  res.setHeader("Cache-Control", "no-cache, no-transform");
-  res.setHeader("Connection", "keep-alive");
-  res.flushHeaders();
-
   const connectionKey = `table:${tableId}:${playerId}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
   const subscriber: TableSubscriber = { res, playerId, connectionKey };
   let set = tableSubscribers.get(tableId);
@@ -57,33 +126,29 @@ export function attachTableStream(
     set = new Set();
     tableSubscribers.set(tableId, set);
   }
-  set.add(subscriber);
-  openConnection(playerId, connectionKey);
-  onOpen(res, playerId);
-
-  const heartbeat = setInterval(() => {
-    try {
-      res.write(": heartbeat\n\n");
-    } catch {
-      cleanup();
-    }
-  }, HEARTBEAT_MS);
-
-  let cleanedUp = false;
-  const cleanup = () => {
-    // P29 fix: a heartbeat write-error and the res close event can both fire;
-    // the second run used to closeConnection twice and could evict a *new*
-    // subscriber set from the map, killing broadcasts for the rebuilt table.
-    if (cleanedUp) return;
-    cleanedUp = true;
-    clearInterval(heartbeat);
-    set!.delete(subscriber);
-    if (set!.size === 0 && tableSubscribers.get(tableId) === set) tableSubscribers.delete(tableId);
-    closeConnection(playerId, connectionKey);
-    onClose(playerId);
-  };
-
-  res.on("close", cleanup);
+  attachSseStream(res, {
+    key: `table:${tableId}`,
+    connectionKey,
+    playerId,
+    // Registration happens inside onOpen: SSE headers are flushed by then, so
+    // the presence flip from openConnection (which synchronously broadcasts to
+    // this very stream via onPresenceChange) can safely write to this res.
+    onOpen: (stream) => {
+      set!.add(subscriber);
+      openConnection(playerId, connectionKey);
+      onOpen(stream, playerId);
+    },
+    onClose: (pid) => {
+      closeConnection(pid ?? playerId, connectionKey);
+      onClose(pid ?? playerId);
+    },
+    onRemove: () => {
+      // Identity check (P29 fix): a stale cleanup must never evict a
+      // subscriber set rebuilt after this one went dead.
+      set!.delete(subscriber);
+      if (set!.size === 0 && tableSubscribers.get(tableId) === set) tableSubscribers.delete(tableId);
+    },
+  });
 }
 
 export function broadcastTable(
@@ -108,12 +173,6 @@ export function attachRoomStream(
   res: Response,
   onOpen: (res: Response) => void,
 ) {
-  res.status(200);
-  res.setHeader("Content-Type", "text/event-stream");
-  res.setHeader("Cache-Control", "no-cache, no-transform");
-  res.setHeader("Connection", "keep-alive");
-  res.flushHeaders();
-
   const connectionKey = `room:${roomId}:${playerId}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
   const subscriber: RoomSubscriber = { res, playerId, connectionKey };
   let set = roomSubscribers.get(roomId);
@@ -121,30 +180,25 @@ export function attachRoomStream(
     set = new Set();
     roomSubscribers.set(roomId, set);
   }
-  set.add(subscriber);
-  openConnection(playerId, connectionKey);
-  onOpen(res);
-
-  const heartbeat = setInterval(() => {
-    try {
-      res.write(": heartbeat\n\n");
-    } catch {
-      cleanup();
-    }
-  }, HEARTBEAT_MS);
-
-  let cleanedUp = false;
-  const cleanup = () => {
-    // P29 fix: same double-fire guard as the table stream.
-    if (cleanedUp) return;
-    cleanedUp = true;
-    clearInterval(heartbeat);
-    set!.delete(subscriber);
-    if (set!.size === 0 && roomSubscribers.get(roomId) === set) roomSubscribers.delete(roomId);
-    closeConnection(playerId, connectionKey);
-  };
-
-  res.on("close", cleanup);
+  attachSseStream(res, {
+    key: `room:${roomId}`,
+    connectionKey,
+    playerId,
+    // Same ordering constraint as the table stream — see comment there.
+    onOpen: (stream) => {
+      set!.add(subscriber);
+      openConnection(playerId, connectionKey);
+      onOpen(stream);
+    },
+    onClose: (pid) => {
+      closeConnection(pid ?? playerId, connectionKey);
+    },
+    onRemove: () => {
+      // Identity check (P29 fix): same protection as the table stream.
+      set!.delete(subscriber);
+      if (set!.size === 0 && roomSubscribers.get(roomId) === set) roomSubscribers.delete(roomId);
+    },
+  });
 }
 
 export function broadcastRoom(roomId: string, makeSnapshot: () => unknown) {
@@ -161,31 +215,20 @@ export function broadcastRoom(roomId: string, makeSnapshot: () => unknown) {
 }
 
 export function attachLobbyStream(res: Response, onOpen: (res: Response) => void) {
-  res.status(200);
-  res.setHeader("Content-Type", "text/event-stream");
-  res.setHeader("Cache-Control", "no-cache, no-transform");
-  res.setHeader("Connection", "keep-alive");
-  res.flushHeaders();
-
   const connectionKey = `lobby:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
   const subscriber: LobbySubscriber = { res, connectionKey };
-  lobbySubscribers.add(subscriber);
-  onOpen(res);
-
-  const heartbeat = setInterval(() => {
-    try {
-      res.write(": heartbeat\n\n");
-    } catch {
-      cleanup();
-    }
-  }, HEARTBEAT_MS);
-
-  const cleanup = () => {
-    clearInterval(heartbeat);
-    lobbySubscribers.delete(subscriber);
-  };
-
-  res.on("close", cleanup);
+  attachSseStream(res, {
+    key: "lobby",
+    connectionKey,
+    onOpen: (stream) => {
+      lobbySubscribers.add(subscriber);
+      onOpen(stream);
+    },
+    onClose: () => {},
+    onRemove: () => {
+      lobbySubscribers.delete(subscriber);
+    },
+  });
 }
 
 export function attachQuickMatchStream(
@@ -193,30 +236,19 @@ export function attachQuickMatchStream(
   res: Response,
   onOpen: (res: Response) => void,
 ) {
-  res.status(200);
-  res.setHeader("Content-Type", "text/event-stream");
-  res.setHeader("Cache-Control", "no-cache, no-transform");
-  res.setHeader("Connection", "keep-alive");
-  res.flushHeaders();
-
   const subscriber: QuickMatchSubscriber = { res, playerId };
-  quickMatchSubscribers.add(subscriber);
-  onOpen(res);
-
-  const heartbeat = setInterval(() => {
-    try {
-      res.write(": heartbeat\n\n");
-    } catch {
-      cleanup();
-    }
-  }, HEARTBEAT_MS);
-
-  const cleanup = () => {
-    clearInterval(heartbeat);
-    quickMatchSubscribers.delete(subscriber);
-  };
-
-  res.on("close", cleanup);
+  attachSseStream(res, {
+    key: `quick-match:${playerId}`,
+    connectionKey: `quick-match:${playerId}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
+    onOpen: (stream) => {
+      quickMatchSubscribers.add(subscriber);
+      onOpen(stream);
+    },
+    onClose: () => {},
+    onRemove: () => {
+      quickMatchSubscribers.delete(subscriber);
+    },
+  });
 }
 
 export function broadcastQuickMatch(makeStatus: (playerId: string) => unknown) {
