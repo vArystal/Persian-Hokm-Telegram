@@ -874,7 +874,7 @@ router.post("/auth/telegram", async (req, res) => {
     return;
   }
   const { player, isNew, suggestedName } = await playerStore.upsertTelegramUser(identity.user);
-  void ensureTelegramIdentity(player.id, identity.user);
+  await ensureTelegramIdentity(player.id, identity.user);
   pushActivity(`${player.displayName} وارد میدان شد`);
   await openSession(res, player, false, { nameGenerated: isNew, suggestedName });
 });
