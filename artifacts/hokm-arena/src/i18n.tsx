@@ -453,6 +453,7 @@ const EN: Record<string, string> = {
 /** Phase 21: hand-written fa strings for keys added after the fa catalog was
  * generated. Merged over the generated file so we never edit generated code. */
 const FA_EXTRA: Record<string, string> = {
+  'table.your_turn': 'نوبت تو',
   'common.seconds': 'ثانیه',
   'table.quick_phrases': 'جمله‌های سریع',
   'shop.banner_title': 'بنر پروفایل',
