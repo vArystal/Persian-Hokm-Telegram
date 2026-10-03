@@ -1838,6 +1838,19 @@ router.get("/rooms/:roomId/events", requireAuth, (req, res) => {
     return;
   }
   const playerId = request.player!.id;
+  // Privacy: PUBLIC friends rooms stay watchable by any authenticated user
+  // (the lobby browser and table spectators rely on that), but PRIVATE
+  // friends rooms and internal queue rooms (QUICK_MATCH/RANKED — never
+  // spectator-visible before the match starts; once it starts,
+  // /tables/:id/events is the correct surface, not the room stream) are
+  // members-only. Rejections are 404s: never confirm a hidden room exists.
+  if (room.roomType !== "FRIENDS" || room.visibility !== "PUBLIC") {
+    const member = room.members.some((entry) => entry.playerId === playerId);
+    if (!member) {
+      res.status(404).json({ error: "Room not found" });
+      return;
+    }
+  }
   attachRoomStream(room.id, playerId, res, (stream) => {
     stream.write(`event: room-state\ndata: ${JSON.stringify(roomSnapshot(room))}\n\n`);
   });
@@ -2430,36 +2443,49 @@ async function settleMatch(match: MatchState) {
   const isKoot = loserHands === 0;
   const pot = match.stake > 0 ? match.stake * match.players.length : 0;
   const winnerIds = match.players.filter((seat) => seat.team === winnerTeam).map((seat) => seat.playerId);
+  // (a) ONE batched profile load for every seat — was one playerStore.get()
+  // per seat (plus one per Elo opponent inside the ranked branch): a DB
+  // N+1 on every settled match.
+  const playersById = await playerStore.getMany(match.players.map((seat) => seat.playerId));
+  type SettlementTask = {
+    player: Player;
+    won: boolean;
+    matchCoins: number;
+    stakeShare: number;
+    passPoints: number;
+  };
+  const tasks: SettlementTask[] = [];
+  // (b) Single sequential pass over the seats that mutates each player purely
+  // in memory (coins, xp, rating, mission/achievement counters). Seat order is
+  // preserved, so the ranked Elo below sees exactly the same intermediate
+  // ratings the old seat-by-seat flow produced. No profile loads and no
+  // persists happen inside this loop.
   for (const seat of match.players) {
-    const player = await playerStore.get(seat.playerId);
+    const player = playersById.get(seat.playerId);
     if (!player) continue;
     const won = seat.team === winnerTeam;
     const matchCoins = (won ? 750 + (isKoot ? 500 : 0) : 60) * eventMultiplier;
     player.coins += matchCoins;
-    await recordTransaction(player, "coins", matchCoins, won ? "پاداش برد بازی" : "پاداش مشارکت");
+    let stakeShare = 0;
     if (match.stake > 0 && won) {
-      const share = Math.floor(pot / 2);
-      player.coins += share;
-      await recordTransaction(player, "coins", share, "برنده‌ی شرط بازی");
+      stakeShare = Math.floor(pot / 2);
+      player.coins += stakeShare;
     }
-    await playerStore.awardXp(player, (won ? 400 : 150) * eventMultiplier);
-    if (won) await playerStore.awardWin(player, isKoot);
-    else await playerStore.awardLoss(player);
+    playerStore.applyXp(player, (won ? 400 : 150) * eventMultiplier);
+    if (won) playerStore.applyWin(player, isKoot);
+    else playerStore.applyLoss(player);
     // Phase 24: season-pass points for the finished match (bots excluded).
-    if (!player.isBot && !seat.isBot) {
-      await awardPassPoints(player, won ? PASS_POINTS_PER_WIN : PASS_POINTS_PER_LOSS);
-    }
+    const passPoints = !player.isBot && !seat.isBot ? (won ? PASS_POINTS_PER_WIN : PASS_POINTS_PER_LOSS) : 0;
     if (match.ranked === 1) {
       const opponents = match.players.filter((candidate) => candidate.team !== seat.team);
-      const resolved = await Promise.all(opponents.map((opponent) => playerStore.get(opponent.playerId)));
-      const ratings = resolved.filter(Boolean).map((opponent) => opponent!.rating);
+      const ratings = opponents
+        .map((opponent) => playersById.get(opponent.playerId)?.rating)
+        .filter((rating): rating is number => typeof rating === "number");
       const avgOpponent = ratings.length ? ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length : player.rating;
       const expected = 1 / (1 + 10 ** ((avgOpponent - player.rating) / 400));
       const delta = Math.round(32 * ((won ? 1 : 0) - expected));
       player.rating = Math.max(0, player.rating + delta);
-      await playerStore.persist(player);
     }
-    if (won) await trackMission(player.id, "matchWon");
     if (!player.isBot) {
       // --- Phase 18 achievement counters -------------------------------------
       player.matchesPlayed = (player.matchesPlayed ?? 0) + 1;
@@ -2469,16 +2495,30 @@ async function settleMatch(match: MatchState) {
       if (!won && isKoot) player.kootLosses = (player.kootLosses ?? 0) + 1;
       if (won && match.stake > 0) player.stakeWins = (player.stakeWins ?? 0) + 1;
       if (match.ranked === 1) player.rankedMatches = (player.rankedMatches ?? 0) + 1;
-      await playerStore.persist(player);
     }
-    await evaluateAchievements(player, { matchWon: won });
-    await notify(
-      player.id,
-      "match",
-      won ? (isKoot ? "کوت! چه برتری‌ای!" : "بازی را بردی!") : "این بازی را باختی",
-      `میز «${match.roomName}» — ${match.handsWon.blue} به ${match.handsWon.red} در دست‌ها`,
-    );
+    tasks.push({ player, won, matchCoins, stakeShare, passPoints });
   }
+  // (c) One parallel fan-out, one persist per player. Per-player ledger order
+  // is preserved exactly (matchCoins → stake share → any achievement reward)
+  // by awaiting each player's own work inside their task; only work across
+  // DIFFERENT players runs concurrently.
+  await Promise.all(
+    tasks.map(async (task) => {
+      const { player, won, matchCoins, stakeShare, passPoints } = task;
+      await recordTransaction(player, "coins", matchCoins, won ? "پاداش برد بازی" : "پاداش مشارکت");
+      if (stakeShare > 0) await recordTransaction(player, "coins", stakeShare, "برنده‌ی شرط بازی");
+      if (passPoints > 0) await awardPassPoints(player, passPoints);
+      if (won) await trackMission(player.id, "matchWon");
+      await evaluateAchievements(player, { matchWon: won });
+      await notify(
+        player.id,
+        "match",
+        won ? (isKoot ? "کوت! چه برتری‌ای!" : "بازی را بردی!") : "این بازی را باختی",
+        `میز «${match.roomName}» — ${match.handsWon.blue} به ${match.handsWon.red} در دست‌ها`,
+      );
+      await playerStore.persist(player);
+    }),
+  );
   await addClanPoints(winnerIds);
   await awardTournamentPoints(currentTournamentSeason(), winnerIds, match.handsWon[winnerTeam] * 2);
   await recordMatch({
@@ -3471,6 +3511,16 @@ router.get("/matches/:matchId/replay", requireAuth, async (req, res) => {
   const params = GetMatchReplayParams.parse(req.params);
   const record = await findMatchRecord(params.matchId);
   if (!record) {
+    res.status(404).json({ error: "Match not found" });
+    return;
+  }
+  // Privacy: the play log contains every opponent's card ids — a replay is a
+  // full post-hoc hand reveal. Only the four seated players (or an admin)
+  // may fetch it; anyone else gets 404 so probing match ids can neither
+  // confirm a match exists nor scout opponents' play.
+  const callerId = request.player!.id;
+  const seated = record.bluePlayerIds.includes(callerId) || record.redPlayerIds.includes(callerId);
+  if (!seated && !isAdminPlayer(request.player!)) {
     res.status(404).json({ error: "Match not found" });
     return;
   }

@@ -139,6 +139,38 @@ export class PlayerStore {
     return player;
   }
 
+  /** Batched get(): cache hits cost nothing, misses hydrate from the DB in
+   * parallel. Per-id semantics mirror get() exactly — a miss stays a miss
+   * (nothing is cached or persisted for it) and the bot- and guest- flags are
+   * derived from the id prefix, so restored bot rows can never pollute
+   * leaderboards either way. */
+  async getMany(ids: string[]): Promise<Map<string, Player>> {
+    const found = new Map<string, Player>();
+    const missing: string[] = [];
+    const seen = new Set<string>();
+    for (const id of ids) {
+      const cached = this.players.get(id);
+      if (cached) {
+        found.set(id, cached);
+        continue;
+      }
+      if (!seen.has(id)) {
+        seen.add(id);
+        missing.push(id);
+      }
+    }
+    if (missing.length === 0) return found;
+    const persisted = await Promise.all(missing.map((id) => findProfile(id)));
+    missing.forEach((id, index) => {
+      const profile = persisted[index];
+      if (!profile) return; // "no such profile" — never cache or re-persist
+      const player: Player = { ...this.normalizeCounters(profile), isGuest: id.startsWith("guest-"), isBot: id.startsWith("bot-"), createdAt: "" };
+      this.players.set(id, player); // warm the cache exactly like get()
+      found.set(id, player);
+    });
+    return found;
+  }
+
   async touch(playerId: string): Promise<Player> {
     const player = await this.get(playerId);
     if (!player) throw new Error(`Player ${playerId} not found`);
@@ -219,8 +251,9 @@ export class PlayerStore {
     return player;
   }
 
-  /** Apply XP/level progression to a player and persist. */
-  async awardXp(player: Player, amount: number) {
+  /** Pure in-memory XP/level math (no persist) — shared by awardXp and the
+   * batch settlement path, which persists once per player at the end. */
+  applyXp(player: Player, amount: number): void {
     player.xp += amount;
     while (player.xp >= player.xpToNext) {
       player.xp -= player.xpToNext;
@@ -228,20 +261,33 @@ export class PlayerStore {
       player.levelTitle = levelTitleFor(player.level);
       player.xpToNext = Math.round(player.xpToNext * 1.35);
     }
-    await this.persist(player);
   }
 
-  async awardWin(player: Player, isKoot: boolean) {
+  applyWin(player: Player, isKoot: boolean): void {
     player.wins += 1;
     if (isKoot) player.koots += 1;
     player.streak += 1;
     player.rating += 12;
+  }
+
+  applyLoss(player: Player): void {
+    player.streak = 0;
+    player.rating = Math.max(0, player.rating - 8);
+  }
+
+  /** Apply XP/level progression to a player and persist. */
+  async awardXp(player: Player, amount: number) {
+    this.applyXp(player, amount);
+    await this.persist(player);
+  }
+
+  async awardWin(player: Player, isKoot: boolean) {
+    this.applyWin(player, isKoot);
     await this.persist(player);
   }
 
   async awardLoss(player: Player) {
-    player.streak = 0;
-    player.rating = Math.max(0, player.rating - 8);
+    this.applyLoss(player);
     await this.persist(player);
   }
 

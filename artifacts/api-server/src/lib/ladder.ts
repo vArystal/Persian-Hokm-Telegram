@@ -149,9 +149,14 @@ function rankMap(entries: LadderEntry[]): Map<string, number> {
 
 /** Sort + trend for period aggregates (real wins in period, real rank delta). */
 async function periodEntries(agg: PeriodAgg, prevAgg: PeriodAgg): Promise<LadderEntry[]> {
+  // ONE batched profile load for both boards (was: a playerStore.get() per
+  // aggregated id — a classic N+1 on every /rankings request). findProfile
+  // swallows its own errors, so a missing profile is a plain map miss here,
+  // exactly like the old per-id `.catch(() => null)` skip.
+  const players = await playerStore.getMany([...agg.keys(), ...prevAgg.keys()]);
   const entries: LadderEntry[] = [];
   for (const [playerId, stats] of agg) {
-    const player = await playerStore.get(playerId).catch(() => null);
+    const player = players.get(playerId);
     if (!player || player.isBot || playerId.startsWith("bot-") || player.banned) continue;
     entries.push({
       playerId,
@@ -168,7 +173,7 @@ async function periodEntries(agg: PeriodAgg, prevAgg: PeriodAgg): Promise<Ladder
   // REAL trend: compare rank position against the previous period's board.
   const prevEntries: LadderEntry[] = [];
   for (const [playerId, stats] of prevAgg) {
-    const player = await playerStore.get(playerId).catch(() => null);
+    const player = players.get(playerId);
     if (!player || player.isBot || playerId.startsWith("bot-")) continue;
     prevEntries.push({ playerId, periodWins: stats.periodWins, handsWon: stats.handsWon, rating: player.rating, displayName: "", levelTitle: "", wins: 0, trend: "" } as LadderEntry);
   }
