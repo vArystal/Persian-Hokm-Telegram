@@ -166,8 +166,8 @@ function Shell({ children, onFeedback }: { children: React.ReactNode; onFeedback
   );
 }
 
-function SectionHeader({ eyebrow, title, action }: { eyebrow?: string; title: string; action?: React.ReactNode }) {
-  return <div className="mb-5 flex items-end justify-between gap-4"><div>{eyebrow && <div className="mb-1 text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]">{eyebrow}</div>}<h2 className="font-display text-2xl font-normal text-[hsl(var(--foreground))]">{title}</h2></div>{action}</div>;
+function SectionHeader({ eyebrow, title, action, dark = false }: { eyebrow?: string; title: string; action?: React.ReactNode; dark?: boolean }) {
+  return <div className="mb-5 flex items-end justify-between gap-4"><div>{eyebrow && <div className={`mb-1 text-[10px] font-extrabold tracking-[.2em] ${dark ? 'text-[hsl(42_88%_62%)]' : 'text-[hsl(var(--accent))]'}`}>{eyebrow}</div>}<h2 className={`font-display text-2xl font-normal ${dark ? 'text-[hsl(42_45%_93%)]' : 'text-[hsl(var(--foreground))]'}`}>{title}</h2></div>{action}</div>;
 }
 
 type QuickMatchShape = {
@@ -180,7 +180,7 @@ type QuickMatchShape = {
   joinedAt: string | null;
 };
 
-function QuickMatch({ onFeedback, variant = 'full', autoJoin = false }: { onFeedback: (kind: 'success' | 'error', message: string) => void; variant?: 'full' | 'casual' | 'ranked'; autoJoin?: boolean }) {
+function QuickMatch({ onFeedback, variant = 'full', autoJoin = false, dark = false }: { onFeedback: (kind: 'success' | 'error', message: string) => void; variant?: 'full' | 'casual' | 'ranked'; autoJoin?: boolean; dark?: boolean }) {
   const t = useT();
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
@@ -262,28 +262,33 @@ function QuickMatch({ onFeedback, variant = 'full', autoJoin = false }: { onFeed
   });
 
   const matched = !status?.inQueue && !!status?.roomId;
+  const mutedText = dark ? 'text-[hsl(42_45%_93%/.6)]' : 'text-[hsl(var(--muted-foreground))]';
+  const mutedBg = dark ? 'bg-[hsl(351_60%_8%/.65)]' : 'bg-[hsl(var(--muted))]';
+  const goldTile = dark ? 'bg-[hsl(42_88%_62%/.12)] text-[hsl(42_88%_62%)]' : 'bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]';
+  const ghostBtn = dark ? 'border border-[hsl(42_82%_58%/.35)]' : 'border border-[hsl(var(--border))]';
   return (
-    <section data-testid="panel-quick-match" className="reveal-2 rounded-2xl border border-[hsl(var(--primary)/.4)] bg-[hsl(var(--card))] p-5 shadow-lg shadow-[hsl(var(--primary)/.08)]">
-      <div className="mb-4 flex items-start justify-between">
+    <section data-testid="panel-quick-match" className={`reveal-2 ${dark ? 'carpet-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)]' : 'rounded-2xl border border-[hsl(var(--primary)/.4)] bg-[hsl(var(--card))] p-5 shadow-lg shadow-[hsl(var(--primary)/.08)]'}`}>
+      {dark && <><div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" /><div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" /><div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Zap size={110} strokeWidth={1} /></div></>}
+      <div className="relative mb-4 flex items-start justify-between">
         <div>
-          <div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(var(--accent))]">{t('qm.quick_entry')}</div>
+          <div className={`mb-1 text-[10px] font-extrabold tracking-[.18em] ${dark ? 'text-[hsl(42_88%_62%)]' : 'text-[hsl(var(--accent))]'}`}>{t('qm.quick_entry')}</div>
           <h2 className="font-display text-2xl">{t('qm.title')}</h2>
         </div>
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]"><Zap size={20} /></div>
+        <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${goldTile}`}><Zap size={20} /></div>
       </div>
       {status?.inQueue ? (
         <div className="space-y-3">
-          <div className="flex items-center justify-between rounded-xl bg-[hsl(var(--muted))] px-3 py-2.5 text-xs font-bold">
+          <div className={`flex items-center justify-between rounded-xl ${mutedBg} px-3 py-2.5 text-xs font-bold`}>
             <span data-testid="text-quick-match-position">{t('qm.queue_pos')} {formatNumber(status.position ?? 0)}</span>
-            <span className="flex items-center gap-1.5 text-[hsl(var(--muted-foreground))]"><span className="pulse-dot h-2 w-2 rounded-full bg-[hsl(var(--primary))]" />{t('qm.searching')}</span>
+            <span className={`flex items-center gap-1.5 ${mutedText}`}><span className="pulse-dot h-2 w-2 rounded-full bg-[hsl(var(--primary))]" />{t('qm.searching')}</span>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-[hsl(var(--muted))]"><div className="h-full rounded-full bg-[hsl(var(--primary))] transition-all" style={{ width: `${Math.min(100, ((status.playersInQueue ?? 0) / (status.playersNeeded ?? 4)) * 100)}%` }} /></div>
-          <div className="text-[10px] text-[hsl(var(--muted-foreground))]">{formatNumber(status.playersInQueue ?? 0)} {t('common.of')} {formatNumber(status.playersNeeded ?? 4)} {t('qm.queue_ready')} </div>
+          <div className={`h-2 overflow-hidden rounded-full ${mutedBg}`}><div className="h-full rounded-full bg-[hsl(var(--primary))] transition-all" style={{ width: `${Math.min(100, ((status.playersInQueue ?? 0) / (status.playersNeeded ?? 4)) * 100)}%` }} /></div>
+          <div className={`text-[10px] ${mutedText}`}>{formatNumber(status.playersInQueue ?? 0)} {t('common.of')} {formatNumber(status.playersNeeded ?? 4)} {t('qm.queue_ready')} </div>
           {showBotOffer && <div data-testid="quick-bot-offer" role="status" className="rounded-xl border border-[hsl(var(--primary)/.35)] bg-[hsl(var(--primary)/.08)] p-3">
             <p className="mb-2 text-xs font-bold">{t('qm.bot_offer')}</p>
             <button data-testid="button-quick-match-play-bots" onClick={doPlayWithBots} disabled={playWithBots.isPending} className="w-full rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50">{t('qm.bot_start')}</button>
           </div>}
-          <button data-testid="button-quick-match-leave" onClick={doLeave} disabled={leave.isPending} className="w-full rounded-xl border border-[hsl(var(--border))] px-4 py-2.5 text-xs font-bold text-[hsl(var(--muted-foreground))] disabled:opacity-50">{t('qm.leave')}</button>
+          <button data-testid="button-quick-match-leave" onClick={doLeave} disabled={leave.isPending} className={`w-full rounded-xl ${ghostBtn} px-4 py-2.5 text-xs font-bold ${mutedText} disabled:opacity-50`}>{t('qm.leave')}</button>
         </div>
       ) : matched ? (
         <div className="space-y-3">
@@ -292,15 +297,15 @@ function QuickMatch({ onFeedback, variant = 'full', autoJoin = false }: { onFeed
         </div>
       ) : (
         <div className="space-y-3">
-          <p className="text-xs leading-6 text-[hsl(var(--muted-foreground))]">{t('qm.desc')}</p>
-          <label className="flex cursor-pointer items-center justify-between rounded-xl bg-[hsl(var(--muted))] px-3 py-2.5 text-xs font-bold">
+          <p className={`text-xs leading-6 ${mutedText}`}>{t('qm.desc')}</p>
+          <label className={`flex cursor-pointer items-center justify-between rounded-xl ${mutedBg} px-3 py-2.5 text-xs font-bold`}>
             <span className={"flex items-center gap-2 " + (variant === 'full' ? '' : 'hidden')}><Swords size={14} className="text-[hsl(var(--primary))]" />{t('qm.ranked_full')}</span>
             <span
               data-testid="toggle-ranked"
               role="switch"
               aria-checked={ranked}
               onClick={() => setRanked((value) => !value)}
-              className={"relative h-5 w-9 rounded-full transition-colors " + (variant === 'full' ? '' : 'hidden ') + (ranked ? "bg-[hsl(var(--primary))]" : "bg-[hsl(var(--border))]")}
+              className={"relative h-5 w-9 rounded-full transition-colors " + (variant === 'full' ? '' : 'hidden ') + (ranked ? "bg-[hsl(var(--primary))]" : dark ? "bg-[hsl(42_82%_58%/.25)]" : "bg-[hsl(var(--border))]")}
             >
               <span className={"absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all " + (ranked ? "right-0.5" : "right-4.5")} />
             </span>
@@ -318,16 +323,19 @@ function SeasonBanner() {
   const season = seasonQuery.data;
   if (seasonQuery.isLoading || !season) return null;
   return (
-    <div data-testid="panel-season" className="reveal mb-7 flex flex-col justify-between gap-4 rounded-2xl border border-[hsl(var(--primary)/.35)] bg-[hsl(var(--card))] p-4 sm:flex-row sm:items-center">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]"><Trophy size={19} /></div>
+    <div data-testid="panel-season" className="reveal carpet-night relative mb-7 flex flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-4 text-[hsl(42_45%_93%)] sm:flex-row sm:items-center">
+      <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
+      <div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Trophy size={110} strokeWidth={1} /></div>
+      <div className="relative flex items-center gap-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_88%_62%/.12)] text-[hsl(42_88%_62%)]"><Trophy size={19} /></div>
         <div>
-          <div className="text-[10px] font-extrabold tracking-[.18em] text-[hsl(var(--accent))]">{t('season.eyebrow')}</div>
+          <div className="text-[10px] font-extrabold tracking-[.18em] text-[hsl(42_88%_62%)]">{t('season.eyebrow')}</div>
           <div className="text-sm font-extrabold">{season.title} {t('season.note')} </div>
         </div>
       </div>
       {season.eventTitle && (
-        <div className="flex items-center gap-2 rounded-xl bg-[hsl(var(--primary)/.12)] px-3 py-2 text-xs font-extrabold text-[hsl(var(--primary))]">
+        <div className="relative flex items-center gap-2 rounded-xl bg-[hsl(42_88%_62%/.12)] px-3 py-2 text-xs font-extrabold text-[hsl(42_88%_62%)]">
           <Star size={14} /> {season.eventTitle}
         </div>
       )}
@@ -971,37 +979,80 @@ function Home() {
   const rooms = roomsQuery.data ?? [];
   const rankings = rankingsQuery.data ?? [];
   const liveTables = liveTablesQuery.data ?? [];
+  // Main carpet identity: pinned dark panels (never theme tokens on the dark felt).
+  const panel = 'carpet-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)]';
+  const crest = 'pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent';
+  const khatam = 'pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]';
+  const watermark = (Icon: any) => <div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Icon size={110} strokeWidth={1} /></div>;
+  const stats = [
+    { label: t('home.stat_online'), value: lobby?.onlinePlayers, icon: Users },
+    { label: t('home.stat_live'), value: lobby?.liveTables, icon: Spade },
+    { label: t('home.stat_open_rooms'), value: lobby?.openRooms, icon: LayoutGrid },
+    { label: t('qm.quick_entry'), value: lobby?.quickMatchSeconds ? t('common.seconds_value', { v: lobby.quickMatchSeconds }) : undefined, icon: Zap },
+  ];
   return (
     <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}>
-      <div className="reveal mb-8 flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
-        <div><div className="mb-2 flex items-center gap-2 text-xs font-bold text-[hsl(var(--accent))]"><span className="pulse-dot h-2 w-2 rounded-full bg-[hsl(var(--accent))]" />{t('home.live_badge')}</div><h1 data-testid="text-greeting" className="font-display text-4xl leading-[1.2] sm:text-5xl">{t('home.welcome_prefix')} {profile?.displayName?.split(' ')[0] ?? t('common.friend')}.</h1><p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">{t('home.hero_sub')}</p></div>
-        <Link href="/rooms" data-testid="link-start-playing" className="inline-flex items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-5 py-3 text-sm font-extrabold text-[hsl(var(--primary-foreground))] shadow-lg shadow-[hsl(var(--primary)/.18)] transition-transform hover:-translate-y-0.5"><Zap size={17} />{t('home.start_playing')}<ArrowLeft size={16} /></Link>
+      {/* Full-bleed carpet hero (margins exactly cancel the Shell's px-5 py-7 / sm:px-8 / lg:px-10) */}
+      <div className="reveal carpet-night carpet-vignette relative -mx-5 -mt-7 mb-8 overflow-hidden px-6 pb-14 pt-12 text-center sm:-mx-8 lg:-mx-10">
+        <div className="play-aura absolute inset-0" />
+        <div className="medallion absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          {HERO_MOTES.map((m, i) => (
+            <span key={i} className="carpet-mote" style={{ left: m.l, width: m.w, height: m.w, opacity: m.o, animationDuration: `${m.d}s`, animationDelay: `${-i * 1.7}s` }} />
+          ))}
+        </div>
+        <div className="relative">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[hsl(42_82%_58%/.35)] bg-[hsl(351_60%_8%/.6)] px-3.5 py-1.5 text-[10px] font-extrabold tracking-[.14em] text-[hsl(42_88%_62%)]"><span className="pulse-dot h-2 w-2 rounded-full bg-[hsl(42_88%_62%)]" />{t('home.live_badge')}</div>
+          <h1 data-testid="text-greeting" className="font-display text-4xl leading-[1.25] text-[hsl(42_45%_93%)] sm:text-5xl">{t('home.welcome_prefix')} {profile?.displayName?.split(' ')[0] ?? t('common.friend')}.</h1>
+          <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-[hsl(42_45%_93%/.62)]">{t('home.hero_sub')}</p>
+          <Link href="/rooms" data-testid="link-start-playing" className="btn-shine mt-7 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-6 py-3 text-sm font-extrabold text-[hsl(350_55%_12%)] shadow-[0_14px_34px_-8px_hsl(42_80%_50%/.55)] transition-transform hover:-translate-y-0.5 active:scale-95"><Zap size={17} />{t('home.start_playing')}<ArrowLeft size={16} /></Link>
+        </div>
       </div>
       <SeasonBanner />
       <div className="reveal-2 mb-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[{ label: t('home.stat_online'), value: lobby?.onlinePlayers, icon: Users, color: 'text-[hsl(var(--accent))]' }, { label: t('home.stat_live'), value: lobby?.liveTables, icon: Spade, color: 'text-[hsl(var(--primary))]' }, { label: t('home.stat_open_rooms'), value: lobby?.openRooms, icon: LayoutGrid, color: 'text-emerald-700' }, { label: t('qm.quick_entry'), value: lobby?.quickMatchSeconds ? t('common.seconds_value', { v: lobby.quickMatchSeconds }) : undefined, icon: Zap, color: 'text-sky-700' }].map(({ label, value, icon: Icon, color }) => <div key={label} className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 shadow-sm"><div className="mb-3 flex items-center justify-between"><span className="text-[11px] font-semibold text-[hsl(var(--muted-foreground))]">{label}</span><Icon size={17} className={color} /></div><div data-testid={`stat-${label}`} className="text-2xl font-extrabold">{value === undefined ? <Skeleton className="h-7 w-16" /> : formatNumber(value as number)}</div></div>)}
+        {stats.map(({ label, value, icon: Icon }) => (
+          <div key={label} className={`${panel} p-4`}>
+            <div className={crest} /><div className={khatam} />
+            <div className="relative mb-3 flex items-center justify-between"><span className="text-[11px] font-semibold text-[hsl(42_45%_93%/.6)]">{label}</span><Icon size={17} className="text-[hsl(42_88%_62%)]" /></div>
+            <div data-testid={`stat-${label}`} className="relative text-2xl font-extrabold text-[hsl(42_45%_93%)]">{value === undefined ? <Skeleton className="h-7 w-16" /> : formatNumber(value as number)}</div>
+          </div>
+        ))}
       </div>
       <div className="grid gap-7 xl:grid-cols-[1.45fr_1fr]">
         <div className="space-y-7">
-          <section className="reveal-2 relative overflow-hidden rounded-[26px] bg-[hsl(var(--sidebar))] p-6 text-[hsl(var(--sidebar-foreground))] sm:p-8"><div className="pattern-khatam absolute inset-0 opacity-20" /><div className="relative max-w-xl"><div className="mb-7 flex items-center gap-2 text-xs font-bold text-[hsl(var(--primary))]"><Sparkles size={15} />{t('home.event_eyebrow')}</div><h2 data-testid="text-featured-event" className="font-display text-3xl leading-tight sm:text-4xl">{lobby?.featuredEvent?.title ?? 'جام جشن‌های ایرانی'}</h2><p className="mt-3 max-w-md text-sm leading-7 text-[hsl(var(--sidebar-foreground)/.65)]">{lobby?.featuredEvent?.subtitle ?? t('home.event_desc')}</p><div className="mt-7 flex flex-wrap items-center gap-3"><Link href="/rankings#iran-tournaments" data-testid="button-join-event" className="rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))]">مشاهده جام و تقویم</Link><span className="flex items-center gap-1.5 text-xs text-[hsl(var(--sidebar-foreground)/.6)]"><CalendarDays size={14} /> {formatNumber(lobby?.featuredEvent?.daysLeft)} {t('home.days_left')} </span></div></div><div className="float-soft absolute -left-8 -bottom-10 flex h-40 w-40 items-center justify-center rounded-full border border-[hsl(var(--primary)/.25)] text-[hsl(var(--primary)/.65)]"><Crown size={72} strokeWidth={1} /></div></section>
-          <QuickMatch onFeedback={(kind, message) => setFeedback({ kind, message })} />
-          <section className="reveal-3"><SectionHeader eyebrow={t('home.spectate_eyebrow')} title={t('home.live_title')} />{liveTables.length > 0 ? <div className="space-y-3">{liveTables.map((table) => (
-            <Link key={table.id} href={`/table/${table.id}`} data-testid={`card-live-table-${table.id}`} className="flex items-center justify-between gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3.5 shadow-sm transition-transform hover:-translate-y-0.5">
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[hsl(var(--primary)/.12)] text-[hsl(var(--primary))]"><Eye size={17} /></div>
-                <div className="min-w-0"><div className="truncate text-sm font-bold">{table.roomName}</div><div className="mt-1 truncate text-[10px] text-[hsl(var(--muted-foreground))]">{table.playerNames.join(' · ')} {t('common.hand_dot')} {formatNumber(table.trick ?? 0)}</div></div>
-              </div>
-              <div className="text-left"><div className="text-[10px] font-bold text-[hsl(var(--primary))]">{t('home.watch')}</div><div className="text-[10px] text-[hsl(var(--muted-foreground))]">{t('common.blue')} {formatNumber(table.teamScores?.blue ?? 0)} — {t('common.red')} {formatNumber(table.teamScores?.red ?? 0)}</div></div>
-            </Link>
-          ))}</div> : <div className="rounded-2xl border border-dashed border-[hsl(var(--border))] p-6 text-center text-xs text-[hsl(var(--muted-foreground))]">{t('home.live_empty')}</div>}</section>
-          <section className="reveal-3"><SectionHeader eyebrow={t('home.rooms_eyebrow')} title={t('home.rooms_title')} action={<Link href="/rooms" data-testid="link-view-all-rooms" className="flex items-center gap-1 text-xs font-bold text-[hsl(var(--accent))]">{t('home.all_rooms')}<ArrowLeft size={14} /></Link>} /><div className="space-y-3">{rooms.slice(0, 3).map((room) => <RoomRow key={room.id} room={room} onFeedback={(kind, message) => setFeedback({ kind, message })} />)}{!roomsQuery.isLoading && rooms.length === 0 && <EmptyState icon={LayoutGrid} title={t('home.rooms_empty_title')} detail={t('home.rooms_empty_detail')} href="/rooms" action={t('home.create_room')} />}{roomsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-[74px]" />)}</div></section>
+          <section className="reveal-2 relative overflow-hidden rounded-[26px] border border-[hsl(42_82%_58%/.3)] bg-[hsl(351_50%_11%)] p-6 text-[hsl(42_45%_93%)] sm:p-8">
+            <div className={crest} /><div className={khatam} />{watermark(Crown)}
+            <div className="relative max-w-xl"><div className="mb-7 flex items-center gap-2 text-xs font-bold text-[hsl(42_88%_62%)]"><Sparkles size={15} />{t('home.event_eyebrow')}</div><h2 data-testid="text-featured-event" className="foil-text font-display text-3xl leading-tight sm:text-4xl">{lobby?.featuredEvent?.title ?? 'جام جشن‌های ایرانی'}</h2><p className="mt-3 max-w-md text-sm leading-7 text-[hsl(42_45%_93%/.65)]">{lobby?.featuredEvent?.subtitle ?? t('home.event_desc')}</p><div className="mt-7 flex flex-wrap items-center gap-3"><Link href="/rankings#iran-tournaments" data-testid="button-join-event" className="btn-shine rounded-xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-4 py-2.5 text-xs font-extrabold text-[hsl(350_55%_12%)]">مشاهده جام و تقویم</Link><span className="flex items-center gap-1.5 text-xs text-[hsl(42_45%_93%/.6)]"><CalendarDays size={14} /> {formatNumber(lobby?.featuredEvent?.daysLeft)} {t('home.days_left')} </span></div></div>
+          </section>
+          <QuickMatch dark onFeedback={(kind, message) => setFeedback({ kind, message })} />
+          <section className="reveal-3">
+            <SectionHeader dark eyebrow={t('home.spectate_eyebrow')} title={t('home.live_title')} />
+            {liveTables.length > 0 ? <div className="space-y-3">{liveTables.map((table) => (
+              <Link key={table.id} href={`/table/${table.id}`} data-testid={`card-live-table-${table.id}`} className={`${panel} flex items-center justify-between gap-3 p-3.5 transition-transform hover:-translate-y-0.5`}>
+                <div className={crest} />
+                <div className="relative flex min-w-0 items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[hsl(42_88%_62%/.12)] text-[hsl(42_88%_62%)]"><Eye size={17} /></div>
+                  <div className="min-w-0"><div className="truncate text-sm font-bold">{table.roomName}</div><div className="mt-1 truncate text-[10px] text-[hsl(42_45%_93%/.6)]">{table.playerNames.join(' · ')} {t('common.hand_dot')} {formatNumber(table.trick ?? 0)}</div></div>
+                </div>
+                <div className="relative text-left"><div className="text-[10px] font-bold text-[hsl(42_88%_62%)]">{t('home.watch')}</div><div className="text-[10px] text-[hsl(42_45%_93%/.6)]">{t('common.blue')} {formatNumber(table.teamScores?.blue ?? 0)} — {t('common.red')} {formatNumber(table.teamScores?.red ?? 0)}</div></div>
+              </Link>
+            ))}</div> : <div className="rounded-2xl border border-dashed border-[hsl(42_82%_58%/.35)] p-6 text-center text-xs text-[hsl(42_45%_93%/.6)]">{t('home.live_empty')}</div>}
+          </section>
+          <section className="reveal-3">
+            <SectionHeader dark eyebrow={t('home.rooms_eyebrow')} title={t('home.rooms_title')} action={<Link href="/rooms" data-testid="link-view-all-rooms" className="flex items-center gap-1 text-xs font-bold text-[hsl(42_88%_62%)]">{t('home.all_rooms')}<ArrowLeft size={14} /></Link>} />
+            <div className="space-y-3">{rooms.slice(0, 3).map((room) => <RoomRow dark key={room.id} room={room} onFeedback={(kind, message) => setFeedback({ kind, message })} />)}{!roomsQuery.isLoading && rooms.length === 0 && <EmptyState dark icon={LayoutGrid} title={t('home.rooms_empty_title')} detail={t('home.rooms_empty_detail')} href="/rooms" action={t('home.create_room')} />}{roomsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-[74px]" />)}</div>
+          </section>
         </div>
         <div className="space-y-7">
-          <Link href="/pass" data-testid="link-pass-home" className="reveal-3 flex items-center justify-between gap-3 rounded-2xl border border-[hsl(var(--primary)/.35)] bg-[hsl(var(--primary)/.06)] p-4 transition-transform hover:-translate-y-0.5">
-            <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]"><Gift size={19} /></div><div><div className="text-xs font-extrabold">{t('rewards.teaser_title')}</div><div className="mt-0.5 text-[10px] text-[hsl(var(--muted-foreground))]">{t('rewards.teaser_sub')}</div></div></div>
-            <ArrowLeft size={16} className="text-[hsl(var(--primary))]" />
+          <Link href="/pass" data-testid="link-pass-home" className="reveal-3 relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.35)] bg-[hsl(351_50%_11%)] p-4 text-[hsl(42_45%_93%)] transition-transform hover:-translate-y-0.5">
+            <div className={crest} /><div className={khatam} />
+            <div className="relative flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_88%_62%/.16)] text-[hsl(42_88%_62%)]"><Gift size={19} /></div><div><div className="text-xs font-extrabold">{t('rewards.teaser_title')}</div><div className="mt-0.5 text-[10px] text-[hsl(42_45%_93%/.6)]">{t('rewards.teaser_sub')}</div></div></div>
+            <ArrowLeft size={16} className="relative text-[hsl(42_88%_62%)]" />
           </Link>
-          <section className="reveal-4 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5"><SectionHeader eyebrow={t('common.this_week')} title={t('home.rank_title')} action={<Link href="/rankings" data-testid="link-view-rankings" className="text-xs font-bold text-[hsl(var(--accent))]">{t('home.view_all')}</Link>} /><div className="space-y-1">{rankings.slice(0, 4).map((entry, i) => <RankingRow key={`${entry.rank}-${entry.player}`} entry={entry} highlight={i === 0} />)}{rankingsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-12" />)}</div></section>
+          <section className="reveal-4 relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] bg-[hsl(351_50%_11%)] p-5 text-[hsl(42_45%_93%)]">
+            <div className={crest} /><div className={khatam} />{watermark(Trophy)}
+            <div className="relative"><SectionHeader dark eyebrow={t('common.this_week')} title={t('home.rank_title')} action={<Link href="/rankings" data-testid="link-view-rankings" className="text-xs font-bold text-[hsl(42_88%_62%)]">{t('home.view_all')}</Link>} /><div className="space-y-1">{rankings.slice(0, 4).map((entry, i) => <RankingRow dark key={`${entry.rank}-${entry.player}`} entry={entry} highlight={i === 0} />)}{rankingsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-12" />)}</div></div>
+          </section>
         </div>
       </div>
       {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
@@ -1009,7 +1060,7 @@ function Home() {
   );
 }
 
-function RoomRow({ room, onFeedback }: { room: any; onFeedback: (kind: 'success' | 'error', message: string) => void }) {
+function RoomRow({ room, onFeedback, dark = false }: { room: any; onFeedback: (kind: 'success' | 'error', message: string) => void; dark?: boolean }) {
   const t = useT();
   const { player } = useAuth();
   const myId = player?.id;
@@ -1044,14 +1095,17 @@ function RoomRow({ room, onFeedback }: { room: any; onFeedback: (kind: 'success'
   const doCloseRoom = () => closeRoom.mutate({ roomId: room.id }, { onSuccess: () => { setConfirmClose(false); qc.invalidateQueries({ queryKey: getListRoomsQueryKey() }); onFeedback('success', t('rooms.close_room')); }, onError: (error) => onFeedback('error', errorText(error)) });
   const doKick = (playerId: string) => kickMember.mutate({ roomId: room.id, data: { playerId } }, { onSuccess: (updated) => { updateRoom(updated); onFeedback('success', t('rooms.kick')); }, onError: (error) => onFeedback('error', errorText(error)) });
   const doTransferHost = (playerId: string) => transferHost.mutate({ roomId: room.id, data: { playerId } }, { onSuccess: (updated) => { updateRoom(updated); onFeedback('success', t('rooms.make_host')); }, onError: (error) => onFeedback('error', errorText(error)) });
+  const meta = dark ? 'text-[hsl(42_45%_93%/.6)]' : 'text-[hsl(var(--muted-foreground))]';
+  const ghost = dark ? 'border border-[hsl(42_82%_58%/.35)]' : 'border border-[hsl(var(--border))]';
   return (
-    <div data-testid={`card-room-${room.id}`} className="flex flex-col gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3.5 shadow-sm transition-transform hover:-translate-y-0.5">
+    <div data-testid={`card-room-${room.id}`} className={`flex flex-col gap-3 rounded-2xl border p-3.5 transition-transform hover:-translate-y-0.5 ${dark ? 'carpet-night relative overflow-hidden border-[hsl(42_82%_58%/.25)] text-[hsl(42_45%_93%)]' : 'border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-sm'}`}>
+      {dark && <><div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" /><div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.55)] to-transparent" /></>}
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[hsl(var(--muted))] text-[hsl(var(--accent))]"><Spade size={17} /></div>
+          <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${dark ? 'bg-[hsl(42_88%_62%/.12)] text-[hsl(42_88%_62%)]' : 'bg-[hsl(var(--muted))] text-[hsl(var(--accent))]'}`}><Spade size={17} /></div>
           <div className="min-w-0">
             <div className="truncate text-sm font-bold">{room.name}</div>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-[hsl(var(--muted-foreground))]">
+            <div className={`mt-1 flex flex-wrap items-center gap-2 text-[10px] ${meta}`}>
               <span>{room.mode === 'classic' ? t('room.mode_classic') : room.mode === 'shelem' ? t('room.mode_shelem') : room.mode}</span>
               <span className="h-1 w-1 rounded-full bg-[hsl(var(--border))]" />
               <span>{formatNumber(room.stake)} {t('room.entry_fee')}</span>
@@ -1069,12 +1123,12 @@ function RoomRow({ room, onFeedback }: { room: any; onFeedback: (kind: 'success'
         </div>
       </div>
       {expiringSoon && <div data-testid={`text-room-expiry-${room.id}`} className="rounded-lg bg-[hsl(var(--accent)/.08)] px-3 py-1.5 text-[10px] font-bold text-[hsl(var(--accent))]">⚠ {t('rooms.expiring_soon')}</div>}
-      {botFill && room.status !== 'در حال بازی' && <div data-testid={`banner-bot-fill-${room.id}`} className='flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[hsl(var(--primary)/.4)] bg-[hsl(var(--primary)/.08)] px-3 py-2.5'><div className='text-[11px] font-bold text-[hsl(var(--primary))]'>{t('room.bot_fill_question', { approvals: formatNumber(approvals), total: formatNumber(room.members?.length ?? 0) })}</div>{myVote !== undefined ? <div className='text-[10px] text-[hsl(var(--muted-foreground))]'>{t('room.awaiting_votes')}</div> : <div className='flex items-center gap-2'><button data-testid={`button-bot-approve-${room.id}`} onClick={() => castBotVote(true)} disabled={botVote.isPending} className='rounded-lg bg-[hsl(var(--primary))] px-3 py-1.5 text-[11px] font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50'>{t('common.approve')}</button><button data-testid={`button-bot-decline-${room.id}`} onClick={() => castBotVote(false)} disabled={botVote.isPending} className='rounded-lg border border-[hsl(var(--border))] px-3 py-1.5 text-[11px] font-bold text-[hsl(var(--muted-foreground))] disabled:opacity-50'>{t('common.reject')}</button></div>}</div>}
+      {botFill && room.status !== 'در حال بازی' && <div data-testid={`banner-bot-fill-${room.id}`} className='flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[hsl(var(--primary)/.4)] bg-[hsl(var(--primary)/.08)] px-3 py-2.5'><div className='text-[11px] font-bold text-[hsl(var(--primary))]'>{t('room.bot_fill_question', { approvals: formatNumber(approvals), total: formatNumber(room.members?.length ?? 0) })}</div>{myVote !== undefined ? <div className={`text-[10px] ${meta}`}>{t('room.awaiting_votes')}</div> : <div className='flex items-center gap-2'><button data-testid={`button-bot-approve-${room.id}`} onClick={() => castBotVote(true)} disabled={botVote.isPending} className='rounded-lg bg-[hsl(var(--primary))] px-3 py-1.5 text-[11px] font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50'>{t('common.approve')}</button><button data-testid={`button-bot-decline-${room.id}`} onClick={() => castBotVote(false)} disabled={botVote.isPending} className={`rounded-lg ${ghost} px-3 py-1.5 text-[11px] font-bold ${meta} disabled:opacity-50`}>{t('common.reject')}</button></div>}</div>}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[hsl(var(--border))] pt-3">
         <div className="flex -space-x-2 space-x-reverse">
           {(room.members ?? []).map((item: any) => (
             <div key={item.playerId} className="group relative">
-              <div title={`${item.displayName}${item.ready ? t('common.ready_dot') : ''}`} className={`flex h-7 w-7 items-center justify-center rounded-full border-2 border-[hsl(var(--card))] text-[9px] font-extrabold ${item.ready ? 'bg-emerald-100 text-emerald-700' : 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]'}`}>{item.displayName.slice(0, 1)}</div>
+              <div title={`${item.displayName}${item.ready ? t('common.ready_dot') : ''}`} className={`flex h-7 w-7 items-center justify-center rounded-full border-2 text-[9px] font-extrabold ${dark ? 'border-[hsl(350_44%_10%)]' : 'border-[hsl(var(--card))]'} ${item.ready ? (dark ? 'bg-emerald-400/10 text-emerald-300' : 'bg-emerald-100 text-emerald-700') : (dark ? 'bg-[hsl(351_60%_8%/.65)] text-[hsl(42_45%_93%/.7)]' : 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]')}`}>{item.displayName.slice(0, 1)}</div>
               {item.playerId === room.hostPlayerId && <div title={t('rooms.host_tag')} className="absolute -right-1 -top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[hsl(var(--accent))] text-white"><Crown size={9} /></div>}
               {isHost && waiting && item.playerId !== myId && (
                 <div className="absolute -bottom-1 left-1/2 z-10 hidden -translate-x-1/2 gap-0.5 group-hover:flex">
@@ -1087,17 +1141,17 @@ function RoomRow({ room, onFeedback }: { room: any; onFeedback: (kind: 'success'
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {!member && <button data-testid={`button-join-room-${room.id}`} onClick={handleJoin} disabled={join.isPending || room.players >= room.maxPlayers || room.status === 'در حال بازی'} className="rounded-xl bg-[hsl(var(--primary))] px-3 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-45">{join.isPending ? '...' : t('room.join')}</button>}
-          {member && isFriendsRoom && waiting && <button data-testid={`button-share-room-${room.id}`} onClick={() => setShareOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-[hsl(var(--border))] px-3 py-2 text-xs font-bold text-[hsl(var(--muted-foreground))]"><Share2 size={13} />{t('rooms.share_room')}</button>}
+          {member && isFriendsRoom && waiting && <button data-testid={`button-share-room-${room.id}`} onClick={() => setShareOpen(true)} className={`inline-flex items-center gap-1.5 rounded-xl ${ghost} px-3 py-2 text-xs font-bold ${meta}`}><Share2 size={13} />{t('rooms.share_room')}</button>}
           {member && isHost && waiting && (confirmClose
             ? <span className="inline-flex items-center gap-1.5">
                 <button data-testid={`button-confirm-close-room-${room.id}`} onClick={doCloseRoom} disabled={closeRoom.isPending} className="rounded-xl bg-destructive px-3 py-2 text-xs font-extrabold text-white disabled:opacity-50">{closeRoom.isPending ? '...' : t('rooms.close_do')}</button>
-                <button data-testid={`button-cancel-close-room-${room.id}`} onClick={() => setConfirmClose(false)} className="rounded-xl border border-[hsl(var(--border))] px-3 py-2 text-xs font-bold text-[hsl(var(--muted-foreground))]">{t('rooms.cancel')}</button>
+                <button data-testid={`button-cancel-close-room-${room.id}`} onClick={() => setConfirmClose(false)} className={`rounded-xl ${ghost} px-3 py-2 text-xs font-bold ${meta}`}>{t('rooms.cancel')}</button>
               </span>
             : <button data-testid={`button-close-room-${room.id}`} onClick={() => setConfirmClose(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-[hsl(var(--accent)/.4)] px-3 py-2 text-xs font-bold text-[hsl(var(--accent))]"><X size={13} />{t('rooms.close_room')}</button>)}
           {member && room.status !== 'در حال بازی' && <>
-            <button data-testid={`button-ready-room-${room.id}`} onClick={toggleReady} disabled={ready.isPending} className={`rounded-xl px-3 py-2 text-xs font-extrabold ${member.ready ? 'border border-emerald-200 bg-emerald-50 text-emerald-700' : 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]'}`}>{ready.isPending ? '...' : member.ready ? t('room.cancel_ready') : t('common.im_ready')}</button>
+            <button data-testid={`button-ready-room-${room.id}`} onClick={toggleReady} disabled={ready.isPending} className={`rounded-xl px-3 py-2 text-xs font-extrabold ${member.ready ? (dark ? 'border border-emerald-400/40 bg-emerald-400/10 text-emerald-300' : 'border border-emerald-200 bg-emerald-50 text-emerald-700') : 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]'}`}>{ready.isPending ? '...' : member.ready ? t('room.cancel_ready') : t('common.im_ready')}</button>
             {member.playerId === room.hostPlayerId && <button data-testid={`button-start-room-${room.id}`} onClick={startRoom} disabled={start.isPending || !allReady} className="rounded-xl border border-[hsl(var(--accent)/.4)] px-3 py-2 text-xs font-extrabold text-[hsl(var(--accent))] disabled:opacity-40">{start.isPending ? '...' : t('room.start')}</button>}
-            <button data-testid={`button-leave-room-${room.id}`} onClick={leaveRoom} disabled={leave.isPending} className="rounded-xl border border-[hsl(var(--border))] px-3 py-2 text-xs font-bold text-[hsl(var(--muted-foreground))]">{t('room.leave')}</button>
+            <button data-testid={`button-leave-room-${room.id}`} onClick={leaveRoom} disabled={leave.isPending} className={`rounded-xl ${ghost} px-3 py-2 text-xs font-bold ${meta}`}>{t('room.leave')}</button>
           </>}
           {member && room.status === 'در حال بازی' && <Link href={`/table/${room.id}`} className="rounded-xl bg-[hsl(var(--primary))] px-3 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))]">{t('qm.enter_table')}</Link>}
         </div>
@@ -1107,8 +1161,8 @@ function RoomRow({ room, onFeedback }: { room: any; onFeedback: (kind: 'success'
   );
 }
 
-function EmptyState({ icon: Icon, title, detail, href, action }: { icon: typeof LayoutGrid; title: string; detail: string; href: string; action: string }) {
-  return <div className="flex flex-col items-center rounded-2xl border border-dashed border-[hsl(var(--border))] p-8 text-center"><Icon size={24} className="mb-3 text-[hsl(var(--muted-foreground))]" /><div className="text-sm font-bold">{title}</div><div className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{detail}</div><Link href={href} data-testid={`link-empty-${action}`} className="mt-4 text-xs font-bold text-[hsl(var(--accent))]">{action}</Link></div>;
+function EmptyState({ icon: Icon, title, detail, href, action, dark = false }: { icon: typeof LayoutGrid; title: string; detail: string; href: string; action: string; dark?: boolean }) {
+  return <div className={`flex flex-col items-center rounded-2xl border border-dashed p-8 text-center ${dark ? 'border-[hsl(42_82%_58%/.35)] text-[hsl(42_45%_93%)]' : 'border-[hsl(var(--border))]'}`}><Icon size={24} className={`mb-3 ${dark ? 'text-[hsl(42_88%_62%)]' : 'text-[hsl(var(--muted-foreground))]'}`} /><div className="text-sm font-bold">{title}</div><div className={`mt-1 text-xs ${dark ? 'text-[hsl(42_45%_93%/.6)]' : 'text-[hsl(var(--muted-foreground))]'}`}>{detail}</div><Link href={href} data-testid={`link-empty-${action}`} className={`mt-4 text-xs font-bold ${dark ? 'text-[hsl(42_88%_62%)]' : 'text-[hsl(var(--accent))]'}`}>{action}</Link></div>;
 }
 
 function PrivateRoomInviteModal({ roomId, roomName, onClose, onFeedback }: { roomId: string; roomName: string; onClose: () => void; onFeedback: (kind: 'success' | 'error', message: string) => void }) {
@@ -1541,9 +1595,10 @@ function TrendChip({ trend }: { trend: string }) {
   return <span className="flex items-center gap-0.5 rounded-md bg-[hsl(var(--accent)/.15)] px-1.5 py-0.5 text-[9px] font-extrabold text-[hsl(var(--accent))]"><Sparkles size={10} /> تازه‌وارد</span>;
 }
 
-function RankingRow({ entry, highlight = false, period = 'all' }: { entry: any; highlight?: boolean; period?: LadderPeriodKey }) {
+function RankingRow({ entry, highlight = false, period = 'all', dark = false }: { entry: any; highlight?: boolean; period?: LadderPeriodKey; dark?: boolean }) {
   const winsLabel = period === 'all' ? formatNumber(entry.wins) : formatNumber(entry.periodWins ?? entry.wins);
-  return <div data-testid={`row-ranking-${entry.rank}`} className={`flex items-center gap-3 rounded-xl px-2 py-2.5 ${highlight ? 'bg-[hsl(var(--primary)/.11)]' : ''}`}><div className={`w-5 text-center text-xs font-extrabold ${entry.rank <= 3 ? 'text-[hsl(var(--primary))]' : 'text-[hsl(var(--muted-foreground))]'}`}>{formatNumber(entry.rank)}</div><Avatar name={entry.player} size="sm" /><div className="min-w-0 flex-1"><div className="flex items-center gap-2"><div className="truncate text-xs font-bold">{entry.player}</div><TrendChip trend={entry.trend} /></div><div className="truncate text-[10px] text-[hsl(var(--muted-foreground))]">{entry.title}</div></div><div className="text-left"><div className="text-xs font-extrabold">{winsLabel} برد</div><div className="text-[10px] text-[hsl(var(--muted-foreground))]">{formatNumber(entry.rating)} امتیاز</div></div></div>;
+  const soft = dark ? 'text-[hsl(42_45%_93%/.6)]' : 'text-[hsl(var(--muted-foreground))]';
+  return <div data-testid={`row-ranking-${entry.rank}`} className={`flex items-center gap-3 rounded-xl px-2 py-2.5 ${highlight ? (dark ? 'bg-[hsl(42_88%_62%/.14)]' : 'bg-[hsl(var(--primary)/.11)]') : ''}`}><div className={`w-5 text-center text-xs font-extrabold ${entry.rank <= 3 ? (dark ? 'text-[hsl(42_88%_62%)]' : 'text-[hsl(var(--primary))]') : soft}`}>{formatNumber(entry.rank)}</div><Avatar name={entry.player} size="sm" /><div className="min-w-0 flex-1"><div className="flex items-center gap-2"><div className="truncate text-xs font-bold">{entry.player}</div><TrendChip trend={entry.trend} /></div><div className={`truncate text-[10px] ${soft}`}>{entry.title}</div></div><div className="text-left"><div className="text-xs font-extrabold">{winsLabel} برد</div><div className={`text-[10px] ${soft}`}>{formatNumber(entry.rating)} امتیاز</div></div></div>;
 }
 
 /** Top-3 podium — the hero moment of the ladder (spec §2). */
