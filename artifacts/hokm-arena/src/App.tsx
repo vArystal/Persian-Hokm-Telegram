@@ -5,42 +5,126 @@ import { sfx } from './sfx';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Link, Route, Switch, useLocation, useParams, Router as WouterRouter } from 'wouter';
 import {
-  Accessibility, ArrowLeft, ArrowRight, ArrowUpLeft, BarChart3, CalendarDays, Check, ChevronDown, ChevronRight, ChevronUp, Clock3, UserPlus,
-  Coins, Copy, Dices, Gift, Handshake, Share2, Crown, Eye, Flag, Gem, LayoutGrid, Medal,
-  Coffee, Flame,
-  MessageCircle, Minus, MoreHorizontal, Play, Plus, RefreshCw, Search, Settings, ShieldAlert, ShieldCheck, Lock, Globe, KeyRound, UserMinus, TrendingDown,
-  Download, Trash2,
-  Spade, Sparkles, Star, Swords, Target, TrendingUp, Trophy, Users, X, Zap,
+  Accessibility,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpLeft,
+  BarChart3,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Clock3,
+  UserPlus,
+  Coins,
+  Copy,
+  Dices,
+  Gift,
+  Handshake,
+  Share2,
+  Crown,
+  Eye,
+  Flag,
+  Gem,
+  Medal,
+  Coffee,
+  Flame,
+  MessageCircle,
+  Minus,
+  Play,
+  Plus,
+  RefreshCw,
+  Settings,
+  ShieldAlert,
+  ShieldCheck,
+  Lock,
+  TrendingDown,
+  Download,
+  Trash2,
+  Sparkles,
+  Star,
+  Swords,
+  Target,
+  TrendingUp,
+  Trophy,
+  Users,
+  X,
+  Zap,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import {
-  getGetDailyRewardQueryKey, getGetLobbySummaryQueryKey, getGetMyProfileQueryKey,
-  getGetRoomQueryKey, getGetShopCatalogQueryKey, getGetTableStateQueryKey, getListRankingsQueryKey, getListRoomsQueryKey,
-  useClaimDailyReward, useCreateRoom, useGetDailyReward, useGetLobbySummary,
-  useGetMyProfile, useGetRoom, useGetShopCatalog, useGetTableState, useJoinRoom, useListRankings, useListRooms,
+  getGetDailyRewardQueryKey,
+  getGetMyProfileQueryKey,
+  getGetShopCatalogQueryKey,
+  getGetTableStateQueryKey,
+  useClaimDailyReward,
+  useGetDailyReward,
+  useGetMyProfile,
+  useGetShopCatalog,
+  useGetTableState,
+  useListRankings,
   useUpdateMyProfile,
-  useGetMyInventory, useEquipItem, getGetMyInventoryQueryKey,
-  useLeaveRoom, usePlayCard, usePurchaseShopItem, useRematchTable, useSetRoomReady, useStartRoom, useVoteRoomBotFill,
+  useGetMyInventory,
+  useEquipItem,
+  getGetMyInventoryQueryKey,
+  usePlayCard,
+  usePurchaseShopItem,
+  useRematchTable,
   useChooseTrump,
   usePlaceBid,
-  useGetQuickMatchStatus, useJoinQuickMatch, useLeaveQuickMatch, usePlayQuickMatchWithBots, useListLiveTables, useSendTableChat,
-  getGetQuickMatchStatusQueryKey,
-  useListMyMatchHistory, useListMyAchievements, useListDailyMissions, useClaimDailyMission,
-  useListMyNotifications, useMarkAllNotificationsRead, useListMyFriends, useAddFriend, useRemoveFriend,
-  useListMyTransactions, useListWeeklyMissions, useClaimWeeklyMission, useGetCurrentSeason,
-  useGetWeeklyTournament, useJoinWeeklyTournament, useListClans, useCreateClan, useJoinClan, useLeaveClan,
-  useGetMatchReplay, usePurchaseWithStars, useGetLadderRewards, useCreatePurchaseRequest, useListMyPurchaseRequests, useCancelMyPurchaseRequest, useListAllPurchaseRequests, useTransitionPurchaseRequest, getListMyPurchaseRequestsQueryKey, getListAllPurchaseRequestsQueryKey, getListClansQueryKey, getListMyTransactionsQueryKey,
+  useSendTableChat,
+  useListMyMatchHistory,
+  useListMyAchievements,
+  useListDailyMissions,
+  useClaimDailyMission,
+  useListMyFriends,
+  useAddFriend,
+  useRemoveFriend,
+  useListMyTransactions,
+  useListWeeklyMissions,
+  useClaimWeeklyMission,
+  useGetWeeklyTournament,
+  useJoinWeeklyTournament,
+  useListClans,
+  useCreateClan,
+  useJoinClan,
+  useLeaveClan,
+  useGetMatchReplay,
+  usePurchaseWithStars,
+  useGetLadderRewards,
+  useCreatePurchaseRequest,
+  useListMyPurchaseRequests,
+  useCancelMyPurchaseRequest,
+  useListAllPurchaseRequests,
+  useTransitionPurchaseRequest,
+  getListMyPurchaseRequestsQueryKey,
+  getListAllPurchaseRequestsQueryKey,
+  getListClansQueryKey,
   getGetWeeklyTournamentQueryKey,
   getListMyNotificationsQueryKey,
-  useGetWheelState, useSpinWheel, getGetWheelStateQueryKey,
-  useGetSeasonPass, useClaimSeasonPassTier, useSubscribeVip, usePurchaseSeasonPassPremium,
+  useGetWheelState,
+  useSpinWheel,
+  getGetWheelStateQueryKey,
+  useGetSeasonPass,
+  useClaimSeasonPassTier,
+  useSubscribeVip,
+  usePurchaseSeasonPassPremium,
   getGetSeasonPassQueryKey,
-  useGetReferralState, useRedeemReferralCode, getGetReferralStateQueryKey,
-  useGetMyPartnership, useInvitePartner, useAcceptPartnerInvitation, useDeclinePartnerInvitation,
-  useDissolvePartnership, useListPartnerRankings, getGetMyPartnershipQueryKey, getListPartnerRankingsQueryKey,
-  useDeleteMyAccount, exportMyData,
-  useJoinRoomByCode, useJoinRoomByToken, useGetRoomInvite, useCloseRoom, useTransferRoomHost, useKickRoomMember,
-  setBaseUrl, setAuthTokenGetter,
+  useGetReferralState,
+  useRedeemReferralCode,
+  getGetReferralStateQueryKey,
+  useGetMyPartnership,
+  useInvitePartner,
+  useAcceptPartnerInvitation,
+  useDeclinePartnerInvitation,
+  useDissolvePartnership,
+  useListPartnerRankings,
+  getGetMyPartnershipQueryKey,
+  getListPartnerRankingsQueryKey,
+  useDeleteMyAccount,
+  exportMyData,
+  setBaseUrl,
+  setAuthTokenGetter,
 } from '@workspace/api-client-react';
 import { AuthProvider, readStoredToken, useAuth } from '@/auth';
 import { WelcomeFlow } from '@/welcome';
@@ -49,9 +133,9 @@ import { LocaleProvider, useT } from '@/i18n';
 import { AccessibilitySettingsProvider, SUIT_SYMBOLS, useAccessibilitySettings, useUpdateAccessibilitySettings } from '@/settings';
 import { Switch as UiSwitch } from '@/components/ui/switch';
 import { ErrorBoundary } from '@/components/error-boundary';
+import NotFound from '@/pages/not-found';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import NotFound from '@/pages/not-found';
 import { AnimatedNumber } from './components/AnimatedNumber';
 import { Pips } from './components/Pips';
 import { ErrorBanner } from './components/ErrorBanner';
@@ -62,191 +146,18 @@ import { Shell } from './components/Shell';
 import { SectionHeader } from './components/SectionHeader';
 import { errorText, formatNumber } from './lib/format';
 import {
-  HERO_MOTES, LADDER_PERIODS, LadderPeriodKey, EQUIP_SLOT_BY_CATEGORY, EQUIPPABLE_CATEGORIES,
-  TABLE_PROP_NAMES, SHOP_SECTION_TABS, REQUEST_STATE_LABELS, SETUP_MODES, SetupMode,
+  apiBaseUrl, LADDER_PERIODS, LadderPeriodKey, EQUIP_SLOT_BY_CATEGORY, EQUIPPABLE_CATEGORIES,
+  TABLE_PROP_NAMES, SHOP_SECTION_TABS, REQUEST_STATE_LABELS,
 } from './constants';
 import './index.css';
+import { Home } from './screens/Home';
+import { PlayPage } from './screens/PlayPage';
+import { Rooms, DeepLinkHandler } from './screens/Rooms';
+
 
 const queryClient = new QueryClient();
-const apiBaseUrl = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') ?? '';
 setBaseUrl(apiBaseUrl || null);
 setAuthTokenGetter(() => readStoredToken());
-
-type QuickMatchShape = {
-  ranked: boolean;
-  inQueue: boolean;
-  playersInQueue: number;
-  playersNeeded: number;
-  position: number | null;
-  roomId: string | null;
-  joinedAt: string | null;
-};
-
-function QuickMatch({ onFeedback, variant = 'full', autoJoin = false, dark = false }: { onFeedback: (kind: 'success' | 'error', message: string) => void; variant?: 'full' | 'casual' | 'ranked'; autoJoin?: boolean; dark?: boolean }) {
-  const t = useT();
-  const [, setLocation] = useLocation();
-  const queryClient = useQueryClient();
-  const statusQuery = useGetQuickMatchStatus({ query: { queryKey: getGetQuickMatchStatusQueryKey(), refetchInterval: 10000 } as any });
-  const join = useJoinQuickMatch();
-  const leave = useLeaveQuickMatch();
-  const playWithBots = usePlayQuickMatchWithBots();
-  const navigatingToMatch = useRef(false);
-  const [ranked, setRanked] = useState(variant === 'ranked');
-  const [live, setLive] = useState<QuickMatchShape | undefined>();
-  const status: QuickMatchShape | undefined = live ?? statusQuery.data;
-  // The five seconds start when this page receives the queue entry. Using a
-  // local monotonic wait avoids relying on the phone's clock matching the server.
-  const [queueReceipt, setQueueReceipt] = useState<{ joinedAt: string; at: number } | null>(null);
-  const [queueClock, setQueueClock] = useState(performance.now());
-  useEffect(() => {
-    setQueueReceipt(status?.inQueue && status.joinedAt && !status.ranked
-      ? { joinedAt: status.joinedAt, at: performance.now() } : null);
-  }, [status?.inQueue, status?.joinedAt, status?.ranked]);
-  useEffect(() => {
-    if (!status?.inQueue || status.ranked) return;
-    const tick = setInterval(() => setQueueClock(performance.now()), 250);
-    return () => clearInterval(tick);
-  }, [status?.inQueue, status?.ranked]);
-  const showBotOffer = !!status?.inQueue && !status.ranked
-    && queueReceipt?.joinedAt === status.joinedAt && queueClock - queueReceipt.at >= 5000;
-
-  const applyStatus = (next: QuickMatchShape) => {
-    setLive(next);
-    queryClient.setQueryData(getGetQuickMatchStatusQueryKey(), next);
-  };
-
-  const enterMatch = (next: QuickMatchShape) => {
-    if (!next.roomId || navigatingToMatch.current) return;
-    navigatingToMatch.current = true;
-    const roomId = next.roomId;
-    leave.mutate(undefined, {
-      onSuccess: () => queryClient.setQueryData(getGetQuickMatchStatusQueryKey(), { ...next, roomId: null }),
-      onSettled: () => setLocation(`/table/${roomId}`),
-    });
-  };
-
-  useEffect(() => {
-    const token = readStoredToken();
-    const query = token ? `?access_token=${encodeURIComponent(token)}` : '';
-    const source = new EventSource(`${apiBaseUrl}/api/quick-match/events${query}`);
-    source.addEventListener('quick-match', (event) => {
-      const next = JSON.parse((event as MessageEvent).data) as QuickMatchShape;
-      applyStatus(next);
-      if (!next.inQueue && next.roomId) {
-        source.close();
-        enterMatch(next);
-      }
-    });
-    return () => source.close();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const doJoin = () => join.mutate({ data: { ranked } }, {
-    onSuccess: (next) => { applyStatus(next); onFeedback('success', ranked ? t('qm.joined_ranked') : t('qm.joined')); },
-    onError: (error) => onFeedback('error', errorText(error)),
-  });
-  const doPlayWithBots = () => playWithBots.mutate(undefined, {
-    onSuccess: (next) => { applyStatus(next); enterMatch(next); },
-    onError: (error) => onFeedback('error', errorText(error)),
-  });
-  // The Play-page "Find game" action starts matchmaking itself. Do not
-  // require a second tap on the nested queue panel, or a second join on remount.
-  const autoJoinAttempted = useRef(false);
-  useEffect(() => {
-    if (!autoJoin || !statusQuery.isSuccess || autoJoinAttempted.current) return;
-    autoJoinAttempted.current = true;
-    if (!statusQuery.data?.inQueue && !statusQuery.data?.roomId) doJoin();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoJoin, statusQuery.isSuccess]);
-  const doLeave = () => leave.mutate(undefined, {
-    onSuccess: (next) => applyStatus(next),
-    onError: (error) => onFeedback('error', errorText(error)),
-  });
-
-  const matched = !status?.inQueue && !!status?.roomId;
-  const mutedText = dark ? 'text-[hsl(42_45%_93%/.6)]' : 'text-[hsl(var(--muted-foreground))]';
-  const mutedBg = dark ? 'bg-[hsl(351_60%_8%/.65)]' : 'bg-[hsl(var(--muted))]';
-  const goldTile = dark ? 'bg-[hsl(42_88%_62%/.12)] text-[hsl(42_88%_62%)]' : 'bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]';
-  const ghostBtn = dark ? 'border border-[hsl(42_82%_58%/.35)]' : 'border border-[hsl(var(--border))]';
-  return (
-    <section data-testid="panel-quick-match" className={`reveal-2 ${dark ? 'carpet-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)]' : 'rounded-2xl border border-[hsl(var(--primary)/.4)] bg-[hsl(var(--card))] p-5 shadow-lg shadow-[hsl(var(--primary)/.08)]'}`}>
-      {dark && <><div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" /><div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" /><div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Zap size={110} strokeWidth={1} /></div></>}
-      <div className="relative mb-4 flex items-start justify-between">
-        <div>
-          <div className={`mb-1 text-[10px] font-extrabold tracking-[.18em] ${dark ? 'text-[hsl(42_88%_62%)]' : 'text-[hsl(var(--accent))]'}`}>{t('qm.quick_entry')}</div>
-          <h2 className="font-display text-2xl">{t('qm.title')}</h2>
-        </div>
-        <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${goldTile}`}><Zap size={20} /></div>
-      </div>
-      {status?.inQueue ? (
-        <div className="space-y-3">
-          <div className={`flex items-center justify-between rounded-xl ${mutedBg} px-3 py-2.5 text-xs font-bold`}>
-            <span data-testid="text-quick-match-position">{t('qm.queue_pos')} {formatNumber(status.position ?? 0)}</span>
-            <span className={`flex items-center gap-1.5 ${mutedText}`}><span className="pulse-dot h-2 w-2 rounded-full bg-[hsl(var(--primary))]" />{t('qm.searching')}</span>
-          </div>
-          <div className={`h-2 overflow-hidden rounded-full ${mutedBg}`}><div className="h-full rounded-full bg-[hsl(var(--primary))] transition-all" style={{ width: `${Math.min(100, ((status.playersInQueue ?? 0) / (status.playersNeeded ?? 4)) * 100)}%` }} /></div>
-          <div className={`text-[10px] ${mutedText}`}>{formatNumber(status.playersInQueue ?? 0)} {t('common.of')} {formatNumber(status.playersNeeded ?? 4)} {t('qm.queue_ready')} </div>
-          {showBotOffer && <div data-testid="quick-bot-offer" role="status" className="rounded-xl border border-[hsl(var(--primary)/.35)] bg-[hsl(var(--primary)/.08)] p-3">
-            <p className="mb-2 text-xs font-bold">{t('qm.bot_offer')}</p>
-            <button data-testid="button-quick-match-play-bots" onClick={doPlayWithBots} disabled={playWithBots.isPending} className="w-full rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50">{t('qm.bot_start')}</button>
-          </div>}
-          <button data-testid="button-quick-match-leave" onClick={doLeave} disabled={leave.isPending} className={`w-full rounded-xl ${ghostBtn} px-4 py-2.5 text-xs font-bold ${mutedText} disabled:opacity-50`}>{t('qm.leave')}</button>
-        </div>
-      ) : matched ? (
-        <div className="space-y-3">
-          <div className="rounded-xl bg-[hsl(var(--primary)/.12)] px-3 py-2.5 text-xs font-bold text-[hsl(var(--primary))]">{t('qm.found')}</div>
-          <Link href={`/table/${status?.roomId}`} data-testid="link-quick-match-table" className="block rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-center text-xs font-extrabold text-[hsl(var(--primary-foreground))]">{t('qm.enter_table')}</Link>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          <p className={`text-xs leading-6 ${mutedText}`}>{t('qm.desc')}</p>
-          <label className={`flex cursor-pointer items-center justify-between rounded-xl ${mutedBg} px-3 py-2.5 text-xs font-bold`}>
-            <span className={"flex items-center gap-2 " + (variant === 'full' ? '' : 'hidden')}><Swords size={14} className="text-[hsl(var(--primary))]" />{t('qm.ranked_full')}</span>
-            <span
-              data-testid="toggle-ranked"
-              role="switch"
-              aria-checked={ranked}
-              onClick={() => setRanked((value) => !value)}
-              className={"relative h-5 w-9 rounded-full transition-colors " + (variant === 'full' ? '' : 'hidden ') + (ranked ? "bg-[hsl(var(--primary))]" : dark ? "bg-[hsl(42_82%_58%/.25)]" : "bg-[hsl(var(--border))]")}
-            >
-              <span className={"absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all " + (ranked ? "right-0.5" : "right-4.5")} />
-            </span>
-          </label>
-          <button data-testid="button-quick-match-join" onClick={doJoin} disabled={join.isPending} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50"><Zap size={14} /> {join.isPending ? t('common.connecting') : t('qm.join_label')}</button>
-        </div>
-      )}
-    </section>
-  );
-}
-
-function SeasonBanner() {
-  const t = useT();
-  const seasonQuery = useGetCurrentSeason();
-  const season = seasonQuery.data;
-  if (seasonQuery.isLoading || !season) return null;
-  return (
-    <div data-testid="panel-season" className="reveal carpet-night relative mb-7 flex flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-4 text-[hsl(42_45%_93%)] sm:flex-row sm:items-center">
-      <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
-      <div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Trophy size={110} strokeWidth={1} /></div>
-      <div className="relative flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_88%_62%/.12)] text-[hsl(42_88%_62%)]"><Trophy size={19} /></div>
-        <div>
-          <div className="text-[10px] font-extrabold tracking-[.18em] text-[hsl(42_88%_62%)]">{t('season.eyebrow')}</div>
-          <div className="text-sm font-extrabold">{season.title} {t('season.note')} </div>
-        </div>
-      </div>
-      {season.eventTitle && (
-        <div className="relative flex items-center gap-2 rounded-xl bg-[hsl(42_88%_62%/.12)] px-3 py-2 text-xs font-extrabold text-[hsl(42_88%_62%)]">
-          <Star size={14} /> {season.eventTitle}
-        </div>
-      )}
-    </div>
-  );
-}
-
-
-// --- Phase 19: lucky wheel & referral ------------------------------------------------
 
 function WheelCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {
   const t = useT();
@@ -865,448 +776,6 @@ function ReferralCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', 
         )}
       </div>
     </section>
-  );
-}
-
-function Home() {
-  const t = useT();
-  const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
-  const profileQuery = useGetMyProfile();
-  const lobbyQuery = useGetLobbySummary();
-  const roomsQuery = useListRooms();
-  const rankingsQuery = useListRankings();
-  const liveTablesQuery = useListLiveTables();
-  const profile = profileQuery.data;
-  const lobby = lobbyQuery.data;
-  const rooms = roomsQuery.data ?? [];
-  const rankings = rankingsQuery.data ?? [];
-  const liveTables = liveTablesQuery.data ?? [];
-  // Main carpet identity: pinned dark panels (never theme tokens on the dark felt).
-  const panel = 'carpet-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)]';
-  const crest = 'pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent';
-  const khatam = 'pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]';
-  const watermark = (Icon: any) => <div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Icon size={110} strokeWidth={1} /></div>;
-  const stats = [
-    { label: t('home.stat_online'), value: lobby?.onlinePlayers, icon: Users },
-    { label: t('home.stat_live'), value: lobby?.liveTables, icon: Spade },
-    { label: t('home.stat_open_rooms'), value: lobby?.openRooms, icon: LayoutGrid },
-    { label: t('qm.quick_entry'), value: lobby?.quickMatchSeconds ? t('common.seconds_value', { v: lobby.quickMatchSeconds }) : undefined, icon: Zap },
-  ];
-  return (
-    <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}>
-      {/* Full-bleed carpet hero (margins exactly cancel the Shell's px-5 py-7 / sm:px-8 / lg:px-10) */}
-      <div className="reveal carpet-night carpet-vignette relative -mx-5 -mt-7 mb-8 overflow-hidden px-6 pb-14 pt-12 text-center sm:-mx-8 lg:-mx-10">
-        <div className="play-aura absolute inset-0" />
-        <div className="medallion absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          {HERO_MOTES.map((m, i) => (
-            <span key={i} className="carpet-mote" style={{ left: m.l, width: m.w, height: m.w, opacity: m.o, animationDuration: `${m.d}s`, animationDelay: `${-i * 1.7}s` }} />
-          ))}
-        </div>
-        <div className="relative">
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[hsl(42_82%_58%/.35)] bg-[hsl(351_60%_8%/.6)] px-3.5 py-1.5 text-[10px] font-extrabold tracking-[.14em] text-[hsl(42_88%_62%)]"><span className="pulse-dot h-2 w-2 rounded-full bg-[hsl(42_88%_62%)]" />{t('home.live_badge')}</div>
-          <h1 data-testid="text-greeting" className="font-display text-4xl leading-[1.25] text-[hsl(42_45%_93%)] sm:text-5xl">{t('home.welcome_prefix')} {profile?.displayName?.split(' ')[0] ?? t('common.friend')}.</h1>
-          <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-[hsl(42_45%_93%/.62)]">{t('home.hero_sub')}</p>
-          <Link href="/rooms" data-testid="link-start-playing" className="btn-shine mt-7 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-6 py-3 text-sm font-extrabold text-[hsl(350_55%_12%)] shadow-[0_14px_34px_-8px_hsl(42_80%_50%/.55)] transition-transform hover:-translate-y-0.5 active:scale-95"><Zap size={17} />{t('home.start_playing')}<ArrowLeft size={16} /></Link>
-        </div>
-      </div>
-      <SeasonBanner />
-      <div className="reveal-2 mb-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {stats.map(({ label, value, icon: Icon }) => (
-          <div key={label} className={`${panel} p-4`}>
-            <div className={crest} /><div className={khatam} />
-            <div className="relative mb-3 flex items-center justify-between"><span className="text-[11px] font-semibold text-[hsl(42_45%_93%/.6)]">{label}</span><Icon size={17} className="text-[hsl(42_88%_62%)]" /></div>
-            <div data-testid={`stat-${label}`} className="relative text-2xl font-extrabold text-[hsl(42_45%_93%)]">{value === undefined ? <Skeleton className="h-7 w-16" /> : formatNumber(value as number)}</div>
-          </div>
-        ))}
-      </div>
-      <div className="grid gap-7 xl:grid-cols-[1.45fr_1fr]">
-        <div className="space-y-7">
-          <section className="reveal-2 relative overflow-hidden rounded-[26px] border border-[hsl(42_82%_58%/.3)] bg-[hsl(351_50%_11%)] p-6 text-[hsl(42_45%_93%)] sm:p-8">
-            <div className={crest} /><div className={khatam} />{watermark(Crown)}
-            <div className="relative max-w-xl"><div className="mb-7 flex items-center gap-2 text-xs font-bold text-[hsl(42_88%_62%)]"><Sparkles size={15} />{t('home.event_eyebrow')}</div><h2 data-testid="text-featured-event" className="foil-text font-display text-3xl leading-tight sm:text-4xl">{lobby?.featuredEvent?.title ?? 'جام جشن‌های ایرانی'}</h2><p className="mt-3 max-w-md text-sm leading-7 text-[hsl(42_45%_93%/.65)]">{lobby?.featuredEvent?.subtitle ?? t('home.event_desc')}</p><div className="mt-7 flex flex-wrap items-center gap-3"><Link href="/rankings#iran-tournaments" data-testid="button-join-event" className="btn-shine rounded-xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-4 py-2.5 text-xs font-extrabold text-[hsl(350_55%_12%)]">مشاهده جام و تقویم</Link><span className="flex items-center gap-1.5 text-xs text-[hsl(42_45%_93%/.6)]"><CalendarDays size={14} /> {formatNumber(lobby?.featuredEvent?.daysLeft)} {t('home.days_left')} </span></div></div>
-          </section>
-          <QuickMatch dark onFeedback={(kind, message) => setFeedback({ kind, message })} />
-          <section className="reveal-3">
-            <SectionHeader dark eyebrow={t('home.spectate_eyebrow')} title={t('home.live_title')} />
-            {liveTables.length > 0 ? <div className="space-y-3">{liveTables.map((table) => (
-              <Link key={table.id} href={`/table/${table.id}`} data-testid={`card-live-table-${table.id}`} className={`${panel} flex items-center justify-between gap-3 p-3.5 transition-transform hover:-translate-y-0.5`}>
-                <div className={crest} />
-                <div className="relative flex min-w-0 items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[hsl(42_88%_62%/.12)] text-[hsl(42_88%_62%)]"><Eye size={17} /></div>
-                  <div className="min-w-0"><div className="truncate text-sm font-bold">{table.roomName}</div><div className="mt-1 truncate text-[10px] text-[hsl(42_45%_93%/.6)]">{table.playerNames.join(' · ')} {t('common.hand_dot')} {formatNumber(table.trick ?? 0)}</div></div>
-                </div>
-                <div className="relative text-left"><div className="text-[10px] font-bold text-[hsl(42_88%_62%)]">{t('home.watch')}</div><div className="text-[10px] text-[hsl(42_45%_93%/.6)]">{t('common.blue')} {formatNumber(table.teamScores?.blue ?? 0)} — {t('common.red')} {formatNumber(table.teamScores?.red ?? 0)}</div></div>
-              </Link>
-            ))}</div> : <div className="rounded-2xl border border-dashed border-[hsl(42_82%_58%/.35)] p-6 text-center text-xs text-[hsl(42_45%_93%/.6)]">{t('home.live_empty')}</div>}
-          </section>
-          <section className="reveal-3">
-            <SectionHeader dark eyebrow={t('home.rooms_eyebrow')} title={t('home.rooms_title')} action={<Link href="/rooms" data-testid="link-view-all-rooms" className="flex items-center gap-1 text-xs font-bold text-[hsl(42_88%_62%)]">{t('home.all_rooms')}<ArrowLeft size={14} /></Link>} />
-            <div className="space-y-3">{rooms.slice(0, 3).map((room) => <RoomRow dark key={room.id} room={room} onFeedback={(kind, message) => setFeedback({ kind, message })} />)}{!roomsQuery.isLoading && rooms.length === 0 && <EmptyState dark icon={LayoutGrid} title={t('home.rooms_empty_title')} detail={t('home.rooms_empty_detail')} href="/rooms" action={t('home.create_room')} />}{roomsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-[74px]" />)}</div>
-          </section>
-        </div>
-        <div className="space-y-7">
-          <Link href="/pass" data-testid="link-pass-home" className="reveal-3 relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.35)] bg-[hsl(351_50%_11%)] p-4 text-[hsl(42_45%_93%)] transition-transform hover:-translate-y-0.5">
-            <div className={crest} /><div className={khatam} />
-            <div className="relative flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_88%_62%/.16)] text-[hsl(42_88%_62%)]"><Gift size={19} /></div><div><div className="text-xs font-extrabold">{t('rewards.teaser_title')}</div><div className="mt-0.5 text-[10px] text-[hsl(42_45%_93%/.6)]">{t('rewards.teaser_sub')}</div></div></div>
-            <ArrowLeft size={16} className="relative text-[hsl(42_88%_62%)]" />
-          </Link>
-          <section className="reveal-4 relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] bg-[hsl(351_50%_11%)] p-5 text-[hsl(42_45%_93%)]">
-            <div className={crest} /><div className={khatam} />{watermark(Trophy)}
-            <div className="relative"><SectionHeader dark eyebrow={t('common.this_week')} title={t('home.rank_title')} action={<Link href="/rankings" data-testid="link-view-rankings" className="text-xs font-bold text-[hsl(42_88%_62%)]">{t('home.view_all')}</Link>} /><div className="space-y-1">{rankings.slice(0, 4).map((entry, i) => <RankingRow dark key={`${entry.rank}-${entry.player}`} entry={entry} highlight={i === 0} />)}{rankingsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-12" />)}</div></div>
-          </section>
-        </div>
-      </div>
-      {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
-    </Shell>
-  );
-}
-
-function RoomRow({ room, onFeedback, dark = false }: { room: any; onFeedback: (kind: 'success' | 'error', message: string) => void; dark?: boolean }) {
-  const t = useT();
-  const { player } = useAuth();
-  const myId = player?.id;
-  const join = useJoinRoom();
-  const ready = useSetRoomReady();
-  const leave = useLeaveRoom();
-  const start = useStartRoom();
-  const botVote = useVoteRoomBotFill();
-  const closeRoom = useCloseRoom();
-  const kickMember = useKickRoomMember();
-  const transferHost = useTransferRoomHost();
-  const qc = useQueryClient();
-  const [shareOpen, setShareOpen] = useState(false);
-  const [confirmClose, setConfirmClose] = useState(false);
-  const handleJoin = () => join.mutate({ roomId: room.id }, { onSuccess: (joined) => { qc.invalidateQueries({ queryKey: getListRoomsQueryKey() }); qc.invalidateQueries({ queryKey: getGetRoomQueryKey(room.id) }); onFeedback('success', t('room.joined', { name: joined.name ?? room.name })); }, onError: (error) => onFeedback('error', errorText(error)) });
-  const member = room.members?.find((item: any) => item.playerId === myId);
-  const isHost = member && member.playerId === room.hostPlayerId;
-  const updateRoom = (updated: any) => { qc.invalidateQueries({ queryKey: getListRoomsQueryKey() }); qc.setQueryData(getGetRoomQueryKey(room.id), updated); };
-  const toggleReady = () => ready.mutate({ roomId: room.id, data: { ready: !member?.ready } }, { onSuccess: (updated) => { updateRoom(updated); onFeedback('success', updated.members?.find((item: any) => item.playerId === myId)?.ready ? t('room.ready_on') : t('room.ready_off')); }, onError: (error) => onFeedback('error', errorText(error)) });
-  const leaveRoom = () => leave.mutate({ roomId: room.id }, { onSuccess: (updated) => { updateRoom(updated); onFeedback('success', t('room.left_room')); }, onError: (error) => onFeedback('error', errorText(error)) });
-  const startRoom = () => start.mutate({ roomId: room.id }, { onSuccess: (updated) => { updateRoom(updated); onFeedback('success', t('room.all_ready')); }, onError: (error) => onFeedback('error', errorText(error)) });
-  const allReady = room.members?.length === room.maxPlayers && room.members.every((item: any) => item.ready);
-  const botFill = (room as any).botFill as { proposedAt: string; votes: Record<string, boolean> } | null | undefined;
-  const myVote = botFill?.votes?.[myId as string];
-  const approvals = botFill ? Object.keys(botFill.votes ?? {}).filter((id) => botFill.votes[id]).length : 0;
-  const castBotVote = (approve: boolean) => botVote.mutate({ roomId: room.id, data: { approve } }, { onSuccess: (updated) => { updateRoom(updated); onFeedback('success', approve ? t('room.vote_recorded') : t('room.bot_declined')); }, onError: (error) => onFeedback('error', errorText(error)) });
-  const isPrivate = (room as any).visibility === 'PRIVATE';
-  const isFriendsRoom = (room as any).roomType === 'FRIENDS' || !(room as any).roomType;
-  const waiting = room.status === 'در انتظار' || room.status === 'آماده‌ی شروع';
-  const expiresAt = (room as any).expiresAt as string | null | undefined;
-  const expiringSoon = !!expiresAt && waiting && new Date(expiresAt).getTime() - Date.now() < 5 * 60_000;
-  const doCloseRoom = () => closeRoom.mutate({ roomId: room.id }, { onSuccess: () => { setConfirmClose(false); qc.invalidateQueries({ queryKey: getListRoomsQueryKey() }); onFeedback('success', t('rooms.close_room')); }, onError: (error) => onFeedback('error', errorText(error)) });
-  const doKick = (playerId: string) => kickMember.mutate({ roomId: room.id, data: { playerId } }, { onSuccess: (updated) => { updateRoom(updated); onFeedback('success', t('rooms.kick')); }, onError: (error) => onFeedback('error', errorText(error)) });
-  const doTransferHost = (playerId: string) => transferHost.mutate({ roomId: room.id, data: { playerId } }, { onSuccess: (updated) => { updateRoom(updated); onFeedback('success', t('rooms.make_host')); }, onError: (error) => onFeedback('error', errorText(error)) });
-  const meta = dark ? 'text-[hsl(42_45%_93%/.6)]' : 'text-[hsl(var(--muted-foreground))]';
-  const ghost = dark ? 'border border-[hsl(42_82%_58%/.35)]' : 'border border-[hsl(var(--border))]';
-  return (
-    <div data-testid={`card-room-${room.id}`} className={`flex flex-col gap-3 rounded-2xl border p-3.5 transition-transform hover:-translate-y-0.5 ${dark ? 'carpet-night relative overflow-hidden border-[hsl(42_82%_58%/.25)] text-[hsl(42_45%_93%)]' : 'border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-sm'}`}>
-      {dark && <><div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" /><div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.55)] to-transparent" /></>}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${dark ? 'bg-[hsl(42_88%_62%/.12)] text-[hsl(42_88%_62%)]' : 'bg-[hsl(var(--muted))] text-[hsl(var(--accent))]'}`}><Spade size={17} /></div>
-          <div className="min-w-0">
-            <div className="truncate text-sm font-bold">{room.name}</div>
-            <div className={`mt-1 flex flex-wrap items-center gap-2 text-[10px] ${meta}`}>
-              <span>{room.mode === 'classic' ? t('room.mode_classic') : room.mode === 'shelem' ? t('room.mode_shelem') : room.mode}</span>
-              <span className="h-1 w-1 rounded-full bg-[hsl(var(--border))]" />
-              <span>{formatNumber(room.stake)} {t('room.entry_fee')}</span>
-              {(room as any).description ? <span className="truncate">· {(room as any).description}</span> : null}
-            </div>
-          </div>
-        </div>
-        <div className="text-left">
-          <div className="flex items-center justify-end gap-1.5 text-[10px] text-[hsl(var(--muted-foreground))]">
-            {isPrivate && <span className="inline-flex items-center gap-1 rounded-md bg-[hsl(var(--accent)/.1)] px-1.5 py-0.5 font-extrabold text-[hsl(var(--accent))]"><Lock size={10} />{t('rooms.private_badge')}</span>}
-            {!isPrivate && isFriendsRoom && <span className="inline-flex items-center gap-1 rounded-md bg-[hsl(var(--primary)/.08)] px-1.5 py-0.5 font-extrabold text-[hsl(var(--primary))]"><Globe size={10} />{t('rooms.public_badge')}</span>}
-            <span>{t('status.' + room.status)}</span>
-          </div>
-          <div className="text-xs font-bold">{formatNumber(room.players)} / {formatNumber(room.maxPlayers)}</div>
-        </div>
-      </div>
-      {expiringSoon && <div data-testid={`text-room-expiry-${room.id}`} className="rounded-lg bg-[hsl(var(--accent)/.08)] px-3 py-1.5 text-[10px] font-bold text-[hsl(var(--accent))]">⚠ {t('rooms.expiring_soon')}</div>}
-      {botFill && room.status !== 'در حال بازی' && <div data-testid={`banner-bot-fill-${room.id}`} className='flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[hsl(var(--primary)/.4)] bg-[hsl(var(--primary)/.08)] px-3 py-2.5'><div className='text-[11px] font-bold text-[hsl(var(--primary))]'>{t('room.bot_fill_question', { approvals: formatNumber(approvals), total: formatNumber(room.members?.length ?? 0) })}</div>{myVote !== undefined ? <div className={`text-[10px] ${meta}`}>{t('room.awaiting_votes')}</div> : <div className='flex items-center gap-2'><button data-testid={`button-bot-approve-${room.id}`} onClick={() => castBotVote(true)} disabled={botVote.isPending} className='rounded-lg bg-[hsl(var(--primary))] px-3 py-1.5 text-[11px] font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50'>{t('common.approve')}</button><button data-testid={`button-bot-decline-${room.id}`} onClick={() => castBotVote(false)} disabled={botVote.isPending} className={`rounded-lg ${ghost} px-3 py-1.5 text-[11px] font-bold ${meta} disabled:opacity-50`}>{t('common.reject')}</button></div>}</div>}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[hsl(var(--border))] pt-3">
-        <div className="flex -space-x-2 space-x-reverse">
-          {(room.members ?? []).map((item: any) => (
-            <div key={item.playerId} className="group relative">
-              <div title={`${item.displayName}${item.ready ? t('common.ready_dot') : ''}`} className={`flex h-7 w-7 items-center justify-center rounded-full border-2 text-[9px] font-extrabold ${dark ? 'border-[hsl(350_44%_10%)]' : 'border-[hsl(var(--card))]'} ${item.ready ? (dark ? 'bg-emerald-400/10 text-emerald-300' : 'bg-emerald-100 text-emerald-700') : (dark ? 'bg-[hsl(351_60%_8%/.65)] text-[hsl(42_45%_93%/.7)]' : 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]')}`}>{item.displayName.slice(0, 1)}</div>
-              {item.playerId === room.hostPlayerId && <div title={t('rooms.host_tag')} className="absolute -right-1 -top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[hsl(var(--accent))] text-white"><Crown size={9} /></div>}
-              {isHost && waiting && item.playerId !== myId && (
-                <div className="absolute -bottom-1 left-1/2 z-10 hidden -translate-x-1/2 gap-0.5 group-hover:flex">
-                  <button data-testid={`button-kick-${item.playerId}-room-${room.id}`} title={t('rooms.kick')} onClick={() => doKick(item.playerId)} className="flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-white"><UserMinus size={10} /></button>
-                  <button data-testid={`button-makehost-${item.playerId}-room-${room.id}`} title={t('rooms.make_host')} onClick={() => doTransferHost(item.playerId)} className="flex h-5 w-5 items-center justify-center rounded-full bg-[hsl(var(--accent))] text-white"><Crown size={10} /></button>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {!member && <button data-testid={`button-join-room-${room.id}`} onClick={handleJoin} disabled={join.isPending || room.players >= room.maxPlayers || room.status === 'در حال بازی'} className="rounded-xl bg-[hsl(var(--primary))] px-3 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-45">{join.isPending ? '...' : t('room.join')}</button>}
-          {member && isFriendsRoom && waiting && <button data-testid={`button-share-room-${room.id}`} onClick={() => setShareOpen(true)} className={`inline-flex items-center gap-1.5 rounded-xl ${ghost} px-3 py-2 text-xs font-bold ${meta}`}><Share2 size={13} />{t('rooms.share_room')}</button>}
-          {member && isHost && waiting && (confirmClose
-            ? <span className="inline-flex items-center gap-1.5">
-                <button data-testid={`button-confirm-close-room-${room.id}`} onClick={doCloseRoom} disabled={closeRoom.isPending} className="rounded-xl bg-destructive px-3 py-2 text-xs font-extrabold text-white disabled:opacity-50">{closeRoom.isPending ? '...' : t('rooms.close_do')}</button>
-                <button data-testid={`button-cancel-close-room-${room.id}`} onClick={() => setConfirmClose(false)} className={`rounded-xl ${ghost} px-3 py-2 text-xs font-bold ${meta}`}>{t('rooms.cancel')}</button>
-              </span>
-            : <button data-testid={`button-close-room-${room.id}`} onClick={() => setConfirmClose(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-[hsl(var(--accent)/.4)] px-3 py-2 text-xs font-bold text-[hsl(var(--accent))]"><X size={13} />{t('rooms.close_room')}</button>)}
-          {member && room.status !== 'در حال بازی' && <>
-            <button data-testid={`button-ready-room-${room.id}`} onClick={toggleReady} disabled={ready.isPending} className={`rounded-xl px-3 py-2 text-xs font-extrabold ${member.ready ? (dark ? 'border border-emerald-400/40 bg-emerald-400/10 text-emerald-300' : 'border border-emerald-200 bg-emerald-50 text-emerald-700') : 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]'}`}>{ready.isPending ? '...' : member.ready ? t('room.cancel_ready') : t('common.im_ready')}</button>
-            {member.playerId === room.hostPlayerId && <button data-testid={`button-start-room-${room.id}`} onClick={startRoom} disabled={start.isPending || !allReady} className="rounded-xl border border-[hsl(var(--accent)/.4)] px-3 py-2 text-xs font-extrabold text-[hsl(var(--accent))] disabled:opacity-40">{start.isPending ? '...' : t('room.start')}</button>}
-            <button data-testid={`button-leave-room-${room.id}`} onClick={leaveRoom} disabled={leave.isPending} className={`rounded-xl ${ghost} px-3 py-2 text-xs font-bold ${meta}`}>{t('room.leave')}</button>
-          </>}
-          {member && room.status === 'در حال بازی' && <Link href={`/table/${room.id}`} className="rounded-xl bg-[hsl(var(--primary))] px-3 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))]">{t('qm.enter_table')}</Link>}
-        </div>
-      </div>
-      {shareOpen && <PrivateRoomInviteModal roomId={room.id} roomName={room.name} onClose={() => setShareOpen(false)} onFeedback={onFeedback} />}
-    </div>
-  );
-}
-
-function EmptyState({ icon: Icon, title, detail, href, action, dark = false }: { icon: typeof LayoutGrid; title: string; detail: string; href: string; action: string; dark?: boolean }) {
-  return <div className={`flex flex-col items-center rounded-2xl border border-dashed p-8 text-center ${dark ? 'border-[hsl(42_82%_58%/.35)] text-[hsl(42_45%_93%)]' : 'border-[hsl(var(--border))]'}`}><Icon size={24} className={`mb-3 ${dark ? 'text-[hsl(42_88%_62%)]' : 'text-[hsl(var(--muted-foreground))]'}`} /><div className="text-sm font-bold">{title}</div><div className={`mt-1 text-xs ${dark ? 'text-[hsl(42_45%_93%/.6)]' : 'text-[hsl(var(--muted-foreground))]'}`}>{detail}</div><Link href={href} data-testid={`link-empty-${action}`} className={`mt-4 text-xs font-bold ${dark ? 'text-[hsl(42_88%_62%)]' : 'text-[hsl(var(--accent))]'}`}>{action}</Link></div>;
-}
-
-function PrivateRoomInviteModal({ roomId, roomName, onClose, onFeedback }: { roomId: string; roomName: string; onClose: () => void; onFeedback: (kind: 'success' | 'error', message: string) => void }) {
-  const t = useT();
-  const inviteQuery = useGetRoomInvite(roomId);
-  const invite = inviteQuery.data;
-  const [copied, setCopied] = useState<'code' | 'link' | null>(null);
-  const copyValue = async (value: string, which: 'code' | 'link') => {
-    try { await navigator.clipboard.writeText(value); setCopied(which); setTimeout(() => setCopied(null), 1800); }
-    catch { onFeedback('error', t('rooms.copy_fail')); }
-  };
-  const doShare = async () => {
-    if (!invite?.link) { onFeedback('error', t('rooms.copy_fail')); return; }
-    const text = `${t('rooms.share_text', { name: roomName })}\n${invite.link}`;
-    if (navigator.share) { try { await navigator.share({ text }); } catch { /* dismissed by user */ } }
-    else { await copyValue(invite.link, 'link'); }
-  };
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[hsl(var(--sidebar)/.55)] p-5 backdrop-blur-sm">
-      <div className="w-full max-w-sm rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 shadow-2xl">
-        <div className="mb-5 flex items-start justify-between">
-          <div>
-            <div className="mb-1 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">INVITE</div>
-            <h2 className="font-display text-2xl">{t('rooms.invite_title')}</h2>
-          </div>
-          <button data-testid="button-close-share" onClick={onClose}><X size={19} /></button>
-        </div>
-        <p className="mb-4 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">{roomName} · {t('rooms.invite_hint')}</p>
-        <div className="mb-3">
-          <div className="mb-1.5 text-[10px] font-bold text-[hsl(var(--muted-foreground))]">{t('rooms.room_code')}</div>
-          <div data-testid="text-private-room-code" className="mb-2 rounded-xl border border-dashed border-[hsl(var(--primary)/.5)] bg-[hsl(var(--primary)/.07)] px-3 py-2.5 text-center font-mono text-xl font-extrabold tracking-[.25em] text-[hsl(var(--primary))]">{invite?.code ?? '...'}</div>
-          <button data-testid="button-copy-code" onClick={() => invite && copyValue(invite.code, 'code')} className="w-full rounded-xl border border-[hsl(var(--border))] px-3 py-2 text-xs font-bold">{copied === 'code' ? t('rooms.copied') : t('rooms.copy_code')}</button>
-        </div>
-        {invite?.link && (
-          <div className="mb-3">
-            <div className="mb-1.5 text-[10px] font-bold text-[hsl(var(--muted-foreground))]">{t('rooms.invite_link')}</div>
-            <div className="mb-2 truncate rounded-xl bg-[hsl(var(--muted)/.6)] px-3 py-2 text-[10px] text-[hsl(var(--muted-foreground))]">{invite.link}</div>
-            <div className="grid grid-cols-2 gap-2">
-              <button data-testid="button-copy-link" onClick={() => copyValue(invite.link, 'link')} className="rounded-xl border border-[hsl(var(--border))] px-3 py-2 text-xs font-bold">{copied === 'link' ? t('rooms.copied') : t('rooms.copy_link')}</button>
-              <button data-testid="button-share-telegram" onClick={doShare} className="rounded-xl bg-[hsl(var(--primary))] px-3 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))]">{t('rooms.share_telegram')}</button>
-            </div>
-          </div>
-        )}
-        <button data-testid="button-enter-room" onClick={onClose} className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] text-sm font-extrabold text-[hsl(var(--primary-foreground))]"><Play size={16} />{t('rooms.enter_room')}</button>
-      </div>
-    </div>
-  );
-}
-
-function JoinByCodeModal({ onClose, onFeedback }: { onClose: () => void; onFeedback: (kind: 'success' | 'error', message: string) => void }) {
-  const t = useT();
-  const qc = useQueryClient();
-  const [code, setCode] = useState('');
-  const join = useJoinRoomByCode();
-  const submit = () => {
-    if (!code.trim()) return;
-    join.mutate({ data: { code: code.trim() } }, {
-      onSuccess: (room) => {
-        qc.invalidateQueries({ queryKey: getListRoomsQueryKey() });
-        onFeedback('success', t('room.joined', { name: room.name }));
-        onClose();
-      },
-      onError: (error) => onFeedback('error', errorText(error)),
-    });
-  };
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[hsl(var(--sidebar)/.55)] p-5 backdrop-blur-sm">
-      <div className="w-full max-w-sm rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 shadow-2xl">
-        <div className="mb-5 flex items-start justify-between">
-          <div>
-            <div className="mb-1 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">ACCESS</div>
-            <h2 className="font-display text-2xl">{t('rooms.join_by_code_title')}</h2>
-          </div>
-          <button data-testid="button-close-join-code" onClick={onClose}><X size={19} /></button>
-        </div>
-        <p className="mb-4 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">{t('rooms.join_by_code_hint')}</p>
-        <input
-          data-testid="input-join-code"
-          value={code}
-          onChange={(event) => setCode(event.target.value.toUpperCase())}
-          onKeyDown={(event) => { if (event.key === 'Enter') submit(); }}
-          maxLength={12}
-          placeholder={t('rooms.code_placeholder')}
-          className="mb-4 h-12 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-center font-mono text-lg font-extrabold tracking-[.25em] outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]"
-        />
-        <button data-testid="button-join-by-code" disabled={join.isPending || !code.trim()} onClick={submit} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] text-sm font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-45">
-          <KeyRound size={16} />{join.isPending ? '...' : t('rooms.join_by_code')}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/** Telegram deep link (?startapp=room_<token>): auto-join after auth (spec §33). */
-function DeepLinkHandler() {
-  const t = useT();
-  const qc = useQueryClient();
-  const [, setLocation] = useLocation();
-  const join = useJoinRoomByToken();
-  const handledRef = useRef(false);
-  useEffect(() => {
-    if (handledRef.current) return;
-    const raw = String((window as unknown as { Telegram?: { WebApp?: { initDataUnsafe?: { start_param?: string } } } })?.Telegram?.WebApp?.initDataUnsafe?.start_param ?? '').trim();
-    const match = /^room_([A-Za-z0-9_-]{8,})$/.exec(raw);
-    if (!match) return;
-    handledRef.current = true;
-    const token = match[1];
-    if (localStorage.getItem(`hokm_dl_${token}`)) return;
-    localStorage.setItem(`hokm_dl_${token}`, '1');
-    join.mutate({ token }, {
-      onSuccess: (room) => {
-        qc.invalidateQueries({ queryKey: getListRoomsQueryKey() });
-        toast.success(t('room.joined', { name: room.name }));
-        setLocation('/rooms');
-      },
-      onError: () => {
-        toast.error(t('rooms.deep_link_invalid'));
-        setLocation('/rooms');
-      },
-    });
-  }, [join, qc, setLocation, t]);
-  return null;
-}
-
-function Rooms() {
-  const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
-  const [openCreate, setOpenCreate] = useState(false);
-  const [joinCodeOpen, setJoinCodeOpen] = useState(false);
-  const [inviteRoom, setInviteRoom] = useState<{ id: string; name: string } | null>(null);
-  const [name, setName] = useState('');
-  const [mode, setMode] = useState('classic');
-  const [stake, setStake] = useState('50');
-  const [visibility, setVisibility] = useState<'PUBLIC' | 'PRIVATE'>('PUBLIC');
-  const [description, setDescription] = useState('');
-  const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<'all' | 'classic'>('all');
-  const t = useT();
-  const { player } = useAuth();
-  const myId = player?.id;
-  const roomsQuery = useListRooms({ mine: true });
-  const create = useCreateRoom();
-  const qc = useQueryClient();
-  const allRooms = roomsQuery.data ?? [];
-  const matchesFilter = (room: any) => {
-    if (filter === 'classic' && room.mode !== 'classic') return false;
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
-    return room.name.toLowerCase().includes(q) || String(room.code ?? '').toLowerCase().includes(q);
-  };
-  const myRooms = allRooms.filter((room: any) => room.members?.some((item: any) => item.playerId === myId));
-  const openRooms = allRooms.filter((room: any) => !room.members?.some((item: any) => item.playerId === myId)).filter(matchesFilter);
-  const createRoom = () => {
-    if (!name.trim()) { setFeedback({ kind: 'error', message: 'نام اتاق را وارد کنید.' }); return; }
-    create.mutate(
-      { data: { name: name.trim(), mode, stake: Number(stake), visibility, ...(description.trim() ? { description: description.trim() } : {}) } },
-      {
-        onSuccess: (room) => {
-          qc.invalidateQueries({ queryKey: getListRoomsQueryKey() });
-          setOpenCreate(false);
-          setName('');
-          setDescription('');
-          if ((room as any).visibility === 'PRIVATE') {
-            setInviteRoom({ id: room.id, name: room.name });
-          } else {
-            setFeedback({ kind: 'success', message: `اتاق «${room.name}» ساخته شد.` });
-          }
-        },
-        onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
-      },
-    );
-  };
-  const roomSection = (rooms: any[], title: string, testid: string) => (
-    <div className="mb-7" data-testid={testid}>
-      <div className="mb-3 flex items-center gap-2 text-xs font-extrabold text-[hsl(var(--muted-foreground))]"><span className="h-1.5 w-1.5 rounded-full bg-[hsl(var(--accent))]" />{title}<span className="text-[10px] font-bold">({formatNumber(rooms.length)})</span></div>
-      <div className="grid gap-3 lg:grid-cols-2">{rooms.map((room) => <RoomRow key={room.id} room={room} onFeedback={(kind, message) => setFeedback({ kind, message })} />)}</div>
-    </div>
-  );
-  return (
-    <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}>
-      <div className="reveal mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <div className="mb-2 text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]">{t('rooms.browser_kicker')}</div>
-          <h1 className="font-display text-4xl">جای خودت را پیدا کن</h1>
-          <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">از بین میزهای باز دوستانه انتخاب کن، با کد بپیوند، یا رفقایت را دعوت کن.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button data-testid="button-join-by-code-open" onClick={() => setJoinCodeOpen(true)} className="flex items-center justify-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-3 text-sm font-extrabold text-[hsl(var(--foreground))]"><KeyRound size={16} />{t('rooms.join_by_code')}</button>
-          <button data-testid="button-open-create-room" onClick={() => setOpenCreate(true)} className="flex items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 text-sm font-extrabold text-[hsl(var(--primary-foreground))]"><Plus size={18} /> ساخت اتاق جدید</button>
-        </div>
-      </div>
-      <div className="mb-6"><QuickMatch onFeedback={(kind, message) => setFeedback({ kind, message })} /></div>
-      <div className="mb-6 flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 sm:max-w-xs">
-          <Search size={16} className="absolute right-3 top-3 text-[hsl(var(--muted-foreground))]" />
-          <input data-testid="input-search-rooms" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="جست‌وجوی اتاق یا کد..." className="h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] pr-9 pl-3 text-sm outline-none ring-[hsl(var(--primary))] focus:ring-2" />
-        </div>
-        <button data-testid="button-filter-classic" onClick={() => setFilter(filter === 'classic' ? 'all' : 'classic')} className={'rounded-xl px-4 py-2.5 text-xs font-bold transition-colors ' + (filter === 'classic' ? 'border border-[hsl(var(--primary)/.45)] bg-[hsl(var(--primary)/.1)] text-[hsl(var(--primary))]' : 'border border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--muted-foreground))]')}>کلاسیک</button>
-        <button data-testid="button-filter-all" onClick={() => setFilter('all')} className={'rounded-xl px-4 py-2.5 text-xs font-bold transition-colors ' + (filter === 'all' ? 'border border-[hsl(var(--primary)/.45)] bg-[hsl(var(--primary)/.1)] text-[hsl(var(--primary))]' : 'border border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--muted-foreground))]')}>همه میزها</button>
-      </div>
-      {roomsQuery.isError ? <ErrorBanner message="اتصال برقرار نشد؛ میزها را دوباره بخوان." onRetry={() => roomsQuery.refetch()} /> : <>
-        {roomsQuery.isLoading ? <div className="grid gap-3 lg:grid-cols-2">{[1, 2, 3, 4].map((n) => <Skeleton key={n} className="h-[105px]" />)}</div> : <>
-          {myRooms.length > 0 && roomSection(myRooms.filter((room: any) => !(room as any).closedAt), t('rooms.my_rooms'), 'section-my-rooms')}
-          {roomSection(openRooms, t('rooms.open_rooms'), 'section-open-rooms')}
-          {!roomsQuery.isLoading && allRooms.length === 0 && <div className="mt-3"><EmptyState icon={Spade} title={t('rooms.empty_title')} detail={t('rooms.empty_detail')} href="/rooms" action="ساخت اتاق" /></div>}
-        </>}
-      </>}
-      {joinCodeOpen && <JoinByCodeModal onClose={() => setJoinCodeOpen(false)} onFeedback={(kind, message) => setFeedback({ kind, message })} />}
-      {inviteRoom && <PrivateRoomInviteModal roomId={inviteRoom.id} roomName={inviteRoom.name} onClose={() => setInviteRoom(null)} onFeedback={(kind, message) => setFeedback({ kind, message })} />}
-      {openCreate && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[hsl(var(--sidebar)/.55)] p-5 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 shadow-2xl">
-            <div className="mb-6 flex items-start justify-between">
-              <div>
-                <div className="mb-1 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">میز تازه</div>
-                <h2 className="font-display text-2xl">اتاقت را بچین</h2>
-              </div>
-              <button data-testid="button-close-create-room" onClick={() => setOpenCreate(false)}><X size={19} /></button>
-            </div>
-            <label className="mb-4 block text-xs font-bold">نام اتاق<input data-testid="input-room-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="مثلاً دورهمی پنجشنبه" className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" /></label>
-            <div className="mb-4 grid grid-cols-2 gap-3">
-              <label className="text-xs font-bold">نوع بازی<select data-testid="select-room-mode" value={mode} onChange={(event) => setMode(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm"><option value="classic">کلاسیک</option><option value="quick">سریع</option><option value="shelem">شلم</option></select></label>
-              <label className="text-xs font-bold">ورودی<select data-testid="select-room-stake" value={stake} onChange={(event) => setStake(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm"><option value="0">رایگان</option><option value="50">۵۰ سکه</option><option value="100">۱۰۰ سکه</option></select></label>
-            </div>
-            <div className="mb-2 text-xs font-bold">{t('rooms.visibility')}</div>
-            <div className="mb-4 grid grid-cols-2 gap-2">
-              <button type="button" data-testid="input-room-visibility-public" onClick={() => setVisibility('PUBLIC')} className={'flex items-start gap-2 rounded-xl border p-3 text-right transition-all active:scale-[.98] ' + (visibility === 'PUBLIC' ? 'border-[hsl(var(--primary)/.6)] bg-[hsl(var(--primary)/.1)]' : 'border-[hsl(var(--border))] bg-[hsl(var(--background))]')}>
-                <Globe size={15} className={visibility === 'PUBLIC' ? 'text-[hsl(var(--primary))]' : 'text-[hsl(var(--muted-foreground))]'} />
-                <span><span className="block text-xs font-extrabold">{t('rooms.vis_public_title')}</span><span className="mt-0.5 block text-[10px] text-[hsl(var(--muted-foreground))]">{t('rooms.vis_public_desc')}</span></span>
-              </button>
-              <button type="button" data-testid="input-room-visibility-private" onClick={() => setVisibility('PRIVATE')} className={'flex items-start gap-2 rounded-xl border p-3 text-right transition-all active:scale-[.98] ' + (visibility === 'PRIVATE' ? 'border-[hsl(var(--primary)/.6)] bg-[hsl(var(--primary)/.1)]' : 'border-[hsl(var(--border))] bg-[hsl(var(--background))]')}>
-                <Lock size={15} className={visibility === 'PRIVATE' ? 'text-[hsl(var(--primary))]' : 'text-[hsl(var(--muted-foreground))]'} />
-                <span><span className="block text-xs font-extrabold">{t('rooms.vis_private_title')}</span><span className="mt-0.5 block text-[10px] text-[hsl(var(--muted-foreground))]">{t('rooms.vis_private_desc')}</span></span>
-              </button>
-            </div>
-            <label className="mb-4 block text-xs font-bold">{t('rooms.description_label')}<input data-testid="input-room-description" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={120} placeholder={t('rooms.description_placeholder')} className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm font-normal outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" /></label>
-            {mode === 'shelem' && <div data-testid="section-shelem-rules" className="mb-4 rounded-xl border border-[hsl(var(--accent)/.35)] bg-[hsl(var(--accent)/.07)] p-3.5"><div className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold text-[hsl(var(--accent))]"><Sparkles size={13} />{t('shelem.rules_title')}</div><ul className="space-y-1.5 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">{[t('shelem.rules_bid'), t('shelem.rules_beat'), t('shelem.rules_hakem'), t('shelem.rules_contract')].map((line) => <li key={line} className="flex gap-2"><span className="text-[hsl(var(--accent))]">•</span><span>{line}</span></li>)}</ul></div>}
-            <button data-testid="button-submit-create-room" disabled={create.isPending} onClick={createRoom} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] text-sm font-extrabold text-[hsl(var(--primary-foreground))]">{create.isPending ? 'در حال ساخت...' : <><Plus size={17} /> ساخت اتاق</>}</button>
-          </div>
-        </div>
-      )}
-      {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
-    </Shell>
   );
 }
 
@@ -2405,315 +1874,6 @@ function Replay() {
 // ---- Phase 11: permanent five-tab bottom navigation ----
 // ---- Phase 11: PLAY — the center tab, three game modes (spec 11.5-11.18) ----
 // Rebuilt welcome-grade (2026-09-19): full-bleed carpet hero, token-free dark cards.
-function PlayPage() {
-  const t = useT();
-  const [mode, setMode] = useState<'idle' | 'quick' | 'ranked' | 'friends'>('idle');
-  const roomsQuery = useListRooms();
-  const rooms = roomsQuery.data ?? [];
-  const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | undefined>(undefined);
-  const cardBase = 'mode-card group relative flex w-full flex-col items-center gap-1 overflow-hidden rounded-3xl border p-6 pt-7 text-center shadow-lg active:scale-[.98]';
-  const titleCls = 'mt-2 font-display text-[26px] leading-tight text-[hsl(42_45%_93%)]';
-  const descCls = 'mt-2 text-[11px] leading-6 text-[hsl(42_45%_93%/.62)]';
-  return (
-    <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}>
-      {/* Full-bleed carpet hero (margins exactly cancel the Shell's px-5 py-7 / sm:px-8 / lg:px-10) */}
-      <div className="reveal carpet-night carpet-vignette relative -mx-5 -mt-7 mb-8 overflow-hidden px-6 pb-16 pt-12 text-center sm:-mx-8 lg:-mx-10">
-        <div className="play-aura absolute inset-0" />
-        <div className="medallion absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          {HERO_MOTES.map((m, i) => (
-            <span key={i} className="carpet-mote" style={{ left: m.l, width: m.w, height: m.w, opacity: m.o, animationDuration: `${m.d}s`, animationDelay: `${-i * 1.7}s` }} />
-          ))}
-        </div>
-        <div className="relative">
-          <div className="eyebrow mb-2 text-[10px] font-bold tracking-[.3em] text-[hsl(42_82%_58%)]">{t('play.kicker')}</div>
-          <h1 className="foil-text font-display text-5xl drop-shadow-[0_6px_24px_hsl(351_60%_4%/.9)]">{t('play.title')}</h1>
-          <div className="title-rule mx-auto mt-4 h-px w-40" />
-          <p className="mx-auto mt-4 max-w-sm text-xs leading-6 text-[hsl(42_45%_93%/.7)]">{t('play.subtitle')}</p>
-        </div>
-        <div className="carpet-border absolute inset-x-5 bottom-4 flex h-10 items-center justify-center sm:inset-x-8 lg:inset-x-10">
-          <span className="text-[10px] font-bold tracking-[.22em] text-[hsl(42_70%_70%/.75)]">میدان همیشه باز است</span>
-        </div>
-      </div>
-      {mode === 'idle' ? (
-        <div className="grid gap-4">
-          <button data-testid="mode-quick-match" onClick={() => setMode('quick')} className={'reveal ' + cardBase + ' mode-bg-quick border-[hsl(151_45%_40%/.45)] shadow-[0_24px_50px_-20px_hsl(151_45%_35%/.55)]'}>
-            <span className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.06]" />
-            <Zap size={96} className="pointer-events-none absolute -left-4 -top-5 rotate-12 text-emerald-300/10" strokeWidth={1.4} />
-            <span className="mode-badge float-soft"><Zap size={27} className="mode-icon text-emerald-300" /></span>
-            <div className={titleCls}>{t('play.quick_title')}</div>
-            <div className="text-[11px] font-bold text-emerald-300/90">{t('play.quick_tag')}</div>
-            <p className={descCls}>{t('play.quick_desc')}</p>
-          </button>
-          <button data-testid="mode-ranked" onClick={() => setMode('ranked')} className={'reveal-2 ' + cardBase + ' mode-bg-ranked border-[hsl(42_80%_55%/.4)] shadow-[0_24px_50px_-20px_hsl(42_88%_45%/.6)]'}>
-            <span className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.06]" />
-            <Crown size={96} className="pointer-events-none absolute -right-4 -top-5 -rotate-12 text-[hsl(44_90%_60%/.12)]" strokeWidth={1.4} />
-            <span className="mode-badge float-soft"><Trophy size={27} className="mode-icon text-[hsl(42_88%_62%)]" /></span>
-            <div className={titleCls}>{t('play.ranked_title')}</div>
-            <div className="text-[11px] font-bold text-[hsl(42_88%_62%)]">{t('play.ranked_tag')}</div>
-            <p className={descCls}>{t('play.ranked_desc')}</p>
-          </button>
-          <button data-testid="mode-friends" onClick={() => setMode('friends')} className={'reveal-3 ' + cardBase + ' mode-bg-friends border-[hsl(352_60%_50%/.4)] shadow-[0_24px_50px_-20px_hsl(351_60%_38%/.6)]'}>
-            <span className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.06]" />
-            <Users size={96} className="pointer-events-none absolute -left-4 -top-5 rotate-12 text-[hsl(352_70%_62%/.11)]" strokeWidth={1.4} />
-            <span className="mode-badge float-soft"><Users size={27} className="mode-icon text-[hsl(352_70%_68%)]" /></span>
-            <div className={titleCls}>{t('play.friends_title')}</div>
-            <div className="text-[11px] font-bold text-[hsl(352_70%_68%)]">{t('play.friends_tag')}</div>
-            <p className={descCls}>{t('play.friends_desc')}</p>
-          </button>
-        </div>
-      ) : (
-        <GameSetup
-          initialMode={mode === 'friends' ? 'friends' : mode}
-          onBack={() => setMode('idle')}
-          onFeedback={(kind, message) => setFeedback({ kind, message })}
-        />
-      )}
-      {mode === 'idle' && (
-      <div className="reveal-3 mt-10">
-        <div className="mb-4 flex items-end justify-between">
-          <div>
-            <div className="mb-1 text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]">{t('play.open_tables_kicker')}</div>
-            <h2 className="font-display text-3xl">{t('play.open_tables')}</h2>
-          </div>
-          <Link href="/rooms" className="rounded-xl border border-[hsl(var(--border))] px-3 py-2 text-xs font-bold text-[hsl(var(--muted-foreground))]">{t('play.all_rooms')}</Link>
-        </div>
-        {roomsQuery.isLoading ? <Skeleton className="h-24" /> : rooms.length === 0 ? <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 text-center text-sm text-[hsl(var(--muted-foreground))]">{t('play.no_rooms')}</div> : <div className="grid gap-3">{rooms.slice(0, 5).map((room: any) => <RoomRow key={room.id} room={room} onFeedback={(kind, message) => setFeedback({ kind, message })} />)}</div>}
-      </div>
-      )}
-      {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
-    </Shell>
-  );
-}
-
-// ---- Phase 12: unified match setup (spec §12) ----
-
-function GameModeSelector({ mode, onChange }: { mode: SetupMode; onChange: (mode: SetupMode) => void }) {
-  const t = useT();
-  return (
-    <div data-testid="setup-mode-selector" className="grid grid-cols-3 gap-2 rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-2.5 shadow-lg">
-      {SETUP_MODES.map(({ id, label, Icon }) => {
-        const active = mode === id;
-        return (
-          <button
-            key={id}
-            data-testid={`setup-mode-${id}`}
-            onClick={() => onChange(id)}
-            className={
-              'group relative flex flex-col items-center gap-1.5 rounded-2xl px-2 py-3.5 transition-all duration-300 active:scale-95 ' +
-              (active
-                ? 'scale-[1.04] bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] text-[hsl(350_55%_12%)] shadow-[0_12px_28px_-10px_hsl(42_80%_50%/.75),inset_0_1px_0_hsl(45_90%_75%/.85)]'
-                : 'text-[hsl(var(--muted-foreground))] opacity-55 hover:bg-[hsl(var(--muted)/.5)] hover:opacity-90')
-            }
-          >
-            <Icon size={20} className={active ? 'drop-shadow-[0_2px_8px_hsl(350_55%_12%/.45)]' : ''} />
-            <span className="text-[10px] font-extrabold">{t(label)}</span>
-            <span className={'h-1.5 w-1.5 rounded-full transition-all duration-300 ' + (active ? 'bg-[hsl(350_55%_12%)] shadow-[0_0_6px_hsl(350_55%_12%/.6)]' : 'bg-[hsl(var(--border))]')} />
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function MatchSummary({ mode }: { mode: SetupMode }) {
-  const t = useT();
-  const rows: { label: string; value: string }[] =
-    mode === 'quick'
-      ? [
-          { label: t('setup.row_entry'), value: t('setup.v_free') },
-          { label: t('setup.row_coins'), value: t('setup.v_none') },
-          { label: t('setup.row_xp'), value: t('setup.v_none') },
-          { label: t('setup.row_rank'), value: t('setup.v_no_impact') },
-        ]
-      : mode === 'ranked'
-        ? [
-            { label: t('setup.row_entry'), value: t('setup.v_free_queue') },
-            { label: t('setup.row_rewards'), value: t('setup.v_rating_xp') },
-            { label: t('setup.row_rank'), value: t('setup.v_real_impact') },
-          ]
-        : [
-            { label: t('setup.row_entry'), value: t('setup.v_free') },
-            { label: t('setup.row_coins'), value: t('setup.v_zero') },
-            { label: t('setup.row_xp'), value: t('setup.v_zero') },
-            { label: t('setup.row_rank'), value: t('setup.v_no_impact') },
-          ];
-  return (
-    <section data-testid="setup-summary" className="carpet-border bg-[hsl(var(--card))] p-4">
-      <div className="mb-3 text-center text-[10px] font-extrabold tracking-[.22em] text-[hsl(var(--accent))]">{t('setup.summary_kicker')}</div>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {rows.map((row) => (
-          <div key={row.label} className="flex items-center justify-between gap-2 rounded-xl bg-[hsl(var(--muted)/.5)] px-3 py-2">
-            <span className="text-[11px] font-bold text-[hsl(var(--muted-foreground))]">{row.label}</span>
-            <span className="text-[11px] font-extrabold">{row.value}</span>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function GameSetup({ initialMode, onBack, onFeedback }: { initialMode: SetupMode; onBack: () => void; onFeedback: (kind: 'success' | 'error', message: string) => void }) {
-  const t = useT();
-  const [, setLocation] = useLocation();
-  const [mode, setMode] = useState<SetupMode>(initialMode);
-  const [searching, setSearching] = useState(false);
-  const [roomName, setRoomName] = useState('');
-  const [format, setFormat] = useState<'classic' | 'shelem'>('classic');
-  const [friendsVisibility, setFriendsVisibility] = useState<'PUBLIC' | 'PRIVATE'>('PUBLIC');
-  const [friendsDescription, setFriendsDescription] = useState('');
-  const [friendsInvite, setFriendsInvite] = useState<{ id: string; name: string } | null>(null);
-  const [friendSearch, setFriendSearch] = useState('');
-  const [selectedFriendIds, setSelectedFriendIds] = useState<string[]>([]);
-  const friendsQuery = useListMyFriends();
-  const profileQuery = useGetMyProfile();
-  const create = useCreateRoom();
-  const profile = profileQuery.data;
-  const friends = (friendsQuery.data ?? []).filter((friend: any) => !friendSearch.trim() || friend.displayName.includes(friendSearch.trim()));
-  const toggleFriend = (id: string) =>
-    setSelectedFriendIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  const actionLabel = mode === 'quick' ? t('setup.action_find') : mode === 'ranked' ? t('setup.action_ranked') : t('setup.action_friends');
-  const actionDisabled = (mode === 'friends' && (!roomName.trim() || selectedFriendIds.length === 0)) || create.isPending;
-  const primaryAction = () => {
-    if (mode === 'friends') {
-      create.mutate({ data: { name: roomName.trim(), mode: format, stake: 0, visibility: friendsVisibility, ...(friendsDescription.trim() ? { description: friendsDescription.trim() } : {}) } }, {
-        onSuccess: (created) => {
-          if ((created as any).visibility === 'PRIVATE') {
-            setFriendsInvite({ id: created.id, name: created.name });
-            return;
-          }
-          onFeedback('success', t('setup.friends_created'));
-          setLocation('/rooms');
-        },
-        onError: (error) => onFeedback('error', errorText(error)),
-      });
-    } else {
-      setSearching(true);
-    }
-  };
-  return (
-    <div className="reveal-2">
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <button data-testid="setup-back" onClick={onBack} className="flex items-center gap-1.5 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-2 text-xs font-bold text-[hsl(var(--muted-foreground))] transition-transform active:scale-95"><span className="rotate-180">→</span>{t('setup.back')}</button>
-        <div className="text-left">
-          <div className="text-[10px] font-extrabold tracking-[.18em] text-[hsl(var(--accent))]">{t('setup.kicker')}</div>
-          <h2 className="font-display text-2xl leading-tight">{t('setup.title')}</h2>
-        </div>
-      </div>
-      {!searching ? (
-        <>
-          <GameModeSelector mode={mode} onChange={setMode} />
-          <div key={mode} className="reveal mt-4 space-y-4">
-            {mode === 'quick' && (
-              <section data-testid="setup-quick-info" className="rounded-3xl border border-[hsl(151_45%_40%/.4)] bg-gradient-to-b from-[hsl(var(--card))] to-[hsl(151_30%_16%)] p-5 text-center">
-                <Zap size={26} className="mx-auto mode-icon text-emerald-300" />
-                <div className="mt-2 font-display text-2xl">{t('setup.quick_head')}</div>
-                <p className="mx-auto mt-2 max-w-sm text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('setup.quick_desc')}</p>
-              </section>
-            )}
-            {mode === 'ranked' && (
-              <section data-testid="setup-ranked-info" className="rounded-3xl border border-[hsl(var(--primary)/.45)] bg-gradient-to-b from-[hsl(var(--card))] to-[hsl(42_60%_20%)] p-5">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="mb-1 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">{t('setup.ranked_current')}</div>
-                    <div className="flex items-center gap-2"><Trophy size={18} className="text-[hsl(var(--primary))]" /><span className="font-display text-xl">{profile?.levelTitle ?? '—'}</span><span className="text-xs font-bold text-[hsl(var(--muted-foreground))]">· {formatNumber(profile?.rating ?? 0)}</span></div>
-                  </div>
-                  <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--muted)/.5)] px-4 py-2.5 text-center">
-                    <Coins size={16} className="mx-auto mb-1 text-[hsl(var(--primary))]" />
-                    <div className="text-sm font-extrabold">{formatNumber(profile?.coins ?? 0)}</div>
-                    <div className="text-[9px] text-[hsl(var(--muted-foreground))]">{t('setup.ranked_balance')}</div>
-                  </div>
-                </div>
-                <ul className="space-y-2 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">
-                  <li className="flex gap-2"><Swords size={14} className="mt-1 shrink-0 text-[hsl(var(--primary))]" /><span>{t('setup.ranked_rules_1')}</span></li>
-                  <li className="flex gap-2"><Coins size={14} className="mt-1 shrink-0 text-[hsl(var(--primary))]" /><span>{t('setup.ranked_stakes_note')}</span></li>
-                </ul>
-              </section>
-            )}
-            {mode === 'friends' && (
-              <>
-                <section data-testid="setup-friends-pick" className="rounded-3xl border border-[hsl(var(--accent)/.4)] bg-[hsl(var(--card))] p-5">
-                  <div className="mb-1 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">{t('setup.friends_pick_kicker')}</div>
-                  <div className="mb-3 font-display text-xl">{t('setup.friends_pick_title')}</div>
-                  <div className="relative mb-3">
-                    <Search size={15} className="absolute right-3 top-3 text-[hsl(var(--muted-foreground))]" />
-                    <input data-testid="input-friend-search" value={friendSearch} onChange={(event) => setFriendSearch(event.target.value)} placeholder={t('setup.friends_search')} className="h-10 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] pr-9 pl-3 text-xs outline-none focus:ring-2 focus:ring-[hsl(var(--primary)/.5)]" />
-                  </div>
-                  {friendsQuery.isLoading ? <Skeleton className="h-20" /> : friends.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-[hsl(var(--border))] p-4 text-center text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('setup.friends_empty')}</div>
-                  ) : (
-                    <div className="grid max-h-52 gap-2 overflow-y-auto scrollbar-thin pl-1">
-                      {friends.map((friend: any) => {
-                        const selected = selectedFriendIds.includes(friend.playerId);
-                        return (
-                          <button key={friend.playerId} data-testid={`setup-friend-${friend.playerId}`} onClick={() => toggleFriend(friend.playerId)} className={'flex items-center gap-3 rounded-2xl border p-2.5 text-right transition-all active:scale-[.98] ' + (selected ? 'border-[hsl(var(--primary)/.6)] bg-[hsl(var(--primary)/.1)] shadow-[0_6px_18px_-8px_hsl(42_80%_50%/.6)]' : 'border-[hsl(var(--border))] bg-[hsl(var(--background))]')}>
-                            <Avatar name={friend.displayName} size="sm" online={friend.online} />
-                            <span className="flex-1 text-xs font-extrabold">{friend.displayName}</span>
-                            <span className={'h-4 w-4 rounded-full border-2 transition-all ' + (selected ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))]' : 'border-[hsl(var(--border))]')} />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </section>
-                <section data-testid="setup-friends-room" className="rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5">
-                  <div className="mb-3 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">{t('setup.friends_room_kicker')}</div>
-                  <label className="mb-3 block text-xs font-bold">{t('setup.friends_room_name')}
-                    <input data-testid="input-setup-room-name" value={roomName} onChange={(event) => setRoomName(event.target.value)} maxLength={40} placeholder={t('setup.friends_room_placeholder')} className="mt-1.5 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm font-normal outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" />
-                  </label>
-                  <div className="mb-2 text-xs font-bold">{t('setup.friends_format')}</div>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(['classic', 'shelem'] as const).map((fmt) => (
-                      <button key={fmt} data-testid={`setup-format-${fmt}`} onClick={() => setFormat(fmt)} className={'rounded-xl border px-3 py-2.5 text-xs font-extrabold transition-all active:scale-[.98] ' + (format === fmt ? 'border-[hsl(var(--primary)/.6)] bg-[hsl(var(--primary)/.12)] text-[hsl(var(--primary))]' : 'border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))]')}>{fmt === 'classic' ? t('setup.format_classic') : t('setup.format_shelem')}</button>
-                    ))}
-                  </div>
-                  <div className="mb-2 mt-3 text-xs font-bold">{t('rooms.visibility')}</div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button type="button" data-testid="setup-visibility-public" onClick={() => setFriendsVisibility('PUBLIC')} className={'flex items-start gap-2 rounded-xl border p-3 text-right transition-all active:scale-[.98] ' + (friendsVisibility === 'PUBLIC' ? 'border-[hsl(var(--primary)/.6)] bg-[hsl(var(--primary)/.12)]' : 'border-[hsl(var(--border))] bg-[hsl(var(--background))]')}>
-                      <Globe size={15} className={friendsVisibility === 'PUBLIC' ? 'text-[hsl(var(--primary))]' : 'text-[hsl(var(--muted-foreground))]'} />
-                      <span><span className="block text-xs font-extrabold">{t('rooms.vis_public_title')}</span><span className="mt-0.5 block text-[10px] text-[hsl(var(--muted-foreground))]">{t('rooms.vis_public_desc')}</span></span>
-                    </button>
-                    <button type="button" data-testid="setup-visibility-private" onClick={() => setFriendsVisibility('PRIVATE')} className={'flex items-start gap-2 rounded-xl border p-3 text-right transition-all active:scale-[.98] ' + (friendsVisibility === 'PRIVATE' ? 'border-[hsl(var(--primary)/.6)] bg-[hsl(var(--primary)/.12)]' : 'border-[hsl(var(--border))] bg-[hsl(var(--background))]')}>
-                      <Lock size={15} className={friendsVisibility === 'PRIVATE' ? 'text-[hsl(var(--primary))]' : 'text-[hsl(var(--muted-foreground))]'} />
-                      <span><span className="block text-xs font-extrabold">{t('rooms.vis_private_title')}</span><span className="mt-0.5 block text-[10px] text-[hsl(var(--muted-foreground))]">{t('rooms.vis_private_desc')}</span></span>
-                    </button>
-                  </div>
-                  <label className="mt-3 block text-xs font-bold">{t('rooms.description_label')}<input data-testid="input-setup-room-description" value={friendsDescription} onChange={(event) => setFriendsDescription(event.target.value)} maxLength={120} placeholder={t('rooms.description_placeholder')} className="mt-1.5 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm font-normal outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" /></label>
-                  <div className="mt-3 flex items-center gap-2 rounded-xl bg-[hsl(var(--muted)/.5)] px-3 py-2 text-[10px] font-bold text-[hsl(var(--muted-foreground))]"><Eye size={13} />{t('setup.friends_privacy')}</div>
-                </section>
-                {friendsInvite && <PrivateRoomInviteModal roomId={friendsInvite.id} roomName={friendsInvite.name} onClose={() => { setFriendsInvite(null); setLocation('/rooms'); }} onFeedback={onFeedback} />}
-              </>
-            )}
-            <MatchSummary mode={mode} />
-            <button
-              data-testid="setup-primary-action"
-              onClick={primaryAction}
-              disabled={actionDisabled}
-              className="btn-shine flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-5 py-3.5 text-sm font-extrabold text-[hsl(350_55%_12%)] shadow-[0_14px_36px_-10px_hsl(42_80%_50%/.65),inset_0_1px_0_hsl(45_90%_75%/.8)] transition-all active:scale-[.98] disabled:cursor-not-allowed disabled:from-[hsl(var(--muted))] disabled:to-[hsl(var(--muted))] disabled:text-[hsl(var(--muted-foreground))] disabled:shadow-none"
-            >
-              {mode === 'quick' ? <Zap size={17} /> : mode === 'ranked' ? <Trophy size={17} /> : <Users size={17} />}
-              {actionLabel}
-            </button>
-            {mode === 'friends' && actionDisabled && <p className="text-center text-[10px] text-[hsl(var(--muted-foreground))]">{t('setup.disabled_hint')}</p>}
-          </div>
-        </>
-      ) : (
-        <div className="reveal">
-          <div className="mb-4 flex items-center justify-center gap-2 rounded-2xl border border-[hsl(var(--primary)/.4)] bg-[hsl(var(--primary)/.08)] px-4 py-3 text-center text-xs font-extrabold text-[hsl(var(--primary))]">
-            <span className="pulse-dot h-2 w-2 rounded-full bg-[hsl(var(--primary))]" />
-            {mode === 'ranked' ? t('setup.searching_ranked') : t('setup.searching_quick')}
-          </div>
-          <QuickMatch onFeedback={onFeedback} variant={mode === 'ranked' ? 'ranked' : 'casual'} autoJoin />
-          <button onClick={() => setSearching(false)} className="mx-auto mt-4 block rounded-xl border border-[hsl(var(--border))] px-4 py-2 text-xs font-bold text-[hsl(var(--muted-foreground))]">{t('setup.back_to_config')}</button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ---- Phase 11: Social tab — consolidation of social features (spec 11.20) ----
-// ---- Phase 11: Social tab — the rofagha hub (spec 11.20) ----
-// ---- Phase 11: Social tab — the rofagha hub (spec 11.20) ----
 function Social() {
   const t = useT();
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | undefined>(undefined);
@@ -2781,7 +1941,7 @@ function Social() {
 
 function Router() {
   const [location] = useLocation();
-  return <ErrorBoundary resetKey={location}><Switch><Route path="/" component={Home} /><Route path="/play" component={PlayPage} /><Route path="/social" component={Social} /><Route path="/rooms" component={Rooms} /><Route path="/shop" component={Shop} /><Route path="/pass" component={PassPage} /><Route path="/rankings" component={Rankings} /><Route path="/profile" component={Profile} /><Route path="/table/:id" component={Table} /><Route path="/replay/:id" component={Replay} /><Route component={NotFound} /></Switch></ErrorBoundary>;
+  return <ErrorBoundary resetKey={location}><Switch><Route path="/" component={() => <Home RankingRow={RankingRow} />} /><Route path="/play" component={PlayPage} /><Route path="/social" component={Social} /><Route path="/rooms" component={Rooms} /><Route path="/shop" component={Shop} /><Route path="/pass" component={PassPage} /><Route path="/rankings" component={Rankings} /><Route path="/profile" component={Profile} /><Route path="/table/:id" component={Table} /><Route path="/replay/:id" component={Replay} /><Route component={NotFound} /></Switch></ErrorBoundary>;
 }
 
 function Gate() {

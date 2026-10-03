@@ -1,14 +1,8 @@
-import { Home as HomeIcon, LayoutGrid, Medal, ShoppingBag, Trophy, Users, Zap } from 'lucide-react';
+export const apiBaseUrl = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') ?? '';
+
+import { Trophy, Users, Zap } from 'lucide-react';
 
 // Top-level constants shared across screens. Extracted from App.tsx (wave 1).
-
-export const navItems = [
-  { href: '/', label: 'میدان اصلی', icon: HomeIcon },
-  { href: '/rooms', label: 'اتاق‌ها', icon: LayoutGrid },
-  { href: '/shop', label: 'بازارچه', icon: ShoppingBag },
-  { href: '/rankings', label: 'نردبان', icon: Trophy },
-  { href: '/profile', label: 'پروفایل من', icon: Medal },
-];
 
 export const HERO_MOTES = [
   { l: '12%', w: 5, o: 0.7, d: 9 }, { l: '30%', w: 3, o: 0.5, d: 12 }, { l: '52%', w: 6, o: 0.8, d: 10 },
