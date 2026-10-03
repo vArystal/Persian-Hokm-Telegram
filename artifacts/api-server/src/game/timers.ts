@@ -89,7 +89,7 @@ export function armTurnTimer(match: MatchState) {
   }
   cancelTurnTimer(match.id);
   const token = turnToken(match);
-  const timeout = setTimeout(() => {
+  const timeout = setTimeout(async () => {
     turnTimers.delete(match.id);
     const live = getMatch(match.id);
     if (!live || turnToken(live) !== token || !hooks) return;
@@ -100,20 +100,20 @@ export function armTurnTimer(match: MatchState) {
           // claim the minimum contract instead of burning endless redeals.
           const allOthersPassed =
             live.bidding.highestBid === null && live.bidding.spokenIds.length >= 3;
-          placeBid(live, live.bidding.currentBidderId, allOthersPassed ? { amount: SHELEM_MIN_BID } : { pass: true });
+          await placeBid(live, live.bidding.currentBidderId, allOthersPassed ? { amount: SHELEM_MIN_BID } : { pass: true });
         } else {
-          autoPassBid(live);
+          await autoPassBid(live);
         }
       } else if (live.awaitingTrump) {
         if (botControlled) {
-          botChooseTrump(live);
+          await botChooseTrump(live);
         } else {
-          autoChooseTrump(live);
+          await autoChooseTrump(live);
         }
       } else if (botControlled) {
-        botPlayCard(live);
+        await botPlayCard(live);
       } else {
-        autoPlayCard(live);
+        await autoPlayCard(live);
       }
       hooks.onMatchChange(live);
     } catch (error) {
@@ -129,14 +129,14 @@ export function armTurnTimer(match: MatchState) {
 }
 
 /** Bot-controlled hakem: declare the suit it holds the most of. */
-function botChooseTrump(live: MatchState) {
+async function botChooseTrump(live: MatchState) {
   const suit = bestTrumpSuit(live, live.hakemId!);
-  chooseTrump(live, live.hakemId!, suit);
+  await chooseTrump(live, live.hakemId!, suit);
   armTurnTimer(live);
 }
 
 /** Bot-controlled turn: play the best legal card (no chat spam). */
-function botPlayCard(live: MatchState) {
+async function botPlayCard(live: MatchState) {
   const cardId = bestLegalCardId(live, live.currentTurn!);
   if (!cardId) {
     logger.error(
@@ -145,7 +145,7 @@ function botPlayCard(live: MatchState) {
     );
     return;
   }
-  playCard(live, live.currentTurn!, cardId);
+  await playCard(live, live.currentTurn!, cardId);
 
   if (live.status === "پایان بازی" || live.matchWinner) {
     cancelTurnTimer(live.id);
@@ -158,15 +158,15 @@ function botPlayCard(live: MatchState) {
 }
 
 /** Timeout on the hakem's trump choice: pick a suit for them and continue. */
-function autoChooseTrump(live: MatchState) {
+async function autoChooseTrump(live: MatchState) {
   const suit = randomTrumpSuit();
-  chooseTrump(live, live.hakemId!, suit);
+  await chooseTrump(live, live.hakemId!, suit);
   pushChat(live, "system", "سیستم", "حاکم وقتش تمام شد؛ حکم خودکار انتخاب شد.");
   armTurnTimer(live);
 }
 
 /** Timeout on a player's turn: play their lowest legal card and settle. */
-function autoPlayCard(live: MatchState) {
+async function autoPlayCard(live: MatchState) {
   const cardId = lowestLegalCardId(live, live.currentTurn!);
   if (!cardId) {
     logger.error(
@@ -176,7 +176,7 @@ function autoPlayCard(live: MatchState) {
     return;
   }
   const seat = live.players.find((player) => player.playerId === live.currentTurn);
-  playCard(live, live.currentTurn!, cardId);
+  await playCard(live, live.currentTurn!, cardId);
   pushChat(live, "system", "سیستم", `${seat?.name ?? "بازیکن"} وقتش تمام شد و برگه‌ی خودکار بازی شد.`);
 
   if (live.status === "پایان بازی" || live.matchWinner) {
@@ -201,13 +201,13 @@ export function cancelTurnTimer(tableId: string) {
 export function scheduleNextHand(tableId: string) {
   cancelHandTimer(tableId);
   if (HAND_BREAK_MS <= 0) return;
-  const timeout = setTimeout(() => {
+  const timeout = setTimeout(async () => {
     handTimers.delete(tableId);
     const live = getMatch(tableId);
     if (!live || !hooks) return;
     if (live.status !== "پایان دست" || live.matchWinner) return;
     try {
-      nextHand(live);
+      await nextHand(live);
       pushChat(live, "system", "سیستم", `دست ${live.handNumber} شروع شد؛ حاکم جدید حکم را انتخاب می‌کند.`);
       armTurnTimer(live);
       hooks.onMatchChange(live);

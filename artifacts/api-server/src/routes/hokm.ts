@@ -1458,7 +1458,7 @@ async function startRoomMatch(room: Room): Promise<void> {
   if (isShelemMode(room.mode)) {
     startShelemBidding(match);
   }
-  putMatch(match);
+  await putMatch(match);
   armTurnTimer(match);
   room.startedAt = new Date().toISOString();
   room.lastActivityAt = room.startedAt;
@@ -1686,7 +1686,7 @@ async function botMaintenanceTick() {
         const goneMs = now - new Date(seat.disconnectedAt).getTime();
         if (goneMs >= RECONNECT_GRACE_SECONDS * 1000) {
           const bot = playerStore.createBot(BOT_NAMES[seat.seat % BOT_NAMES.length]);
-          replaceSeatWithBot(match, seat.seat, bot.id, bot.displayName);
+          await replaceSeatWithBot(match, seat.seat, bot.id, bot.displayName);
           pushChat(match, "system", "سیستم", `${seat.name} برنگشت؛ ربات جایش را گرفت.`);
           armTurnTimer(match);
           broadcastMatch(match);
@@ -2246,7 +2246,7 @@ router.post("/tables/:tableId/play", requireAuth, async (req, res) => {
   const player = request.player!;
   const wasHandOver = match.status === "پایان دست" || match.status === "پایان بازی";
   try {
-    playCard(match, player.id, body.cardId);
+    await playCard(match, player.id, body.cardId);
   } catch (error) {
     if (error instanceof PlayError) {
       res.status(error.status).json({ error: error.message });
@@ -2288,7 +2288,7 @@ router.post("/tables/:tableId/trump", requireAuth, async (req, res) => {
     return;
   }
   try {
-    chooseTrump(match, request.player!.id, body.suit);
+    await chooseTrump(match, request.player!.id, body.suit);
   } catch (error) {
     if (error instanceof PlayError) {
       res.status(error.status).json({ error: error.message });
@@ -2308,7 +2308,7 @@ router.post("/tables/:tableId/trump", requireAuth, async (req, res) => {
   res.json(GetTableStateResponse.parse(viewFor(match, request.player!.id, isOnline)));
 });
 
-router.post("/tables/:tableId/bid", requireAuth, (req, res) => {
+router.post("/tables/:tableId/bid", requireAuth, async (req, res) => {
   const request = req as AuthedRequest;
   const params = GetTableStateParams.parse(req.params);
   const body = PlaceBidBody.parse(req.body);
@@ -2318,7 +2318,7 @@ router.post("/tables/:tableId/bid", requireAuth, (req, res) => {
     return;
   }
   try {
-    placeBid(match, request.player!.id, body);
+    await placeBid(match, request.player!.id, body);
   } catch (error) {
     if (error instanceof PlayError) {
       res.status(error.status).json({ error: error.message });
@@ -2331,7 +2331,7 @@ router.post("/tables/:tableId/bid", requireAuth, (req, res) => {
   res.json(GetTableStateResponse.parse(viewFor(match, request.player!.id, isOnline)));
 });
 
-router.post("/tables/:tableId/rematch", requireAuth, (req, res) => {
+router.post("/tables/:tableId/rematch", requireAuth, async (req, res) => {
   const request = req as AuthedRequest;
   const params = GetTableStateParams.parse(req.params);
   const match = getMatch(params.tableId);
@@ -2345,7 +2345,7 @@ router.post("/tables/:tableId/rematch", requireAuth, (req, res) => {
     return;
   }
   try {
-    rematch(match);
+    await rematch(match);
   } catch (error) {
     if (error instanceof PlayError) {
       res.status(error.status).json({ error: error.message });
@@ -2357,7 +2357,7 @@ router.post("/tables/:tableId/rematch", requireAuth, (req, res) => {
   const room = rooms.find((item) => item.id === params.tableId);
   if (room) {
     room.status = "در حال بازی";
-    void persistRoom(room);
+    await persistRoom(room);
     broadcastRoom(room.id, () => roomSnapshot(room));
   }
   broadcastMatch(match);
@@ -2750,7 +2750,7 @@ router.post(
         const seat = match.players.find((member) => member.playerId === player.id);
         if (!seat) continue;
         seat.equippedCardBack = item.id;
-        void saveMatch(match);
+        await saveMatch(match);
         broadcastMatch(match);
       }
     }
@@ -2855,7 +2855,7 @@ router.post("/tables/:tableId/chat", requireAuth, async (req, res) => {
     return;
   }
   pushChat(match, player.id, player.displayName, moderated.text);
-  putMatch(match);
+  await putMatch(match);
   player.chatMessages = (player.chatMessages ?? 0) + 1;
   if (quick) player.quickPhrasesSent = (player.quickPhrasesSent ?? 0) + 1;
   await playerStore.persist(player);
@@ -2927,7 +2927,7 @@ async function tryQuickMatch() {
         })),
       ),
     });
-    putMatch(match);
+    await putMatch(match);
     armTurnTimer(match);
     await persistRoom(room);
     markMatched(batch.map((entry) => entry.playerId), room.id);

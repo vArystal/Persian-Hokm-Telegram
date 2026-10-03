@@ -263,9 +263,9 @@ export function createMatch(input: {
  * player belonging to the team that won the previous hand. Match-level scores
  * (`handsWon`, `matchWinner`) are preserved.
  */
-export function nextHand(match: MatchState): MatchState {
+export async function nextHand(match: MatchState): Promise<MatchState> {
   if (isShelemMode(match.mode)) {
-    return nextHandShelem(match);
+    return await nextHandShelem(match);
   }
   if (match.status !== "پایان دست" || match.matchWinner) {
     throw new PlayError("The next hand can only be dealt after a finished hand", 400);
@@ -306,7 +306,7 @@ export function nextHand(match: MatchState): MatchState {
   match.status = "در انتظار حکم";
   match.handNumber += 1;
   match.turnStartedAt = new Date().toISOString();
-  void saveMatch(match);
+  await saveMatch(match);
   return match;
 }
 
@@ -330,7 +330,7 @@ export function randomTrumpSuit(): string {
 }
 
 /** The hakem declares the trump suit for this hand. */
-export function chooseTrump(match: MatchState, playerId: string, suit: string): MatchState {
+export async function chooseTrump(match: MatchState, playerId: string, suit: string): Promise<MatchState> {
   if (match.status === "پایان دست") {
     throw new PlayError("This hand is already finished", 400);
   }
@@ -347,7 +347,7 @@ export function chooseTrump(match: MatchState, playerId: string, suit: string): 
   match.awaitingTrump = false;
   match.status = "در جریان";
   match.turnStartedAt = new Date().toISOString();
-  void saveMatch(match);
+  await saveMatch(match);
   return match;
 }
 
@@ -359,9 +359,9 @@ function trickStrength(played: PlayedCard, ledSuit: string, trumpSuit: string | 
 }
 
 /** Play one legal card on behalf of a seated player. */
-export function playCard(match: MatchState, playerId: string, cardId: string): MatchState {
+export async function playCard(match: MatchState, playerId: string, cardId: string): Promise<MatchState> {
   if (isShelemMode(match.mode)) {
-    return placeShelemCard(match, playerId, cardId);
+    return await placeShelemCard(match, playerId, cardId);
   }
   if (match.awaitingTrump) {
     throw new PlayError("Trump has not been declared yet", 400);
@@ -450,12 +450,12 @@ export function playCard(match: MatchState, playerId: string, cardId: string): M
     match.turnStartedAt = new Date().toISOString();
   }
 
-  void saveMatch(match);
+  await saveMatch(match);
   return match;
 }
 
 /** Start a completely fresh match on the same table. Only after a finished game. */
-export function rematch(match: MatchState): MatchState {
+export async function rematch(match: MatchState): Promise<MatchState> {
   if (match.status !== "پایان بازی" || !match.matchWinner) {
     throw new PlayError("The current game is still in progress", 400);
   }
@@ -486,7 +486,7 @@ export function rematch(match: MatchState): MatchState {
   if (isShelemMode(match.mode)) {
     startShelemBidding(match);
   }
-  void saveMatch(match);
+  await saveMatch(match);
   return match;
 }
 
@@ -584,9 +584,9 @@ export function getMatch(tableId: string): MatchState | undefined {
   return matches.get(tableId);
 }
 
-export function putMatch(match: MatchState) {
+export async function putMatch(match: MatchState) {
   matches.set(match.id, match);
-  void saveMatch(match);
+  await saveMatch(match);
 }
 
 export function restoreMatch(match: MatchState) {

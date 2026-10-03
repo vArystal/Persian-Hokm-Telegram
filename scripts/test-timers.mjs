@@ -136,10 +136,12 @@ async function makeAfkRoom(label) {
   }
   const started = await api(`/rooms/${roomId}/start`, { method: "POST", token: players[0].token });
   if (started.status >= 300) throw new Error(`start failed: ${started.status}`);
-  // wait for the deal
+  // wait for the deal — during the trump phase classic Hokm shows each player
+  // only their first five cards (viewFor initialDeal), so the deal is confirmed
+  // by a five-card hand while awaitingTrump is still true.
   for (let i = 0; i < 40; i++) {
     const state = await stateOf(roomId, players[0]);
-    if (state?.hand?.length === 13 && state.awaitingTrump) return { roomId, players };
+    if (state?.hand?.length === 5 && state.awaitingTrump) return { roomId, players };
     await sleep(250);
   }
   throw new Error("table never auto-dealt");
@@ -329,14 +331,23 @@ section("4. full AFK match settles, and every timer is cleared at game end");
   });
   await sleep(3 * TURN_TIMEOUT_MS + HAND_BREAK_MS + 500);
   const later = await stateOf(roomId, players[0]);
-  const frozenNow = JSON.stringify({
-    status: later.status,
-    hand: later.handNumber,
-    handsWon: later.handsWon,
-    trick: later.trick,
-  });
-  if (frozenAt === frozenNow) ok("no zombie timer mutated the finished match");
-  else fail("state changed after game end — zombie timer", `${frozenAt} → ${frozenNow}`);
+  // The finished-room sweeper (7748df9) collects unwatched "پایان بازی" rooms
+  // within ~2s of game end. These AFK players never attach an SSE stream, so a
+  // missing table here means the intended collector removed the room — a
+  // collected table cannot be mutated by a zombie timer (the sweeper also
+  // cancels its timers, asserted above).
+  if (!later?.status) {
+    ok("finished table was collected by the sweeper — nothing left for a zombie to mutate");
+  } else {
+    const frozenNow = JSON.stringify({
+      status: later.status,
+      hand: later.handNumber,
+      handsWon: later.handsWon,
+      trick: later.trick,
+    });
+    if (frozenAt === frozenNow) ok("no zombie timer mutated the finished match");
+    else fail("state changed after game end — zombie timer", `${frozenAt} → ${frozenNow}`);
+  }
 }
 
 function allGained(before, after) {

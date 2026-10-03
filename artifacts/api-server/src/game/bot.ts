@@ -120,12 +120,12 @@ export function bestTrumpSuit(match: MatchState, playerId: string): string {
  * Permanently hand a seat to a bot (reconnect grace expired). The bot
  * inherits the hand and every live reference (turn, hakem, leader).
  */
-export function replaceSeatWithBot(
+export async function replaceSeatWithBot(
   match: MatchState,
   seat: number,
   botId: string,
   botName: string,
-): void {
+): Promise<void> {
   const player = match.players.find((entry) => entry.seat === seat);
   if (!player) return;
   const oldId = player.playerId;
@@ -144,5 +144,5 @@ export function replaceSeatWithBot(
   if (match.hakemId === oldId) match.hakemId = botId;
   if (match.leaderId === oldId) match.leaderId = botId;
 
-  void saveMatch(match);
+  await saveMatch(match);
 }

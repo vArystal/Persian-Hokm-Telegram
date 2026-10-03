@@ -127,7 +127,7 @@ export function startShelemBidding(match: MatchState): MatchState {
 export type BidInput = { pass?: boolean; amount?: number | null };
 
 /** A seated player bids or passes during the open auction. */
-export function placeBid(match: MatchState, playerId: string, input: BidInput): MatchState {
+export async function placeBid(match: MatchState, playerId: string, input: BidInput): Promise<MatchState> {
   if (match.mode !== SHELEM_MODE || !match.bidding) {
     throw new PlayError("This table is not in a Shelem auction", 400);
   }
@@ -184,16 +184,16 @@ export function placeBid(match: MatchState, playerId: string, input: BidInput): 
     }
     match.turnStartedAt = new Date().toISOString();
   }
-  void saveMatch(match);
+  await saveMatch(match);
   return match;
 }
 
 /** Auto-pass used by the turn timers for AFK bidders. */
-export function autoPassBid(match: MatchState): MatchState {
+export async function autoPassBid(match: MatchState): Promise<MatchState> {
   if (!match.bidding || match.bidding.status !== "open" || !match.bidding.currentBidderId) {
     return match;
   }
-  return placeBid(match, match.bidding.currentBidderId, { pass: true });
+  return await placeBid(match, match.bidding.currentBidderId, { pass: true });
 }
 
 function concludeAuction(match: MatchState) {
@@ -230,7 +230,7 @@ function redealAllPassed(match: MatchState) {
 // --- Play ------------------------------------------------------------------
 
 /** Play one card under Shelem rules (13 full tricks, contract settlement). */
-export function placeShelemCard(match: MatchState, playerId: string, cardId: string): MatchState {
+export async function placeShelemCard(match: MatchState, playerId: string, cardId: string): Promise<MatchState> {
   if (match.bidding?.status !== "concluded" || match.bidding.target == null) {
     throw new PlayError("The auction is not finished yet", 400);
   }
@@ -313,7 +313,7 @@ export function placeShelemCard(match: MatchState, playerId: string, cardId: str
     match.turnStartedAt = new Date().toISOString();
   }
 
-  void saveMatch(match);
+  await saveMatch(match);
   return match;
 }
 
@@ -324,7 +324,7 @@ export function placeShelemCard(match: MatchState, playerId: string, cardId: str
  * Hokm's winning-team rule), a fresh auction opens, and match-level scores
  * (`handsWon`, `matchWinner`) are preserved.
  */
-export function nextHandShelem(match: MatchState): MatchState {
+export async function nextHandShelem(match: MatchState): Promise<MatchState> {
   if (match.status !== "پایان دست" || match.matchWinner) {
     throw new PlayError("The next hand can only be dealt after a finished hand", 400);
   }
@@ -362,7 +362,7 @@ export function nextHandShelem(match: MatchState): MatchState {
   match.status = "در مزایده";
   match.handNumber += 1;
   match.turnStartedAt = new Date().toISOString();
-  void saveMatch(match);
+  await saveMatch(match);
   return match;
 }
 

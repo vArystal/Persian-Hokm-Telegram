@@ -366,6 +366,9 @@ export async function listPersistedProfiles(): Promise<ProfileSnapshot[]> {
   }
 }
 
+/**
+ * Must be awaited by callers in mutation paths. Fire-and-forget is a bug — see docs/persistence-policy.md.
+ */
 export async function saveProfile(profile: ProfileSnapshot) {
   if (!database) return;
   try {
@@ -546,6 +549,9 @@ export async function hydrateAllMatches<T extends { id: string; status: string }
   }
 }
 
+/**
+ * Must be awaited by callers in mutation paths. Fire-and-forget is a bug — see docs/persistence-policy.md.
+ */
 export async function saveMatch<T extends { id: string; status: string }>(
   state: T,
 ) {
