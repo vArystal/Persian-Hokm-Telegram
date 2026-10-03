@@ -1,16 +1,16 @@
 import { FestivalTournament, FestivalArtwork } from './festival-tournament';
 import { useEffect, useRef, useState } from 'react';
-import { animate, AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { sfx } from './sfx';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Link, Route, Switch, useLocation, useParams, Router as WouterRouter } from 'wouter';
 import {
-  Accessibility, ArrowLeft, ArrowRight, ArrowUpLeft, BarChart3, Bell, CalendarDays, Check, ChevronDown, ChevronRight, ChevronUp, Clock3, UserPlus,
-  CircleHelp, Coins, Copy, Dices, Gift, Handshake, Share2, Crown, Eye, Flag, Gem, Home as HomeIcon, Info, LayoutGrid, Medal,
+  Accessibility, ArrowLeft, ArrowRight, ArrowUpLeft, BarChart3, CalendarDays, Check, ChevronDown, ChevronRight, ChevronUp, Clock3, UserPlus,
+  Coins, Copy, Dices, Gift, Handshake, Share2, Crown, Eye, Flag, Gem, LayoutGrid, Medal,
   Coffee, Flame,
   MessageCircle, Minus, MoreHorizontal, Play, Plus, RefreshCw, Search, Settings, ShieldAlert, ShieldCheck, Lock, Globe, KeyRound, UserMinus, TrendingDown,
   Download, Trash2,
-  ShoppingBag, Spade, Sparkles, Star, Swords, Target, TrendingUp, Trophy, Users, X, Zap,
+  Spade, Sparkles, Star, Swords, Target, TrendingUp, Trophy, Users, X, Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -52,123 +52,25 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
+import { AnimatedNumber } from './components/AnimatedNumber';
+import { Pips } from './components/Pips';
+import { ErrorBanner } from './components/ErrorBanner';
+import { Skeleton } from './components/Skeleton';
+import { Feedback } from './components/Feedback';
+import { Avatar } from './components/Avatar';
+import { Shell } from './components/Shell';
+import { SectionHeader } from './components/SectionHeader';
+import { errorText, formatNumber } from './lib/format';
+import {
+  HERO_MOTES, LADDER_PERIODS, LadderPeriodKey, EQUIP_SLOT_BY_CATEGORY, EQUIPPABLE_CATEGORIES,
+  TABLE_PROP_NAMES, SHOP_SECTION_TABS, REQUEST_STATE_LABELS, SETUP_MODES, SetupMode,
+} from './constants';
 import './index.css';
 
 const queryClient = new QueryClient();
 const apiBaseUrl = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') ?? '';
 setBaseUrl(apiBaseUrl || null);
 setAuthTokenGetter(() => readStoredToken());
-
-const navItems = [
-  { href: '/', label: 'میدان اصلی', icon: HomeIcon },
-  { href: '/rooms', label: 'اتاق‌ها', icon: LayoutGrid },
-  { href: '/shop', label: 'بازارچه', icon: ShoppingBag },
-  { href: '/rankings', label: 'نردبان', icon: Trophy },
-  { href: '/profile', label: 'پروفایل من', icon: Medal },
-];
-
-function initials(value = 'ه') { return value.split(' ').map((part) => part[0]).slice(0, 2).join(''); }
-function errorText(error: unknown) { return error instanceof Error ? error.message : 'خطایی پیش آمد. دوباره تلاش کنید.'; }
-function formatNumber(value: number | undefined) { return new Intl.NumberFormat('fa-IR').format(value ?? 0); }
-
-// Phase 29: numbers that count up/down instead of jumping (snaps instantly
-// when prefers-reduced-motion is set). Persian digits via formatNumber.
-function AnimatedNumber({ value }: { value: number }) {
-  const [shown, setShown] = useState(value);
-  const [reduced] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  useEffect(() => {
-    if (reduced || shown === value) { setShown(value); return; }
-    const controls = animate(shown, value, { duration: 0.5, ease: 'easeOut', onUpdate: (v) => setShown(Math.round(v)) });
-    return () => controls.stop();
-  }, [value, reduced, shown]);
-  return <>{formatNumber(shown)}</>;
-}
-
-// Phase 29: 7-slot tile tally for hands won — a real visual score, not just digits.
-function Pips({ n, tone }: { n: number; tone: 'primary' | 'accent' }) {
-  return (
-    <div className="mt-1.5 flex justify-center gap-1" data-testid={`pips-${tone}`} aria-label={`${n}/7`}>
-      {Array.from({ length: 7 }, (_, i) => (
-        <span key={i} className={`pip ${i < n ? `pip-on${tone === 'accent' ? '-accent' : ''}` : ''}`} />
-      ))}
-    </div>
-  );
-}
-
-// Phase 29: calm, actionable network error state — not a raw error dump.
-function ErrorBanner({ onRetry, message }: { onRetry: () => void; message: string }) {
-  return (
-    <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 text-sm">
-      <span className="text-[hsl(var(--muted-foreground))]">{message}</span>
-      <button onClick={onRetry} className="rounded-xl bg-[hsl(var(--primary))] px-4 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))]">تلاش دوباره</button>
-    </div>
-  );
-}
-
-function Skeleton({ className = '' }: { className?: string }) {
-  return <div className={`animate-pulse rounded-xl bg-[hsl(var(--muted))] ${className}`} />;
-}
-
-function Feedback({ kind, message, onClose }: { kind: 'success' | 'error'; message: string; onClose: () => void }) {
-  return (
-    <div data-testid="status-feedback" className={`fixed bottom-5 left-5 z-50 flex max-w-sm items-center gap-3 rounded-2xl border px-4 py-3 text-sm shadow-xl ${kind === 'success' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-800'}`}>
-      {kind === 'success' ? <Check size={17} /> : <Info size={17} />}
-      <span className="flex-1">{message}</span>
-      <button data-testid="button-close-feedback" onClick={onClose} aria-label="بستن"><X size={16} /></button>
-    </div>
-  );
-}
-
-function Avatar({ name, size = 'md', online = false }: { name?: string; size?: 'sm' | 'md' | 'lg'; online?: boolean }) {
-  const sizes = { sm: 'h-8 w-8 text-[10px]', md: 'h-10 w-10 text-xs', lg: 'h-16 w-16 text-lg' };
-  return (
-    <div className="relative shrink-0">
-      <div data-testid={`img-avatar-${name ?? 'player'}`} className={`flex items-center justify-center rounded-full bg-[hsl(var(--primary))] font-extrabold text-[hsl(var(--primary-foreground))] ${sizes[size]}`}>{initials(name)}</div>
-      {online && <span className="pulse-dot absolute bottom-0 left-0 h-2.5 w-2.5 rounded-full border-2 border-[hsl(var(--card))] bg-emerald-500" />}
-    </div>
-  );
-}
-
-function Shell({ children, onFeedback }: { children: React.ReactNode; onFeedback?: (kind: 'success' | 'error', message: string) => void }) {
-  const [location] = useLocation();
-  const [notifOpen, setNotifOpen] = useState(false);
-  const profileQuery = useGetMyProfile();
-  const profile = profileQuery.data;
-  const notifQuery = useListMyNotifications();
-  const markRead = useMarkAllNotificationsRead();
-  const notifications = notifQuery.data ?? [];
-  const unread = notifications.filter((entry) => !entry.read).length;
-  const toggleNotifications = () => {
-    if (!notifOpen && unread > 0) markRead.mutate(undefined, { onSuccess: () => notifQuery.refetch() });
-    setNotifOpen(!notifOpen);
-  };
-  return (
-    <div dir="rtl" className="arena-shell grain text-[hsl(var(--foreground))]">
-      <main className="min-h-[100dvh] ">
-        <header className="sticky top-0 z-10 flex h-[74px] items-center justify-between border-b border-[hsl(var(--border)/.65)] bg-[hsl(var(--background)/.88)] px-5 backdrop-blur-xl sm:px-8">
-          <div className="hidden text-sm font-semibold text-[hsl(var(--muted-foreground))] sm:block">چهارشنبه، شبِ بازی</div>
-          <div className="mr-auto flex items-center gap-2 sm:mr-0"><Link href="/shop" data-testid="link-shop-top" className="flex items-center gap-1.5 rounded-xl border border-[hsl(var(--primary)/.35)] bg-[hsl(var(--primary)/.1)] px-3 py-1.5 text-xs font-extrabold text-[hsl(var(--primary))]"><ShoppingBag size={14} /><span className="hidden sm:inline">بازارچه</span></Link><button data-testid="button-help" onClick={() => onFeedback?.('success', 'راهنمای بازی به‌زودی در دسترس است.')} className="rounded-xl border border-[hsl(var(--border))] p-2 text-[hsl(var(--muted-foreground))]" aria-label="راهنما"><CircleHelp size={15} /></button>
-            <div className="relative">
-            <button data-testid="button-notifications" onClick={toggleNotifications} className="relative rounded-xl p-2.5 text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))]"><Bell size={19} />{unread > 0 && <span data-testid="badge-notification-count" className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[hsl(var(--primary))] px-1 text-[9px] font-extrabold text-[hsl(var(--primary-foreground))]">{formatNumber(unread)}</span>}</button>
-            {notifOpen && <div data-testid="panel-notifications" className="absolute left-0 top-12 z-30 w-80 max-h-96 overflow-y-auto rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3 shadow-2xl">
-              <div className="mb-2 flex items-center justify-between px-1 text-[10px] font-extrabold tracking-[.15em] text-[hsl(var(--muted-foreground))]"><span>اعلان‌ها</span><span>{formatNumber(notifications.length)}</span></div>
-              {notifications.length === 0 && <div className="px-1 py-6 text-center text-xs text-[hsl(var(--muted-foreground))]">هنوز اعلانی نداری.</div>}
-              <div className="space-y-1.5">{notifications.slice(0, 12).map((entry) => <div key={entry.id} className={`rounded-xl border p-2.5 ${entry.type === 'achievement' ? 'border-[hsl(var(--primary)/.35)] bg-[hsl(var(--primary)/.07)]' : entry.type === 'mission' ? 'border-emerald-200 bg-emerald-50' : 'border-[hsl(var(--border))] bg-[hsl(var(--muted)/.4)]'}`}><div className="text-[11px] font-extrabold">{entry.title}</div>{entry.body && <div className="mt-0.5 text-[10px] text-[hsl(var(--muted-foreground))]">{entry.body}</div>}<div className="mt-1 text-[9px] text-[hsl(var(--muted-foreground)/.7)]">{new Date(entry.createdAt).toLocaleString('fa-IR')}</div></div>)}</div>
-            </div>}
-          </div>
-            <div className="mx-1 hidden h-7 w-px bg-[hsl(var(--border))] sm:block" />
-            <Link href="/profile" data-testid="link-header-profile" className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 hover:bg-[hsl(var(--muted))]"><div className="hidden text-left sm:block"><div className="text-xs font-bold">{profile?.displayName ?? 'بازیکن میدان'}</div><div className="text-[10px] text-[hsl(var(--muted-foreground))]">{profile?.handle ?? '@arena_player'}</div></div><Avatar name={profile?.displayName ?? 'بازیکن میدان'} size="sm" online /></Link>
-          </div>
-        </header>
-        <div className="mx-auto max-w-[1420px] px-5 py-7 sm:px-8 lg:px-10"><div className="pb-24">{children}</div><BottomNav /></div>
-      </main>
-    </div>
-  );
-}
-
-function SectionHeader({ eyebrow, title, action, dark = false }: { eyebrow?: string; title: string; action?: React.ReactNode; dark?: boolean }) {
-  return <div className="mb-5 flex items-end justify-between gap-4"><div>{eyebrow && <div className={`mb-1 text-[10px] font-extrabold tracking-[.2em] ${dark ? 'text-[hsl(42_88%_62%)]' : 'text-[hsl(var(--accent))]'}`}>{eyebrow}</div>}<h2 className={`font-display text-2xl font-normal ${dark ? 'text-[hsl(42_45%_93%)]' : 'text-[hsl(var(--foreground))]'}`}>{title}</h2></div>{action}</div>;
-}
 
 type QuickMatchShape = {
   ranked: boolean;
@@ -1578,14 +1480,6 @@ function MatchHistory({ result, room, score, time, matchId }: { result: string; 
 
 // ===== Ladder (2026-09-21) — real period boards, real trend chips ============
 
-const LADDER_PERIODS = [
-  { key: 'all', label: 'همه‌ی زمان‌ها' },
-  { key: 'daily', label: 'روزانه' },
-  { key: 'weekly', label: 'هفتگی' },
-  { key: 'monthly', label: 'ماهانه' },
-] as const;
-type LadderPeriodKey = (typeof LADDER_PERIODS)[number]['key'];
-
 /** REAL trend chip — up/down/same/new deltas computed server-side. */
 function TrendChip({ trend }: { trend: string }) {
   if (!trend) return null;
@@ -1724,43 +1618,7 @@ function Rankings() {
     </Shell>;
 }
 
-const EQUIPPABLE_CATEGORIES = ['پشت کارت', 'میز', 'قاب آواتار', 'حباب گفتگو', 'جشن کوت', 'لوازم میز', 'بسته‌ی جمله‌ها', 'بنر پروفایل'];
-const EQUIP_SLOT_BY_CATEGORY: Record<string, 'cardBack' | 'table' | 'frame' | 'chatBubble' | 'kootEffect' | 'tableProp' | 'phrasePack' | 'banner'> = {
-  'پشت کارت': 'cardBack',
-  'میز': 'table',
-  'قاب آواتار': 'frame',
-  'حباب گفتگو': 'chatBubble',
-  'جشن کوت': 'kootEffect',
-  // Phase 26 slots
-  'لوازم میز': 'tableProp',
-  'بسته‌ی جمله‌ها': 'phrasePack',
-  'بنر پروفایل': 'banner',
-};
-/** Phase 26: display names for the table-prop chips (server ids -> label). */
-const TABLE_PROP_NAMES: Record<string, string> = {
-  'prop-samovar': 'سماور و قوری',
-  'prop-tea-glass': 'استکان چای',
-};
-
 // ===== Store expansion (2026-09-21) — sections, artwork, payment sheet ======
-
-const SHOP_SECTION_TABS = [
-  { key: 'all', label: 'همه' },
-  { key: 'tables', label: 'میزها' },
-  { key: 'card_models', label: 'مدل کارت' },
-  { key: 'currency', label: 'سکه و الماس' },
-  { key: 'bundles', label: 'بسته‌های ویژه' },
-  { key: 'more', label: 'آرایش بازیکن' },
-] as const;
-
-const REQUEST_STATE_LABELS: Record<string, { label: string; cls: string }> = {
-  pending: { label: 'در انتظار بررسی', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' },
-  contacted: { label: 'در گفت‌وگو با مدیریت', cls: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300' },
-  approved: { label: 'تأیید شد — در انتظار پرداخت', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400' },
-  completed: { label: 'تحویل شد', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400' },
-  rejected: { label: 'رد شد', cls: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-400' },
-  cancelled: { label: 'لغو شد', cls: 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]' },
-};
 
 function RequestStateChip({ status }: { status: string }) {
   const state = REQUEST_STATE_LABELS[status] ?? { label: status, cls: 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]' };
@@ -2545,51 +2403,6 @@ function Replay() {
 }
 
 // ---- Phase 11: permanent five-tab bottom navigation ----
-const TABS = [
-  { href: '/', label: 'nav.tab_home', icon: 'home' },
-  { href: '/social', label: 'nav.tab_social', icon: 'social' },
-  { href: '/play', label: 'nav.tab_play', icon: 'play' },
-  { href: '/pass', label: 'nav.tab_rewards', icon: 'rewards' },
-  { href: '/rankings', label: 'nav.tab_ranking', icon: 'ranking' },
-  { href: '/profile', label: 'nav.tab_profile', icon: 'profile' },
-];
-
-function BottomNav() {
-  const t = useT();
-  const [location] = useLocation();
-  return (
-    <nav dir="rtl" data-testid="bottom-nav" className="fixed inset-x-0 bottom-0 z-40 border-t border-[hsl(var(--border))] bg-[hsl(var(--card)/.92)] backdrop-blur-md" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      <div className="mx-auto flex max-w-xl items-end justify-between px-3 pt-1.5">
-        {TABS.map((tab, index) => {
-          const active = location === tab.href || (tab.href === '/' && (location.startsWith('/table') || location.startsWith('/replay')));
-          const center = index === 2;
-          const icon = tab.icon === 'home' ? <HomeIcon size={21} /> : tab.icon === 'social' ? <Users size={21} /> : tab.icon === 'play' ? <Swords size={25} /> : tab.icon === 'rewards' ? <Gift size={21} /> : tab.icon === 'ranking' ? <Trophy size={21} /> : <Medal size={21} />;
-          if (center) {
-            return (
-              <Link key={tab.href} href={tab.href} data-testid="tab-play" className={`-mt-6 flex flex-col items-center gap-1 ${active ? '' : 'opacity-90'}`} aria-label={t(tab.label)}>
-                <span className={`orb-halo flex h-16 w-16 items-center justify-center rounded-full border-2 border-[hsl(var(--card))] bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] text-[hsl(350_55%_12%)] shadow-[0_14px_34px_-8px_hsl(42_80%_50%/.75),inset_0_1px_0_hsl(45_90%_75%/.8)] transition-transform active:scale-95 ${active ? 'ring-4 ring-[hsl(42_82%_58%/.25)]' : ''}`}>{icon}</span>
-                <span className="text-[9px] font-extrabold text-[hsl(var(--primary))]">{t(tab.label)}</span>
-              </Link>
-            );
-          }
-          return (
-            <Link key={tab.href} href={tab.href} data-testid={`tab-${tab.href.slice(1) || 'home'}`} className="flex flex-1 flex-col items-center gap-1 py-1.5 transition-transform active:scale-95" aria-label={t(tab.label)}>
-              <span className={active ? 'text-[hsl(var(--primary))] drop-shadow-[0_0_9px_hsl(42_82%_58%/.6)]' : 'text-[hsl(var(--muted-foreground))]'}>{icon}</span>
-              <span className={`text-[9px] font-bold ${active ? 'text-[hsl(var(--primary))]' : 'text-[hsl(var(--muted-foreground)/.8)]'}`}>{t(tab.label)}</span>
-            </Link>
-          );
-        })}
-      </div>
-    </nav>
-  );
-}
-
-// ---- Phase 11: PLAY — the center tab, three game modes (spec 11.5-11.18) ----
-const HERO_MOTES = [
-  { l: '12%', w: 5, o: 0.7, d: 9 }, { l: '30%', w: 3, o: 0.5, d: 12 }, { l: '52%', w: 6, o: 0.8, d: 10 },
-  { l: '68%', w: 3, o: 0.55, d: 13 }, { l: '82%', w: 5, o: 0.7, d: 11 }, { l: '45%', w: 2.5, o: 0.45, d: 14 },
-];
-
 // ---- Phase 11: PLAY — the center tab, three game modes (spec 11.5-11.18) ----
 // Rebuilt welcome-grade (2026-09-19): full-bleed carpet hero, token-free dark cards.
 function PlayPage() {
@@ -2674,13 +2487,6 @@ function PlayPage() {
 }
 
 // ---- Phase 12: unified match setup (spec §12) ----
-type SetupMode = 'quick' | 'ranked' | 'friends';
-
-const SETUP_MODES: { id: SetupMode; label: string; Icon: typeof Zap }[] = [
-  { id: 'quick', label: 'play.quick_title', Icon: Zap },
-  { id: 'ranked', label: 'play.ranked_title', Icon: Trophy },
-  { id: 'friends', label: 'play.friends_title', Icon: Users },
-];
 
 function GameModeSelector({ mode, onChange }: { mode: SetupMode; onChange: (mode: SetupMode) => void }) {
   const t = useT();
