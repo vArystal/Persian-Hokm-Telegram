@@ -220,11 +220,11 @@ export function Home({ RankingRow }: { RankingRow: React.ComponentType<{ entry: 
   const crest = 'pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent';
   const khatam = 'pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]';
   const watermark = (Icon: any) => <div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Icon size={110} strokeWidth={1} /></div>;
-  const stats = [
+  const stats: { label: string; value: number | undefined; suffix?: string; icon: typeof Users }[] = [
     { label: t('home.stat_online'), value: lobby?.onlinePlayers, icon: Users },
     { label: t('home.stat_live'), value: lobby?.liveTables, icon: Spade },
     { label: t('home.stat_open_rooms'), value: lobby?.openRooms, icon: LayoutGrid },
-    { label: t('qm.quick_entry'), value: lobby?.quickMatchSeconds ? t('common.seconds_value', { v: lobby.quickMatchSeconds }) : undefined, icon: Zap },
+    { label: t('qm.quick_entry'), value: lobby?.quickMatchSeconds, suffix: t('common.seconds'), icon: Zap },
   ];
   return (
     <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}>
@@ -246,11 +246,11 @@ export function Home({ RankingRow }: { RankingRow: React.ComponentType<{ entry: 
       </div>
       <SeasonBanner />
       <div className="reveal-2 mb-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {stats.map(({ label, value, icon: Icon }) => (
+        {stats.map(({ label, value, suffix, icon: Icon }) => (
           <div key={label} className={`${panel} p-4`}>
             <div className={crest} /><div className={khatam} />
             <div className="relative mb-3 flex items-center justify-between"><span className="text-[11px] font-semibold text-[hsl(42_45%_93%/.6)]">{label}</span><Icon size={17} className="text-[hsl(42_88%_62%)]" /></div>
-            <div data-testid={`stat-${label}`} className="relative text-2xl font-extrabold text-[hsl(42_45%_93%)]">{value === undefined ? <Skeleton className="h-7 w-16" /> : formatNumber(value as number)}</div>
+            <div data-testid={`stat-${label}`} className="relative text-2xl font-extrabold text-[hsl(42_45%_93%)]">{value === undefined ? <Skeleton className="h-7 w-16" /> : <span>{formatNumber(value)}{suffix ? ` ${suffix}` : ''}</span>}</div>
           </div>
         ))}
       </div>
