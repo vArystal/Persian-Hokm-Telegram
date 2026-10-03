@@ -33,8 +33,32 @@ export function maskPhone(phone: string): string {
   return `+98${m[1]} *** ${m[3]}`;
 }
 
+// OTP pepper: read SESSION_SECRET ONCE at module load. A hardcoded fallback
+// pepper would let anyone who reads the source forge OTP hashes, so there is
+// none. In production a missing secret is a fatal config error (fail-fast at
+// import, mirroring auth/tokens.ts); in dev a random ephemeral pepper keeps
+// local/test boots working, at the cost of OTP challenges not surviving a
+// restart.
+const otpPepper: string =
+  process.env.SESSION_SECRET ??
+  (process.env.NODE_ENV === "production"
+    ? (() => {
+        logger.error(
+          "FATAL: SESSION_SECRET is not set; cannot derive the OTP pepper. " +
+          "Refusing to start; set a strong SESSION_SECRET before deploying.",
+        );
+        process.exit(1);
+      })()
+    : (() => {
+        logger.error(
+          "FATAL: SESSION_SECRET not set (dev); using an ephemeral random OTP pepper. " +
+          "OTP challenges will not survive a restart.",
+        );
+        return randomBytes(32).toString("hex");
+      })());
+
 const hashOf = (phone: string, code: string) =>
-  createHash("sha256").update(`${phone}:${code}:${process.env.SESSION_SECRET ?? "hokm-otp-pepper"}`).digest("hex");
+  createHash("sha256").update(`${phone}:${code}:${otpPepper}`).digest("hex");
 
 const safeEqual = (a: string, b: string) => {
   const x = Buffer.from(a, "utf8"), y = Buffer.from(b, "utf8");

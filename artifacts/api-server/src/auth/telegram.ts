@@ -18,12 +18,6 @@ export type ValidatedTelegramIdentity = {
 };
 
 /**
- * Max age of initData before it is rejected. 7 days: Telegram resumes Mini
- * App webviews (background-kill + restore) with the auth_date of the ORIGINAL
- * open, so a short window rejects users who merely re-opened the app after a
- * couple of days. The HMAC check remains the real security boundary.
- */
-/**
  * Telegram's official Ed25519 public keys for validating Mini App initData
  * signatures (documented third-party validation path — does not require the
  * bot token). From https://core.telegram.org/bots/webapps.
@@ -79,7 +73,13 @@ function verifyTelegramEd25519Signature(
   return false;
 }
 
-const INIT_DATA_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
+/**
+ * Telegram's documented freshness window for initData: auth_date is refreshed
+ * on every Mini App open, so anything older than 24 hours is treated as a
+ * replayed payload and rejected. The HMAC/Ed25519 check stays the real
+ * signature boundary; this bounds how long a signed payload can be reused.
+ */
+const INIT_DATA_MAX_AGE_SECONDS = 24 * 60 * 60; // 1 day — Telegram's documented window
 
 /**
  * Validate Telegram WebApp `initData` exactly as documented by Telegram:
@@ -101,10 +101,6 @@ export type TelegramValidationFailure = {
   reason: TelegramValidationResult["reason"];
   ageSeconds?: number;
   keys: string[];
-  /** TEMPORARY debug capture (hash_mismatch only): the raw initData string so
-   * the exact Telegram payload can be inspected from the admin endpoint.
-   * Contains user profile fields; remove once the login issue is diagnosed. */
-  raw?: string;
 };
 
 const recentFailures: TelegramValidationFailure[] = [];
@@ -114,9 +110,8 @@ function recordFailure(
   reason: TelegramValidationResult["reason"],
   keys: string[],
   ageSeconds?: number,
-  raw?: string,
 ): void {
-  recentFailures.unshift({ at: new Date().toISOString(), reason, keys, ...(ageSeconds !== undefined ? { ageSeconds } : {}), ...(raw !== undefined ? { raw } : {}) });
+  recentFailures.unshift({ at: new Date().toISOString(), reason, keys, ...(ageSeconds !== undefined ? { ageSeconds } : {}) });
   if (recentFailures.length > MAX_RECENT_FAILURES) recentFailures.length = MAX_RECENT_FAILURES;
 }
 
@@ -189,7 +184,7 @@ export function validateTelegramInitDataDetailed(
     } else {
       // Keys only — never log initData values (they contain user data).
       logger.warn({ reason: "hash_mismatch", keys: [...params.keys()] }, "Telegram initData rejected");
-      recordFailure("hash_mismatch", [...params.keys()], undefined, initData.slice(0, 2500));
+      recordFailure("hash_mismatch", [...params.keys()]);
       return { identity: null, reason: "hash_mismatch" };
     }
   }

@@ -21,7 +21,9 @@ let cachedSecret: Buffer | null = null;
 /**
  * Session signing secret. Prefer an explicit SESSION_SECRET; fall back to a
  * secret derived from the Telegram bot token; finally a random secret (warned
- * about, because sessions will not survive a restart).
+ * about, because sessions will not survive a restart). The bot-token and
+ * random fallbacks are for NON-PRODUCTION only — in production a missing
+ * SESSION_SECRET is fatal (fail-fast above).
  */
 function sessionSecret(): Buffer {
   if (cachedSecret) return cachedSecret;
@@ -29,6 +31,16 @@ function sessionSecret(): Buffer {
   if (explicit && explicit.length >= 16) {
     cachedSecret = createHash("sha256").update(explicit).digest();
     return cachedSecret;
+  }
+  // Prod fail-fast: never silently derive or randomize the session signing
+  // secret in production — a degraded secret would either invalidate every
+  // session (restart) or let forged tokens pass. Refuse to run instead.
+  if (process.env.NODE_ENV === "production") {
+    logger.error(
+      "FATAL: SESSION_SECRET is not set (or shorter than 16 chars) while NODE_ENV=production. " +
+      "Refusing to start; set a strong SESSION_SECRET before deploying.",
+    );
+    process.exit(1);
   }
   const botToken = process.env["TELEGRAM_BOT_TOKEN"];
   if (botToken) {
