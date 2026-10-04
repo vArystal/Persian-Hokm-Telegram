@@ -19,7 +19,7 @@
  *  - If all four seats pass, the deal is thrown in: fresh cards, same dealer,
  *    fresh auction (the hand is not consumed).
  */
-import { HANDS_TO_WIN, PlayError, RANK_VALUES, SUITS } from "./matches";
+import { buildDeck, HANDS_TO_WIN, PlayError, RANK_VALUES, shuffle, SUITS, trickStrength } from "./matches";
 import { saveMatch } from "../lib/persistence";
 import type { Card, MatchState, MatchPlayer, PlayedCard } from "./matches";
 
@@ -52,28 +52,7 @@ export type BiddingState = {
   contractTeam: "blue" | "red" | null;
 };
 
-// --- Deck helpers (private copies so matches.ts stays untouched) ------------
-
-function buildDeck(): Card[] {
-  return SUITS.flatMap((suit) =>
-    ["A", "K", "Q", "J", "10", "9", "8", "7", "6", "5", "4", "3", "2"].map((rank) => ({
-      id: `${suit.name}-${rank}`,
-      rank,
-      suit: suit.name,
-      color: suit.color,
-    })),
-  );
-}
-
-// matches.ts uses a crypto-safe shuffle; reuse the same idea locally.
-function shuffle<T>(items: T[]): T[] {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
+// --- Deck helpers (REM-001: unified with matches.ts — one canonical deck) ---
 
 function seatOrder(match: MatchState): MatchPlayer[] {
   return [...match.players].sort((a, b) => a.seat - b.seat);
@@ -85,13 +64,6 @@ function dealFreshHands(match: MatchState) {
   for (const player of match.players) {
     match.hands[player.playerId] = deck.splice(0, 13);
   }
-}
-
-function trickStrength(played: PlayedCard, ledSuit: string, trumpSuit: string | null): number {
-  const value = RANK_VALUES[played.card.rank] ?? 0;
-  if (trumpSuit && played.card.suit === trumpSuit) return 100 + value;
-  if (played.card.suit === ledSuit) return value;
-  return 0;
 }
 
 // --- Auction ---------------------------------------------------------------

@@ -1847,6 +1847,149 @@ checkpoint("Phase 22: Shelem mode");
   }
 }
 
+// --- REM-001: Shelem deck unification (Persian ranks on every deal) --------------
+checkpoint("REM-001: Shelem deck unification — Persian ranks on every deal, value-correct hand 2");
+{
+  // Local mirror of the canonical RANK_VALUES (server table is in matches.ts).
+  const RV = { "۲": 2, "۳": 3, "۴": 4, "۵": 5, "۶": 6, "۷": 7, "۸": 8, "۹": 9, "۱۰": 10, "سرباز": 11, "بی‌بی": 12, "شاه": 13, "آس": 14 };
+  const PERSIAN_RANKS = new Set(Object.keys(RV));
+  const assertPersianDeal = async (label, roomId, seats) => {
+    const hands = [];
+    for (const seat of seats) {
+      const view = await stateOf(roomId, seat);
+      hands.push({ who: seat.name, hand: view.hand ?? [] });
+    }
+    const bad = hands.filter((h) => h.hand.length !== 13 || !h.hand.every((card) => PERSIAN_RANKS.has(card.rank) && card.id === `${card.suit}-${card.rank}`));
+    if (bad.length === 0) ok(`${label}: all four seats hold 13 Persian-ranked cards (canonical ids)`);
+    else fail(`${label} deck integrity`, JSON.stringify(bad.flatMap((h) => h.hand.map((c) => c.rank))).slice(0, 200));
+  };
+  // Play a Shelem hand card-by-card, capturing each completed trick and the
+  // winner the engine chose, so hand 2 can be audited for value-correct wins.
+  const playCapturing = async (roomId, byIdMap, trumpSuit) => {
+    const tricks = [];
+    let st = await stateOf(roomId, Object.values(byIdMap)[0]);
+    let guard = 0;
+    while (st && (st.status === "در جریان" || st.status === "در انتظار حکم") && guard++ < 200) {
+      await sleep(120); // pace the loop — retries must never spin at network speed
+      if (st.awaitingTrump) { st = await declareTrumpIfPending(roomId, byIdMap); continue; }
+      const actor = byIdMap[st.currentTurn];
+      if (!actor) break;
+      const actorState = await stateOf(roomId, actor);
+      if (!actorState || actorState.currentTurn !== st.currentTurn) { st = actorState ?? st; continue; }
+      const legal = legalPick(actorState);
+      if (!legal.length) break;
+      const before = st.trick;
+      const res = await api(`/tables/${roomId}/play`, { method: "POST", token: actor.token, body: { cardId: legal[0].id } });
+      if (res.status !== 200) { st = await stateOf(roomId, actor); continue; }
+      st = res.data;
+      if ((st.lastPlayed ?? []).length === 4 && st.trick === before + 1) {
+        const trick = st.lastPlayed;
+        const led = trick[0].card.suit;
+        const strength = (played) => played.card.suit === trumpSuit ? 100 + (RV[played.card.rank] ?? 0) : played.card.suit === led ? (RV[played.card.rank] ?? 0) : 0;
+        const expected = trick.reduce((best, candidate) => strength(candidate) > strength(best) ? candidate : best);
+        tricks.push({ winnerId: st.leaderId, expectedId: expected.playerId, firstId: trick[0].playerId });
+      }
+    }
+    return { state: st, tricks };
+  };
+
+  const uniSeats = [];
+  for (const name of ["یونیفای‌الف", "یونیفای‌ب", "یونیفای‌ج", "یونیفای‌د"].map((base) => `${base}${RUN}`)) {
+    uniSeats.push(await loginGuest(name));
+  }
+  const uniById = Object.fromEntries(uniSeats.map((entry) => [entry.player.id, entry]));
+
+  const createRes = await api("/rooms", {
+    method: "POST",
+    token: uniSeats[0].token,
+    body: { name: `میز یکپارچه ${RUN}`, mode: "shelem", stake: 0 },
+  });
+  const uniRoomId = createRes.data?.id;
+  if (createRes.status === 201 && uniRoomId) ok("REM-001 shelem room created");
+  else fail("REM-001 room creation", JSON.stringify(createRes.data).slice(0, 160));
+  for (const seat of uniSeats) {
+    await api(`/rooms/${uniRoomId}/join`, { method: "POST", token: seat.token });
+    await api(`/rooms/${uniRoomId}/ready`, { method: "POST", token: seat.token, body: { ready: true } });
+  }
+  await api(`/rooms/${uniRoomId}/start`, { method: "POST", token: uniSeats[0].token });
+  await assertPersianDeal("shelem hand 1 (createMatch deal)", uniRoomId, uniSeats);
+
+  // force all-pass -> the thrown-in deal must still be Persian-ranked
+  let uniState = await stateOf(uniRoomId, uniSeats[0]);
+  for (let i = 0; i < 4; i += 1) {
+    const passer = uniById[uniState.bidding.currentBidderId];
+    const passRes = await api(`/tables/${uniRoomId}/bid`, { method: "POST", token: passer.token, body: { pass: true } });
+    if (passRes.status !== 200) { fail(`REM-001 all-pass #${i + 1}`, `status ${passRes.status}`); break; }
+    uniState = passRes.data;
+  }
+  if (uniState.bidding?.allPassedRedeals === 1) ok("REM-001: all-pass threw the deal in for a redeal");
+  else fail("REM-001 redeal flag", JSON.stringify(uniState.bidding));
+  await assertPersianDeal("after all-pass redeal", uniRoomId, uniSeats);
+
+  // conclude the auction at 7, declare trump, play hand 1 with trick capture
+  const firstBidder = uniById[uniState.bidding.currentBidderId];
+  const bidRes = await api(`/tables/${uniRoomId}/bid`, { method: "POST", token: firstBidder.token, body: { amount: 7 } });
+  if (bidRes.status === 200) uniState = bidRes.data;
+  else fail("REM-001 bid of 7", `status ${bidRes.status}`);
+  while (uniState.bidding?.status === "open") {
+    const passer = uniById[uniState.bidding.currentBidderId];
+    const passRes = await api(`/tables/${uniRoomId}/bid`, { method: "POST", token: passer.token, body: { pass: true } });
+    if (passRes.status !== 200) { fail("REM-001 concluding pass", `status ${passRes.status}`); break; }
+    uniState = passRes.data;
+  }
+  if (uniState.bidding?.status === "concluded" && uniState.bidding?.target === 7) ok("REM-001: contract concluded at 7");
+  else fail("REM-001 auction conclusion", JSON.stringify(uniState.bidding));
+  const uniHakem = uniById[uniState.hakemId];
+  const trumpRes = await api(`/tables/${uniRoomId}/trump`, { method: "POST", token: uniHakem.token, body: { suit: "خشت" } });
+  if (trumpRes.status === 200 && trumpRes.data.status === "در جریان") uniState = trumpRes.data;
+  else fail("REM-001 trump declaration", JSON.stringify(trumpRes.data?.status));
+
+  const hand1 = await playCapturing(uniRoomId, uniById, "خشت");
+  uniState = hand1.state;
+  if (uniState.status === "پایان دست") ok("REM-001: shelem hand 1 played to settlement");
+  else fail("REM-001 hand 1 end", JSON.stringify({ status: uniState.status, trick: uniState.trick }));
+  const hand1ValueCorrect = hand1.tricks.length === 13 && hand1.tricks.every((t) => t.winnerId === t.expectedId);
+  if (hand1ValueCorrect) ok("REM-001: hand 1 resolves every trick by card value");
+  else fail("REM-001 hand 1 trick resolution", JSON.stringify(hand1.tricks.filter((t) => t.winnerId !== t.expectedId).slice(0, 3)));
+
+  // wait for the hand-break timer to deal hand 2 (fresh auction opens)
+  let hand2State = null;
+  for (let guard = 0; guard < 40; guard += 1) {
+    const st = await stateOf(uniRoomId, uniSeats[0]);
+    if (st.handNumber === 2 && st.status === "در مزایده") { hand2State = st; break; }
+    await sleep(500);
+  }
+  if (hand2State) ok("REM-001: hand-break timer dealt shelem hand 2 (fresh auction)");
+  else fail("REM-001 hand 2 never dealt", "handNumber stayed 1 after the hand break");
+  await assertPersianDeal("shelem hand 2 (nextHandShelem deal)", uniRoomId, uniSeats);
+
+  // conclude hand 2's auction and play it with trick capture
+  uniState = hand2State;
+  const bidder2 = uniById[uniState.bidding.currentBidderId];
+  const bid2Res = await api(`/tables/${uniRoomId}/bid`, { method: "POST", token: bidder2.token, body: { amount: 7 } });
+  if (bid2Res.status === 200) uniState = bid2Res.data;
+  else fail("REM-001 hand 2 bid of 7", `status ${bid2Res.status}`);
+  while (uniState.bidding?.status === "open") {
+    const passer = uniById[uniState.bidding.currentBidderId];
+    const passRes = await api(`/tables/${uniRoomId}/bid`, { method: "POST", token: passer.token, body: { pass: true } });
+    if (passRes.status !== 200) { fail("REM-001 hand 2 concluding pass", `status ${passRes.status}`); break; }
+    uniState = passRes.data;
+  }
+  const hakem2 = uniById[uniState.hakemId];
+  const trump2Res = await api(`/tables/${uniRoomId}/trump`, { method: "POST", token: hakem2.token, body: { suit: "خشت" } });
+  if (trump2Res.status === 200 && trump2Res.data.status === "در جریان") uniState = trump2Res.data;
+  else fail("REM-001 hand 2 trump declaration", JSON.stringify(trump2Res.data?.status));
+
+  const hand2 = await playCapturing(uniRoomId, uniById, "خشت");
+  const hand2Tricks = hand2.tricks;
+  const valueCorrect = hand2Tricks.length === 13 && hand2Tricks.every((t) => t.winnerId === t.expectedId);
+  if (valueCorrect) ok("REM-001: shelem hand 2 resolves all 13 tricks by card value");
+  else fail("REM-001 hand 2 trick resolution", JSON.stringify({ captured: hand2Tricks.length, bad: hand2Tricks.filter((t) => t.winnerId !== t.expectedId).slice(0, 3) }));
+  const beatPlayOrder = hand2Tricks.filter((t) => t.expectedId !== t.firstId).length;
+  if (beatPlayOrder >= 1) ok(`REM-001: ${beatPlayOrder} hand-2 tricks won by a higher card, not by play order`);
+  else fail("REM-001 play-order wobble returned", "every hand-2 trick went to the first player — values collapsed again");
+}
+
 // --- Phase 23: fixed-partner ("Yar") system ---------------------------------
 checkpoint("Phase 23: Yar fixed-partner system");
 {

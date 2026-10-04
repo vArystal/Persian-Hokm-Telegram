@@ -161,7 +161,7 @@ export function isSuit(suit: string): boolean {
   return SUITS.some((candidate) => candidate.name === suit);
 }
 
-function buildDeck(): Card[] {
+export function buildDeck(): Card[] {
   return SUITS.flatMap((suit) =>
     RANKS.map((rank) => ({
       id: `${suit.name}-${rank}`,
@@ -172,13 +172,32 @@ function buildDeck(): Card[] {
   );
 }
 
-function shuffle<T>(items: T[]): T[] {
+export function shuffle<T>(items: T[]): T[] {
   const copy = [...items];
   for (let i = copy.length - 1; i > 0; i -= 1) {
     const j = randomInt(i + 1);
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
+}
+
+// REM-001 boot-time invariants, executed once at module load: RANK_VALUES must
+// cover every rank and buildDeck must produce exactly one card per rank/suit
+// pair. Shelem deals from this same canonical deck; a gap here would corrupt
+// trick resolution in both modes, so fail fast instead of degrading to 0.
+for (const rank of RANKS) {
+  if (!Number.isFinite(RANK_VALUES[rank])) {
+    throw new Error(`RANK_VALUES is missing an entry for rank "${rank}"`);
+  }
+}
+const bootDeck = buildDeck();
+if (bootDeck.length !== RANKS.length * SUITS.length) {
+  throw new Error(`buildDeck produced ${bootDeck.length} cards, expected ${RANKS.length * SUITS.length}`);
+}
+for (const suit of SUITS) {
+  if (!bootDeck.some((card) => card.suit === suit.name)) {
+    throw new Error(`buildDeck never deals the suit "${suit.name}"`);
+  }
 }
 
 const TRICKS_TO_WIN = 7;
@@ -358,7 +377,7 @@ export async function chooseTrump(match: MatchState, playerId: string, suit: str
   return match;
 }
 
-function trickStrength(played: PlayedCard, ledSuit: string, trumpSuit: string | null): number {
+export function trickStrength(played: PlayedCard, ledSuit: string, trumpSuit: string | null): number {
   const value = RANK_VALUES[played.card.rank] ?? 0;
   if (trumpSuit && played.card.suit === trumpSuit) return 100 + value;
   if (played.card.suit === ledSuit) return value;

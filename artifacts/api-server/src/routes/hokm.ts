@@ -2302,7 +2302,8 @@ router.post("/tables/:tableId/play", requireAuth, async (req, res) => {
 // the fast exit for a player who wants out of a running match.
 router.post("/tables/:tableId/leave", requireAuth, async (req, res) => {
   const request = req as AuthedRequest;
-  const { tableId } = req.params;
+  const params = GetTableStateParams.parse(req.params);
+  const tableId = params.tableId;
   const match = getMatch(tableId);
   if (!match) {
     res.status(404).json({ error: "Table not found" });
