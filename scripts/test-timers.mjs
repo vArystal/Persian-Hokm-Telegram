@@ -136,6 +136,13 @@ async function makeAfkRoom(label) {
   }
   const started = await api(`/rooms/${roomId}/start`, { method: "POST", token: players[0].token });
   if (started.status >= 300) throw new Error(`start failed: ${started.status}`);
+  // AFK = connected but idle: heartbeat once so the bot sweep does not mark
+  // these players "disconnected" mid-deal (which would flip the hakem to the
+  // bot-proxy path, whose auto-trump sends no system chat note and races the
+  // sweep tick). Presence TTL (45s) covers the timeout-path sections.
+  for (const player of players) {
+    await api("/auth/heartbeat", { method: "POST", token: player.token });
+  }
   // wait for the deal — during the trump phase classic Hokm shows each player
   // only their first five cards (viewFor initialDeal), so the deal is confirmed
   // by a five-card hand while awaitingTrump is still true.

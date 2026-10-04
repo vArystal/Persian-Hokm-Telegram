@@ -67,3 +67,23 @@ The finished product includes an RTL lobby, persistent daily-reward streaks, ope
 ## Pointers
 
 - See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+
+## Sandbox env hazards
+
+Three traps that make local verification lie. Check all three before trusting any DB-backed test result.
+
+- **Postgres can die silently with a stale pid.** `pg_lsclusters` may show `down` between
+  turns with no error in your session. A server booted while pg is down falls back to
+  in-memory mode and API tests still "pass" (dedupe windows collapse, guests don't
+  persist). Before any DB-backed verification: `pg_ctlcluster 15 main status`, start it
+  if down, check the server log for `Database persistence enabled`, and re-seed fixtures
+  after a restart (seeded rows die with the cluster).
+- **Port 8080 gets held by leftover processes.** A stale `dist/index.mjs` from a previous
+  run makes `run-smoke.sh` die with EADDRINUSE — or worse, smoke silently runs against
+  the WRONG instance (wrong env → matches stall, bogus admin token → hash_mismatch).
+  Kill stragglers via a `/proc` cmdline scan before booting; relaunch and
+  `curl /api/healthz` before reuse.
+- **An inherited `SESSION_SECRET` masks fail-fast tests.** The sandbox shell exports
+  `SESSION_SECRET` (and `DATABASE_URL`), so `env NODE_ENV=production node ...` boots fine
+  and hangs instead of failing. For missing-env boot checks always use
+  `env -u SESSION_SECRET` (and unset any other key under test).
