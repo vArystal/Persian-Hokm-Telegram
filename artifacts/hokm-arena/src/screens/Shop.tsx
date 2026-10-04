@@ -41,12 +41,14 @@ export function Shop() {
   const t = useT();
   const catalogQuery = useGetShopCatalog();
   const profileQuery = useGetMyProfile();
+  // Non-admins must never hit the admin purchase-request endpoint (403 noise in console).
+  const isAdmin = !!(profileQuery.data as any)?.isAdmin;
   const purchase = usePurchaseShopItem();
   const starsPurchase = usePurchaseWithStars();
   const createRequest = useCreatePurchaseRequest();
   const myRequestsQuery = useListMyPurchaseRequests();
   const cancelRequest = useCancelMyPurchaseRequest();
-  const allRequestsQuery = useListAllPurchaseRequests();
+  const allRequestsQuery = useListAllPurchaseRequests({ query: { queryKey: getListAllPurchaseRequestsQueryKey(), enabled: isAdmin } });
   const transitionRequest = useTransitionPurchaseRequest();
   // Manual grants can complete while the shop is already open. Refresh the
   // same inventory the equip endpoint checks, rather than trusting cached catalog flags.
@@ -63,7 +65,6 @@ export function Shop() {
       : item.owned,
   }));
   const myRequests = myRequestsQuery.data ?? [];
-  const isAdmin = !!(profileQuery.data as any)?.isAdmin;
   const adminRequests = allRequestsQuery.data ?? [];
   const visibleCatalog = section === 'all' ? catalog : catalog.filter((item: any) => item.section === section);
   const featured = catalog.filter((item: any) => item.featured);

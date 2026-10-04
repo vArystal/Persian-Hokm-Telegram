@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Link, useParams } from 'wouter';
+import { Link, useLocation, useParams } from 'wouter';
 import {
   ArrowLeft,
   ArrowRight,
@@ -11,6 +11,7 @@ import {
   Eye,
   Coffee,
   Flame,
+  LogOut,
   MessageCircle,
   RefreshCw,
   Sparkles,
@@ -72,7 +73,8 @@ export function SuitBadge({ suit, className = '' }: { suit: string; className?: 
 export function Table() {
   const t = useT();
   const access = useAccessibilitySettings();
-  const params = useParams<{ id: string }>();
+  const params = useParams<{ id: string }>()
+  const [, navigate] = useLocation();;
   const id = params.id ?? '';
   const { player } = useAuth();
   const queryClient = useQueryClient();
@@ -95,6 +97,7 @@ export function Table() {
   const trickWatch = useRef<{ trick: number; blue: number; red: number; cards: any[] } | null>(null);
   const [message, setMessage] = useState('');
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
+  const [leaving, setLeaving] = useState(false);
   const table = tableQuery.data;
   // Phase 29: short deal SFX whenever a new hand is dealt.
   useEffect(() => { if (table?.handNumber) sfx.play('deal'); }, [table?.handNumber]);
@@ -187,6 +190,25 @@ export function Table() {
     ? ((table.matchWinner === 'blue' ? (table.handsWon?.red ?? 0) : (table.handsWon?.blue ?? 0)) === 0 ? table.matchWinner : null)
     : null;
   const hand = table?.hand ?? [];
+  // Fast exit: instantly hand the seat to a bot instead of waiting for the
+  // reconnect-grace sweep. Server-side it reuses the same swap machinery.
+  const leaveTable = async () => {
+    if (leaving) return;
+    setLeaving(true);
+    try {
+      const token = readStoredToken();
+      const res = await fetch(`${apiBaseUrl}/api/tables/${id}/leave`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      });
+      if (!res.ok) throw new Error(`leave failed: ${res.status}`);
+      navigate('/rooms');
+    } catch {
+      setLeaving(false);
+      setFeedback({ kind: 'error', message: t('table.leave_failed') });
+    }
+  };
+
   const isMyTurn = !!table && table.currentTurn === myId && table.status === 'در جریان';
   const matchOver = table?.status === 'پایان بازی';
   const finished = table?.status === 'پایان دست' || matchOver;
@@ -388,6 +410,7 @@ export function Table() {
       <div className="reveal mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link href="/rooms" data-testid="link-back-rooms" className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-2"><ChevronRight size={18} /></Link>
+          {!finished && !isSpectator && mySeatRow ? <button data-testid="button-leave-table" onClick={leaveTable} disabled={leaving} title={t('table.leave')} className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-2 disabled:opacity-50" aria-label={t('table.leave')}><LogOut size={18} /></button> : null}
           <div><div className="text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]">{t('table.eyebrow')}</div><h1 data-testid="text-table-name" className="font-display text-2xl">{table?.roomName ?? t('table.default_name')}</h1></div>
         </div>
         <div className="flex items-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-2 text-xs font-bold">

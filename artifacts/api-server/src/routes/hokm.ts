@@ -2296,6 +2296,44 @@ router.post("/tables/:tableId/play", requireAuth, async (req, res) => {
   res.json(GetTableStateResponse.parse(viewFor(match, player.id, isOnline)));
 });
 
+// Leave a live table on demand: the seat is instantly bot-replaced using the
+// same machinery as the reconnect-grace sweep, instead of lingering until the
+// 2s sweep marks the seat disconnected and RECONNECT_GRACE elapses. This is
+// the fast exit for a player who wants out of a running match.
+router.post("/tables/:tableId/leave", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const { tableId } = req.params;
+  const match = getMatch(tableId);
+  if (!match) {
+    res.status(404).json({ error: "Table not found" });
+    return;
+  }
+  const player = request.player!;
+  const seat = match.players.find((entry) => entry.playerId === player.id);
+  if (!seat) {
+    res.status(404).json({ error: "شما در این میز بازی نمی‌کنید." });
+    return;
+  }
+  if (match.status === "پایان بازی") {
+    res.json({ ok: true, matchOver: true });
+    return;
+  }
+  const bot = playerStore.createBot(BOT_NAMES[seat.seat % BOT_NAMES.length]);
+  const seatName = seat.name;
+  await replaceSeatWithBot(match, seat.seat, bot.id, bot.displayName);
+  pushChat(match, "system", "سیستم", `${seatName} میز را ترک کرد؛ ربات جایش را گرفت.`);
+  armTurnTimer(match);
+  broadcastMatch(match);
+  const room = rooms.find((item) => item.id === tableId);
+  if (room) {
+    room.status = match.status === "پایان بازی" ? "پایان بازی" : "در حال بازی";
+    await persistRoom(room);
+    broadcastRoom(room.id, () => roomSnapshot(room));
+  }
+  await audit(player.id, "table.leave", "table", tableId, { replacedWithBot: true });
+  res.json({ ok: true, replacedWithBot: true });
+});
+
 router.post("/tables/:tableId/trump", requireAuth, async (req, res) => {
   const request = req as AuthedRequest;
   const params = ChooseTrumpParams.parse(req.params);
