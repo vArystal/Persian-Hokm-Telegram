@@ -14,6 +14,7 @@ import type { Response, NextFunction } from "express";
 export type LimitName =
   | "global"
   | "sse.connect"
+  | "admin.actions"
   | "account.telegram_link"
   | "account.phone_otp"
   | "account.phone_verify"
@@ -42,6 +43,10 @@ export type RateLimitProfile = "production" | "test";
 /** Production budgets: realistic limits a real player should never hit. */
 const PRODUCTION_BUDGETS: Record<LimitName, { windowMs: number; max: number }> = {
   global: { windowMs: 60_000, max: 600 },
+  // REM-008 (SEC-003): admin operations (bans, grants, room closure,
+  // audit reads) get defense in depth — a compromised admin token or a
+  // runaway client cannot hammer them faster than 30/min.
+  "admin.actions": { windowMs: 60_000, max: 30 },
   // REM-006 (API-005/REL-003): SSE connects get their own budget so a
   // browser-tab-restore reconnect storm can never burn the player's global
   // request budget. 20 fresh streams/min is far above legitimate traffic
@@ -80,6 +85,8 @@ const PRODUCTION_BUDGETS: Record<LimitName, { windowMs: number; max: number }> =
  */
 const TEST_BUDGETS: Record<LimitName, { windowMs: number; max: number }> = {
   global: { windowMs: 60_000, max: 6000 },
+  // REM-008: smoke's admin suite makes more than 30 calls/min.
+  "admin.actions": { windowMs: 60_000, max: 300 },
   // REM-006: generous harness headroom; smoke lowers it further via
   // RATE_LIMIT_SSE_CONNECT_MAX=20 to prove the 21st burst connect 429s.
   "sse.connect": { windowMs: 60_000, max: 200 },

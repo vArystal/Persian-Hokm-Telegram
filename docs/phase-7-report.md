@@ -103,3 +103,7 @@ Responsive captures were done in Phases 5–6; the Mini App manual checklist
 
 **Done when:** smoke suite green including all Phase 7 checks ✅, load test
 report produced ✅, repo deploys to a free host without a credit card ✅.
+
+## REM-008 — Dedicated rate limit on admin routes (SEC-003)
+
+`/admin/*` routes now run behind a dedicated `admin.actions` budget (production: 30/min per player; test profile: 300/min). Enforced by a single `router.use("/admin", requireAuth, requireAdmin, limiter)` guard in `routes/hokm.ts` — requireAuth first so the bucket keys on the player id, requireAdmin second so non-admins get the usual opaque 403 without ever touching the budget, and any future route added under `/admin` is covered automatically.

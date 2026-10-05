@@ -2212,6 +2212,23 @@ router.post(
   },
 );
 
+// --- REM-008 (SEC-003): dedicated admin budget -------------------------------
+// One use-path guard covers EVERY route under /admin/* — current and future
+// (no per-route omission possible). requireAuth runs first so the limiter
+// keys on the player id; requireAdmin second so non-admins always get the
+// same opaque 403 and never touch the budget; then the admin.actions
+// limiter (prod: 30/min) throttles a compromised admin token or runaway
+// admin client. requireAuth/requireAdmin re-run per-route (idempotent).
+router.use(
+  "/admin",
+  requireAuth,
+  requireAdmin,
+  rateLimit({
+    name: "admin.actions",
+    message: "درخواست‌های مدیریتی زیاد سریع است؛ کمی صبر کنید.",
+  }),
+);
+
 // --- Admin gift/support grants (Phase 24) --------------------------------------
 
 router.post("/admin/players/:playerId/vip-grant", requireAuth, requireAdmin, async (req, res) => {
