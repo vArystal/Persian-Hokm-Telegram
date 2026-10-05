@@ -283,6 +283,7 @@ import {
   type MatchState,
   HANDS_TO_WIN,
 } from "../game/matches";
+import { eloDelta } from "../game/elo";
 import {
   activeTimerCounts,
   armTurnTimer,
@@ -2565,11 +2566,19 @@ async function settleMatch(match: MatchState) {
     passPoints: number;
   };
   const tasks: SettlementTask[] = [];
+  // REM-003 (BUG-003): SIMULTANEOUS Elo update. Snapshot every seat's rating
+  // BEFORE the mutation loop — the ranked branch below computes each seat's
+  // expected score purely from this snapshot, so the final deltas are
+  // identical as a set regardless of which seat is processed first. (The old
+  // code read opponent ratings from playersById, whose objects were already
+  // mutated for earlier seats, making ranked deltas depend on seat order.)
+  const ratingSnapshot = new Map(
+    match.players.map((seat) => [seat.playerId, playersById.get(seat.playerId)?.rating ?? 0] as const),
+  );
   // (b) Single sequential pass over the seats that mutates each player purely
-  // in memory (coins, xp, rating, mission/achievement counters). Seat order is
-  // preserved, so the ranked Elo below sees exactly the same intermediate
-  // ratings the old seat-by-seat flow produced. No profile loads and no
-  // persists happen inside this loop.
+  // in memory (coins, xp, rating, mission/achievement counters). No profile
+  // loads and no persists happen inside this loop; the ranked Elo below reads
+  // only the pre-settlement ratingSnapshot, never the mutating objects.
   for (const seat of match.players) {
     const player = playersById.get(seat.playerId);
     if (!player) continue;
@@ -2587,13 +2596,16 @@ async function settleMatch(match: MatchState) {
     // Phase 24: season-pass points for the finished match (bots excluded).
     const passPoints = !player.isBot && !seat.isBot ? (won ? PASS_POINTS_PER_WIN : PASS_POINTS_PER_LOSS) : 0;
     if (match.ranked === 1) {
+      // Simultaneous Elo (REM-003): expected score from PRE-settlement
+      // ratings only. applyWin/applyLoss above still adjust player.rating
+      // by +12/−8 exactly as before, and this snapshot delta is applied on
+      // top once per seat, with the floor of 0 unchanged.
       const opponents = match.players.filter((candidate) => candidate.team !== seat.team);
-      const ratings = opponents
-        .map((opponent) => playersById.get(opponent.playerId)?.rating)
+      const opponentRatings = opponents
+        .map((opponent) => ratingSnapshot.get(opponent.playerId))
         .filter((rating): rating is number => typeof rating === "number");
-      const avgOpponent = ratings.length ? ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length : player.rating;
-      const expected = 1 / (1 + 10 ** ((avgOpponent - player.rating) / 400));
-      const delta = Math.round(32 * ((won ? 1 : 0) - expected));
+      const ownRating = ratingSnapshot.get(seat.playerId) ?? player.rating;
+      const delta = eloDelta(ownRating, opponentRatings, won);
       player.rating = Math.max(0, player.rating + delta);
     }
     if (!player.isBot) {

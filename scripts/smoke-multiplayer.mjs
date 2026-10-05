@@ -1016,6 +1016,28 @@ checkpoint("24. Phase 6: ranked quick-match stamps the table");
     const ratingAfter = (await api("/profile/me", { token: rankedPlayers[0].token })).data.rating;
     if (ratingAfter !== ratingBefore) ok(`rating moved after a ranked match (${ratingBefore} -> ${ratingAfter})`);
     else fail("ranked match should shift ratings", `${ratingBefore} -> ${ratingAfter}`);
+    // REM-003 (TEST-003): analytic Elo assertion. All four seats are fresh
+    // guests at rating 1000, so under the simultaneous-Elo snapshot model the
+    // expected score is exactly 0.5 for everyone: winners get +12 (applyWin)
+    // + 16 (K32×0.5) = +28, losers −8 (applyLoss) − 16 = −24 — regardless of
+    // which seat the settlement loop processes first. The old sequential-read
+    // model produced 1026/1027-style drift instead of exactly 1028.
+    if (final.matchWinner && (final.players ?? []).length === 4) {
+      const ratingChecks = [];
+      for (const entry of rankedPlayers) {
+        const seat = (final.players ?? []).find((candidate) => candidate.playerId === entry.player.id);
+        if (!seat) continue;
+        const profile = (await api("/profile/me", { token: entry.token })).data;
+        const expected = seat.team === final.matchWinner ? 1028 : 976;
+        ratingChecks.push({ id: entry.player.id, won: seat.team === final.matchWinner, got: profile?.rating, expected });
+      }
+      if (ratingChecks.length === 4 && ratingChecks.every((check) => check.got === check.expected)) {
+        ok("ranked Elo deltas are exactly +28/-24 for all four seats (simultaneous update)");
+      } else {
+        fail("ranked Elo deltas should be exactly +28/-24 for fresh 1000-rated seats",
+          JSON.stringify(ratingChecks));
+      }
+    }
     const winners = rankedPlayers.filter((entry) =>
       (final.players ?? []).find((seat) => seat.playerId === entry.player.id)?.team === final.matchWinner);
     const rankedWinner = winners[0];
