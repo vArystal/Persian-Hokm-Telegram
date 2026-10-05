@@ -376,6 +376,28 @@ export async function findProfile(playerId: string): Promise<ProfileSnapshot | n
   }
 }
 
+/**
+ * REM-005 (BUG-002): does ANY persisted profile already use this display
+ * name? Targeted lookup, NOT listPersistedProfiles (which would load every
+ * row). Returns null when the server runs without a database (documented
+ * dev-only in-memory mode) or when the query fails, so callers can fall
+ * back to their in-memory uniqueness check.
+ */
+export async function profileExistsByDisplayName(displayName: string): Promise<boolean | null> {
+  if (!database) return null;
+  try {
+    const rows = await database.db
+      .select({ id: database.playerProfiles.id })
+      .from(database.playerProfiles)
+      .where(eq(database.playerProfiles.displayName, displayName))
+      .limit(1);
+    return rows.length > 0;
+  } catch (error) {
+    logger.warn({ err: error, displayName }, "Persisted display-name lookup failed");
+    return null;
+  }
+}
+
 export async function listPersistedProfiles(): Promise<ProfileSnapshot[]> {
   if (!database) return [];
   try {

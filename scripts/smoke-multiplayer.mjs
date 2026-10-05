@@ -182,6 +182,31 @@ checkpoint("4. Telegram initData validation");
   else fail("tampered initData should 401", `got ${bad.status}`);
 }
 
+// --- REM-005: HokmTestXXXXX uniqueness (BUG-002/SEC-005) -------------------
+checkpoint("4b. HokmTest name generation: DB-checked, pairwise unique, never renamed");
+{
+  const names = [];
+  for (let i = 0; i < 6; i += 1) {
+    const res = await api("/auth/telegram", {
+      method: "POST",
+      body: { initData: buildInitData({ id: 730001 + i, first_name: "تست پنجم" }) },
+    });
+    if (res.status === 200 && res.data?.nameGenerated === true && res.data?.suggestedName === "تست پنجم" && /^HokmTest\d{5}$/.test(res.data?.player?.displayName ?? ""))
+      names.push(res.data.player.displayName);
+    else fail("REM-005 telegram account creation", `${res.status}: ${JSON.stringify(res.data).slice(0, 160)}`);
+  }
+  if (names.length === 6) ok(`REM-005 six accounts issued HokmTestXXXXX names with suggestedName/nameGenerated intact`);
+  if (names.length > 0 && new Set(names).size === names.length) ok(`REM-005 all ${names.length} generated names are pairwise unique (crypto.randomInt + persisted-profile check)`);
+  else if (names.length > 0) fail("REM-005 duplicate names generated", JSON.stringify(names));
+  const relogin = await api("/auth/telegram", {
+    method: "POST",
+    body: { initData: buildInitData({ id: 730001, first_name: "تست پنجم" }) },
+  });
+  if (relogin.status === 200 && relogin.data?.nameGenerated === false && relogin.data?.player?.displayName === names[0])
+    ok("REM-005 re-login keeps the existing name (accounts are never renamed)");
+  else fail("REM-005 re-login must not rename", JSON.stringify(relogin.data).slice(0, 160));
+}
+
 // --- 5. room lifecycle: create, join, ready, start ------------------------
 checkpoint("5. room lifecycle: create, join, ready, start");
 const [host, ...others] = players;

@@ -1,11 +1,13 @@
 import { env } from "../lib/env";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomInt } from "node:crypto";
 import {
   findProfile,
+  profileExistsByDisplayName,
   saveProfile,
   type ProfileSnapshot,
 } from "../lib/persistence";
 import { InvalidNameError, validateGameName } from "../lib/moderation";
+import { logger } from "../lib/logger";
 
 export type Player = ProfileSnapshot & {
   isGuest: boolean;
@@ -97,6 +99,13 @@ function freshProfile(id: string, displayName: string, handle: string): Player {
  */
 export class PlayerStore {
   private players = new Map<string, Player>();
+
+  /**
+   * REM-005: RNG for the HokmTestXXXXX suffix. crypto.randomInt in
+   * production (SEC-005 — Math.random is not cryptographically secure);
+   * injectable only so the restart-collision test can force candidates.
+   */
+  constructor(private readonly nameRng: () => number = () => randomInt(0, 100000)) {}
 
   /** Phase 18: counter fields are newer than some DB rows — never let a
    * missing/null value reach game logic. */
@@ -200,28 +209,44 @@ export class PlayerStore {
     if (existing) {
       return { player: existing, isNew: false, suggestedName };
     }
-    const player = freshProfile(id, this.generateHokmTestId(), user.username ? `@${user.username}` : `@tg_${user.id}`);
+    const player = freshProfile(id, await this.generateHokmTestId(), user.username ? `@${user.username}` : `@tg_${user.id}`);
     this.players.set(id, player);
     await this.persist(player);
     return { player, isNew: true, suggestedName };
   }
 
+  /** In-memory half of the uniqueness check (warm cache). */
+  private isDisplayNameTaken(name: string): boolean {
+    for (const player of this.players.values()) {
+      if (player.displayName === name) return true;
+    }
+    return false;
+  }
+
   /**
-   * `HokmTest` + 5 random digits, unique against every profile currently in
-   * the store cache (12 tries, then a time-based suffix as a last resort).
-   * Designed to be replaced later by a full user-chosen-username system.
+   * `HokmTest` + 5 random digits from crypto.randomInt (REM-005/SEC-005),
+   * unique against BOTH the warm in-memory cache and every PERSISTED
+   * profile (REM-005/BUG-002: after a restart the cache is cold, so the DB
+   * check is what actually stops two accounts sharing a name). 12 tries,
+   * then a deterministic time-based suffix as a last resort. Designed to be
+   * replaced later by a full user-chosen-username system.
    */
-  private generateHokmTestId(): string {
+  private async generateHokmTestId(): Promise<string> {
+    let warnedNoDb = false;
     for (let attempt = 0; attempt < 12; attempt += 1) {
-      const candidate = `HokmTest${String(Math.floor(Math.random() * 100000)).padStart(5, "0")}`;
-      let taken = false;
-      for (const player of this.players.values()) {
-        if (player.displayName === candidate) {
-          taken = true;
-          break;
+      const candidate = `HokmTest${String(this.nameRng()).padStart(5, "0")}`;
+      if (this.isDisplayNameTaken(candidate)) continue; // warm cache
+      const takenInDb = await profileExistsByDisplayName(candidate);
+      if (takenInDb === null) {
+        // DB unavailable (documented dev-only in-memory mode): fall back to
+        // the in-memory check, which already passed above.
+        if (!warnedNoDb) {
+          warnedNoDb = true;
+          logger.warn("HokmTest name check: database unavailable — falling back to in-memory uniqueness (dev-only mode)");
         }
+        return candidate;
       }
-      if (!taken) return candidate;
+      if (!takenInDb) return candidate;
     }
     return `HokmTest${String(Date.now() % 100000).padStart(5, "0")}`;
   }
