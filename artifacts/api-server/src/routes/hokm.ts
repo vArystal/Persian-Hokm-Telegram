@@ -324,6 +324,7 @@ import {
 } from "../lib/progression";
 import {
   hasFullBatch,
+  clearMatchedRoom,
   isInQueue,
   joinQueue,
   leaveQueue,
@@ -561,6 +562,7 @@ async function closeAndRemoveRoom(room: Room, reason: string, actorId?: string, 
   rooms = rooms.filter((item) => item.id !== room.id);
   cancelAllTimers(room.id);
   removeMatch(room.id);
+  clearMatchedRoom(room.id); // REM-011: no status may point at a closed room
   await persistRoom(room); // persist the closed state, then delete the operational row
   await deleteRoom(room.id);
   await roomAudit("room.closed", {
@@ -582,6 +584,12 @@ async function seatPlayerInRoom(room: Room, player: Player, source: "id" | "code
   if (room.members.some((member) => member.playerId === player.id)) {
     return room; // duplicate join is idempotent (spec §26)
   }
+  // REM-011 (REL-004): seating a player at ANY table removes their
+  // quick-match queue slot — they cannot be batched into a second room
+  // while playing at this one, and their stale matched pointer (if any)
+  // stops pointing at a table they abandoned.
+  leaveQueue(player.id);
+  broadcastQueue();
   const takenSeats = new Set(room.members.map((member) => member.seat));
   let seat = 0;
   while (takenSeats.has(seat)) seat += 1;
@@ -1397,6 +1405,10 @@ router.post("/rooms/:roomId/kick", requireAuth, async (req, res) => {
     return;
   }
   const [kicked] = room.members.splice(memberIndex, 1);
+  // REM-011 (REL-004): a kicked player is evicted from the quick-match
+  // queue and their matched pointer cleared, like a voluntary leaver.
+  leaveQueue(kicked.playerId);
+  broadcastQueue();
   await removeRoomMember(room.id, kicked.playerId);
   room.members.forEach((member, index) => { member.seat = index; });
   room.players = room.members.length;
@@ -1580,6 +1592,10 @@ router.post("/rooms/:roomId/leave", requireAuth, async (req, res) => {
     return;
   }
   const [leaving] = room.members.splice(memberIndex, 1);
+  // REM-011 (REL-004): leaving a table also clears the leaver's queue slot
+  // and matched-room pointer — no stale status for players who walked away.
+  leaveQueue(leaving.playerId);
+  broadcastQueue();
   await removeRoomMember(room.id, leaving.playerId);
   room.members.forEach((member, index) => { member.seat = index; });
   room.players = room.members.length;
@@ -1599,6 +1615,7 @@ router.post("/rooms/:roomId/leave", requireAuth, async (req, res) => {
     rooms = rooms.filter((item) => item.id !== room.id);
     cancelAllTimers(room.id);
     removeMatch(room.id);
+    clearMatchedRoom(room.id); // REM-011
     await deleteRoom(room.id);
     await roomAudit("room.player_left", {
       actorId: request.player!.id,
@@ -1764,6 +1781,7 @@ async function botMaintenanceTick() {
     rooms = rooms.filter((item) => item.id !== room.id);
     cancelAllTimers(room.id);
     removeMatch(room.id);
+    clearMatchedRoom(room.id); // REM-011
     await deleteRoom(room.id);
     logger.info({ roomId: room.id, name: room.name }, "Collected finished room nobody is watching");
   }
@@ -3211,6 +3229,7 @@ router.post("/quick-match/play-bots", requireAuth, rateLimit({ name: "quickMatch
     }
     rooms = rooms.filter((candidate) => candidate.id !== room.id);
     await deleteRoom(room.id);
+    clearMatchedRoom(room.id); // REM-011 (defensive; temp room is never marked)
     restoreBotOffer(entry);
     broadcastQueue();
     throw error;
@@ -3958,6 +3977,7 @@ router.post("/admin/rooms/:roomId/close", requireAuth, requireAdmin, async (req,
   removeMatch(room.id);
   cancelAllTimers(room.id);
   rooms = rooms.filter((item) => item.id !== room.id);
+  clearMatchedRoom(room.id); // REM-011
   await deleteRoom(room.id);
   for (const memberId of memberIds) {
     await notify(memberId, "room.closed", `میز «${room.name}» توسط مدیریت بسته شد`, "در صورت مشکل، با پشتیبانی تماس بگیرید.");

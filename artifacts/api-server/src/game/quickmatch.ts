@@ -40,6 +40,10 @@ export function isInQueue(playerId: string): boolean {
 
 export function joinQueue(playerId: string, playerName: string, ranked = false): void {
   if (isInQueue(playerId)) return;
+  // REM-011 (REL-004): entering a fresh queue cancels a stale matched-room
+  // pointer left over from a finished/closed match — a fresh entrant must
+  // never be reported as still matched to a dead table.
+  matchedRooms.delete(playerId);
   queue.push({ playerId, playerName, joinedAt: new Date().toISOString(), ranked });
 }
 
@@ -79,6 +83,18 @@ export function takeBatch(): QuickMatchEntry[] {
     return ranked;
   }
   return queue.splice(0, PLAYERS_NEEDED);
+}
+
+/**
+ * REM-011 (REL-004): forget every matched-room marker pointing at a room
+ * that is being closed/deleted, so statusFor never points players at dead
+ * tables. Call from every room-removal path (host close, expiry, finished
+ * cap, empty-after-leave, sweep, admin force-close).
+ */
+export function clearMatchedRoom(roomId: string): void {
+  for (const [playerId, markedRoomId] of matchedRooms) {
+    if (markedRoomId === roomId) matchedRooms.delete(playerId);
+  }
 }
 
 export function markMatched(playerIds: string[], roomId: string): void {
