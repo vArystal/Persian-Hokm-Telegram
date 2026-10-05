@@ -16,8 +16,9 @@
  *   TELEGRAM_BOT_TOKEN=<real-or-test token> ADMIN_IDS=<admin id> pnpm --filter @workspace/api-server run start
  * then:
  *   node scripts/test-timers.mjs
- * (The script reads TURN_TIMEOUT_MS / HAND_BREAK_MS from the environment,
- * defaulting to 700 / 600 — matching the boot command above.)
+ * (The script reads TURN_TIMEOUT_MS / HAND_BREAK_MS / HANDS_TO_WIN from the
+ * environment, defaulting to 700 / 600 / 7 — matching the boot command above.
+ * For a fast pass, boot the server with e.g. HANDS_TO_WIN=2 and export the same.)
  */
 import { createHmac } from "node:crypto";
 
@@ -25,7 +26,9 @@ const API = process.env.HOKM_API ?? "http://localhost:8080";
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN ?? "smoke-test-bot-token";
 const TURN_TIMEOUT_MS = Number(process.env.TURN_TIMEOUT_MS ?? 700);
 const HAND_BREAK_MS = Number(process.env.HAND_BREAK_MS ?? 600);
-const MAX_HANDS = 7; // HANDS_TO_WIN — a full AFK match should never exceed this
+// HANDS_TO_WIN — read from env so fast profiles (e.g. HANDS_TO_WIN=2) cut the
+// full-AFK section from ~4 min to ~1 min; default matches the classic 7-hand cap.
+const MAX_HANDS = Number(process.env.HANDS_TO_WIN ?? 7);
 const MATCH_DEADLINE_MS = 5 * 60_000;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -246,12 +249,16 @@ const baselineCoins = new Map();
     const profile = await profileOf(player);
     baselineCoins.set(player.playerId, profile?.coins ?? 0);
   }
-  // wait for the current hand to end (7+ tricks take up to 28 timeouts).
+  // wait for the current hand to end. A full hand is 52 auto-plays at
+  // TURN_TIMEOUT_MS cadence, so the deadline must scale with the server's
+  // timer config (the old fixed 20s budget only worked when bots were
+  // replacing the AFK seats faster than the timeout path).
   // Record the ended hand's number NOW — the next deal happens during the
   // settlement wait below, so a late snapshot would miss it.
+  const HAND_WAIT_MS = 60 * (TURN_TIMEOUT_MS + 250) + HAND_BREAK_MS + 2000;
   let handDone = false;
   let endedAtHand = 1;
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < Math.ceil(HAND_WAIT_MS / 500); i++) {
     const state = await stateOf(roomId, players[0]);
     if (state.status === "پایان دست" || state.status === "پایان بازی") {
       handDone = true;

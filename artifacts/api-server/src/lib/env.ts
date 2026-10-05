@@ -137,6 +137,8 @@ export const env = {
   isProduction,
   /** 0 = PORT not provided (index.ts enforces it before listening). */
   port: NUMBER("PORT", 0),
+  /** REM-002 test hook: refuse profile/match writes from boot (smoke toggles at runtime). */
+  dbFailureInjection: BOOL("HOKM_FORCE_DB_FAILURE", false),
   databaseUrl: STRING("DATABASE_URL"),
   sessionSecret: STRING("SESSION_SECRET"),
   telegramBotToken: STRING("TELEGRAM_BOT_TOKEN"),

@@ -1,4 +1,25 @@
 import { env } from "./env";
+import { PersistenceWriteError } from "./persistence-error";
+
+// --- REM-002: DB failure injection (TEST-004) ------------------------------
+// Test-only switch: when enabled, saveProfile/saveMatch throw BEFORE touching
+// the database, simulating a dead Postgres without corrupting real data.
+// Boot default comes from HOKM_FORCE_DB_FAILURE; the admin test route can
+// toggle it at runtime for the smoke suite.
+let forceDbFailure = env.dbFailureInjection;
+/** Toggle the test failure-injection switch (admin-gated route only). */
+export function setDbFailureInjection(enabled: boolean): void {
+  forceDbFailure = Boolean(enabled);
+  logger.warn({ enabled: forceDbFailure }, "DB failure injection toggled (test only)");
+}
+/** Read back the switch (used by health diagnostics and the smoke suite). */
+export function isDbFailureInjectionEnabled(): boolean {
+  return forceDbFailure;
+}
+const refuseWrite = (action: string, subjectId: string | undefined): PersistenceWriteError => {
+  logger.error({ action, subjectId, code: "INJECTED" }, "Write refused by failure injection");
+  return new PersistenceWriteError(action, subjectId, "INJECTED");
+};
 import { and, desc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { logger } from "./logger";
 
@@ -372,6 +393,7 @@ export async function listPersistedProfiles(): Promise<ProfileSnapshot[]> {
  */
 export async function saveProfile(profile: ProfileSnapshot) {
   if (!database) return;
+  if (forceDbFailure) throw refuseWrite("saveProfile", profile.id);
   try {
     // The in-memory Player type carries createdAt as an ISO string, but the
     // drizzle timestamp columns expect Date objects (or DB defaults). Strip
@@ -440,7 +462,14 @@ export async function saveProfile(profile: ProfileSnapshot) {
         },
       });
   } catch (error) {
-    logger.warn({ err: error }, "Profile persistence failed");
+    // REM-002: a failed profile write must NOT be swallowed. In-memory state
+    // the player already saw would silently diverge from Postgres and be lost
+    // on restart. Log a structured error (playerId + action + pg code, never
+    // tokens or DSNs) and re-throw so route callers answer with a 503 and
+    // background callers catch deliberately — see docs/persistence-policy.md.
+    const code = (error as { code?: string })?.code;
+    logger.error({ playerId: profile.id, action: "saveProfile", code }, "Profile persistence FAILED — re-throwing");
+    throw new PersistenceWriteError("saveProfile", profile.id, code, error);
   }
 }
 
@@ -557,6 +586,7 @@ export async function saveMatch<T extends { id: string; status: string }>(
   state: T,
 ) {
   if (!database) return;
+  if (forceDbFailure) throw refuseWrite("saveMatch", state.id);
   try {
     await database.db
       .insert(database.gameMatches)
@@ -575,7 +605,13 @@ export async function saveMatch<T extends { id: string; status: string }>(
         },
       });
   } catch (error) {
-    logger.warn({ err: error }, "Match persistence failed");
+    // REM-002: same contract as saveProfile — a lost match snapshot must be
+    // visible, not silently warn-logged. Timer/bot contexts catch this
+    // deliberately (background paths cannot answer HTTP); route contexts
+    // propagate it to the central handler's 503.
+    const code = (error as { code?: string })?.code;
+    logger.error({ matchId: state.id, action: "saveMatch", code }, "Match persistence FAILED — re-throwing");
+    throw new PersistenceWriteError("saveMatch", state.id, code, error);
   }
 }
 

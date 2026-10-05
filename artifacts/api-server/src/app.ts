@@ -1,3 +1,4 @@
+import { isPersistenceWriteError, PERSISTENCE_FAILURE_MESSAGE, PersistenceWriteError } from "./lib/persistence-error";
 import express, { type Express, type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
@@ -45,6 +46,20 @@ app.use("/api", router);
 // --- Global error handler (Phase 7 monitoring) -------------------------------
 app.use((error: unknown, req: Request, res: Response, _next: NextFunction) => {
   countError();
+  // REM-002: persistence failures are a distinct, retryable condition — a
+  // failed profile/match write must answer 503 with a Persian message, never
+  // a generic 500 and never internal SQL/DSN details. Duck-typed on the name
+  // (module-copy-proof, same convention as the ZodError check below).
+  if (isPersistenceWriteError(error)) {
+    const writeError = error as PersistenceWriteError;
+    logger.error(
+      { playerId: writeError.subjectId, action: writeError.action, code: writeError.code, method: req.method, url: req.url },
+      "Mutation refused: persistence write failed",
+    );
+    if (res.headersSent) return;
+    res.status(503).json({ error: PERSISTENCE_FAILURE_MESSAGE });
+    return;
+  }
   // Validation errors are client mistakes → 400, not 500.
   // Duck-type: pnpm may load a second zod copy, so instanceof can miss.
   const isZodError = Boolean(error) && typeof error === "object" && (error as { name?: string }).name === "ZodError";

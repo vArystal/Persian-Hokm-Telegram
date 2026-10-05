@@ -32,7 +32,10 @@ import {
   type AuditSnapshot,
   persistencePool,
   listBotProfileIds,
+  setDbFailureInjection,
+  isDbFailureInjectionEnabled,
 } from "../lib/persistence";
+import { respondWithCaughtError, isPersistenceWriteError } from "../lib/persistence-error";
 import { computeAdminAnalytics } from "../lib/analytics";
 import { deletePlayerData, exportPlayerData, purgeBotProfiles } from "../lib/gdpr";
 import {
@@ -697,7 +700,13 @@ export async function hydratePersistentState() {
         const room = rooms.find((item) => item.id === match.id);
         if (room && room.members.length === room.maxPlayers) scheduleNextHand(match.id);
         else cancelAllTimers(match.id);
-      })();
+      })().catch((error) => {
+        // REM-002 deliberate best-effort (docs/persistence-policy.md): this
+        // runs from a turn/hand timer — no HTTP response to answer with. The
+        // in-memory match stays live; a failed profile/match write logs a
+        // structured error here and self-heals on the next successful save.
+        logger.error({ err: error, tableId: match.id, action: "handComplete" }, "Background hand settlement failed");
+      });
     },
     // A match finished entirely by timeouts: settle hand + match, tear
     // timers down, and sync the room status so the lobby reflects the end.
@@ -729,7 +738,12 @@ export async function hydratePersistentState() {
             },
           });
         }
-      })();
+      })().catch((error) => {
+        // REM-002 deliberate best-effort (docs/persistence-policy.md): timer
+        // context — no HTTP response. Structured log; next successful save
+        // re-persists whatever was missed.
+        logger.error({ err: error, tableId: match.id, action: "gameComplete" }, "Background match settlement failed");
+      });
     },
   });
   const savedMatches = await hydrateAllMatches<MatchState>();
@@ -1412,7 +1426,14 @@ async function startRoomMatch(room: Room): Promise<void> {
   // P29 fix: claim the room synchronously. A double-tapped /start (or /start
   // racing the unanimous bot-fill approval) used to debit every member's
   // stake twice because this function had no status guard.
-  if (room.status !== "در انتظار" && room.status !== "آماده‌ی شروع") return;
+  // REM-002 (TEST-007): a rival start that lost the race must FAIL visibly
+  // (409) — the old silent `return` let the caller answer 200 "started" for
+  // a room another request had already started. The status transition itself
+  // is unchanged: first caller claims "در حال بازی" synchronously before any
+  // await, so exactly one request can ever win.
+  if (room.status !== "در انتظار" && room.status !== "آماده‌ی شروع") {
+    throw new PlayError("این میز از قبل شروع شده است.", 409);
+  }
   room.status = "در حال بازی";
   if (room.stake > 0) {
     // Single-pass guarantee: every member's balance is CHECKED and DEBITED in
@@ -1695,10 +1716,18 @@ async function botMaintenanceTick() {
         const goneMs = now - new Date(seat.disconnectedAt).getTime();
         if (goneMs >= RECONNECT_GRACE_SECONDS * 1000) {
           const bot = playerStore.createBot(BOT_NAMES[seat.seat % BOT_NAMES.length]);
-          await replaceSeatWithBot(match, seat.seat, bot.id, bot.displayName);
-          pushChat(match, "system", "سیستم", `${seat.name} برنگشت؛ ربات جایش را گرفت.`);
-          armTurnTimer(match);
-          broadcastMatch(match);
+          try {
+            await replaceSeatWithBot(match, seat.seat, bot.id, bot.displayName);
+            pushChat(match, "system", "سیستم", `${seat.name} برنگشت؛ ربات جایش را گرفت.`);
+            armTurnTimer(match);
+            broadcastMatch(match);
+          } catch (error) {
+            // REM-002: one room's failed write (e.g. saveMatch re-threw a
+            // persistence failure) must not abort the rest of the sweep —
+            // the in-memory seat replacement already happened; the next
+            // successful save re-persists it. Deliberate best-effort.
+            logger.error({ err: error, tableId: match.id, action: "botReplaceSweep" }, "Bot seat replacement persistence failed; continuing sweep");
+          }
         }
       }
     }
@@ -1928,17 +1957,35 @@ router.post("/rewards/daily", requireAuth, async (req, res) => {
   const request = req as AuthedRequest;
   const player = request.player!;
   const reward = await rewardFor(player.id);
-  if (!reward.claimed) {
-    reward.claimed = true;
-    reward.claimedDate = todayKey();
-    player.coins += reward.rewardCoins;
-    await recordTransaction(player, "coins", reward.rewardCoins, "پاداش روزانه");
-    dailyRewards.set(player.id, reward);
-    await saveRewardState({ playerId: player.id, day: reward.day, claimedDate: reward.claimedDate });
-    await saveProfile(player);
-    pushActivity(`${player.displayName} پاداش روز ${formatDayNumber(reward.day)} را گرفت`);
+  // REM-002: snapshot the visible effects of the claim so a failed profile
+  // write can be rolled back — otherwise the player saw +coins in the 200
+  // path of a previous request while Postgres silently kept the old balance.
+  const priorCoins = player.coins;
+  const priorReward = { ...reward };
+  const hadMapEntry = dailyRewards.has(player.id);
+  try {
+    if (!reward.claimed) {
+      reward.claimed = true;
+      reward.claimedDate = todayKey();
+      player.coins += reward.rewardCoins;
+      await recordTransaction(player, "coins", reward.rewardCoins, "پاداش روزانه");
+      dailyRewards.set(player.id, reward);
+      await saveRewardState({ playerId: player.id, day: reward.day, claimedDate: reward.claimedDate });
+      await saveProfile(player);
+      pushActivity(`${player.displayName} پاداش روز ${formatDayNumber(reward.day)} را گرفت`);
+    }
+    res.json(ClaimDailyRewardResponse.parse(reward));
+  } catch (error) {
+    if (isPersistenceWriteError(error)) {
+      // Roll the in-memory claim back so the next request (or a retry after
+      // the DB recovers) sees the unclaimed state — no silent divergence.
+      player.coins = priorCoins;
+      Object.assign(reward, priorReward);
+      if (!hadMapEntry) dailyRewards.delete(player.id);
+      throw error; // central handler answers with the Persian 503
+    }
+    throw error;
   }
-  res.json(ClaimDailyRewardResponse.parse(reward));
 });
 
 // --- GDPR data-subject requests (Phase 25) ------------------------------------
@@ -1994,7 +2041,7 @@ router.post("/rewards/wheel", requireAuth, async (req, res) => {
     const result = await spinWheel(request.player!);
     res.json(SpinWheelResponse.parse(result));
   } catch (error) {
-    res.status(400).json({ error: (error as Error).message });
+    respondWithCaughtError(res, error);
   }
 });
 
@@ -2213,7 +2260,7 @@ router.post("/profile/referral/redeem", requireAuth, async (req, res) => {
     );
     res.json(RedeemReferralCodeResponse.parse(result));
   } catch (error) {
-    res.status(400).json({ error: (error as Error).message });
+    respondWithCaughtError(res, error);
   }
 });
 
@@ -2741,6 +2788,17 @@ router.post("/purchases/my/:requestCode/cancel", requireAuth, async (req, res) =
 });
 
 // Admin web-app views / transitions (same state machine the bot commands use).
+// --- REM-002 test hook: simulate a dead database (TEST-004) ------------------
+// Admin-gated. When enabled, saveProfile/saveMatch throw BEFORE touching
+// Postgres, so the smoke suite can prove a failed write is visible (503,
+// Persian) instead of silently swallowed. Never enabled in production.
+router.post("/admin/test-tools/db-failure", requireAuth, requireAdmin, async (req, res) => {
+  const body = (req.body ?? {}) as { enabled?: boolean };
+  const enabled = Boolean(body.enabled);
+  setDbFailureInjection(enabled);
+  res.json({ ok: true, dbFailureInjection: isDbFailureInjectionEnabled() });
+});
+
 router.get("/admin/purchase-requests", requireAuth, requireAdmin, async (_req, res) => {
   res.json(ListAllPurchaseRequestsResponse.parse(await listPurchaseRequestsAdmin()));
 });
@@ -3140,7 +3198,7 @@ router.post("/missions/daily/:missionId/claim", requireAuth, async (req, res) =>
     const entry = await claimMission(request.player!, params.missionId);
     res.json(ClaimDailyMissionResponse.parse(entry));
   } catch (error) {
-    res.status(400).json({ error: (error as Error).message });
+    respondWithCaughtError(res, error);
   }
 });
 
@@ -3474,7 +3532,7 @@ router.post("/missions/weekly/:missionId/claim", requireAuth, async (req, res) =
       done: mission.done,
     }));
   } catch (error) {
-    res.status(400).json({ error: (error as Error).message });
+    respondWithCaughtError(res, error);
   }
 });
 
@@ -3501,7 +3559,7 @@ router.post("/clans", requireAuth, async (req, res) => {
       roster: clan.roster,
     }));
   } catch (error) {
-    res.status(400).json({ error: (error as Error).message });
+    respondWithCaughtError(res, error);
   }
 });
 
@@ -3541,7 +3599,7 @@ router.post("/clans/:clanId/join", requireAuth, async (req, res) => {
       roster: clan.roster,
     }));
   } catch (error) {
-    res.status(400).json({ error: (error as Error).message });
+    respondWithCaughtError(res, error);
   }
 });
 
@@ -3552,7 +3610,7 @@ router.post("/clans/:clanId/leave", requireAuth, async (req, res) => {
     await leaveClan(request.player!, params.clanId);
     res.json(LeaveClanResponse.parse({ ok: true }));
   } catch (error) {
-    res.status(400).json({ error: (error as Error).message });
+    respondWithCaughtError(res, error);
   }
 });
 
@@ -3633,7 +3691,7 @@ router.post("/tournaments/weekly/join", requireAuth, rateLimit({ name: "tourname
     await recordTransaction(player, "coins", -TOURNAMENT_ENTRY_COINS, "ورود به تورنمنت هفتگی");
     res.json(JoinWeeklyTournamentResponse.parse(view));
   } catch (error) {
-    res.status(400).json({ error: (error as Error).message });
+    respondWithCaughtError(res, error);
   }
 });
 

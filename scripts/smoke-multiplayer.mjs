@@ -1990,6 +1990,113 @@ checkpoint("REM-001: Shelem deck unification — Persian ranks on every deal, va
   else fail("REM-001 play-order wobble returned", "every hand-2 trick went to the first player — values collapsed again");
 }
 
+// --- REM-002: persistence error propagation (TEST-004) + double-start lock (TEST-007) ---
+checkpoint("REM-002: fail-loud persistence (TEST-004) + concurrent-start lock (TEST-007)");
+{
+  // ---- TEST-004: a failed DB write must not be swallowed -------------------
+  // Mint the admin (server must run with the real TELEGRAM_BOT_TOKEN and an
+  // ADMIN_IDS entry — same contract as the Phase 7 admin section).
+  const adminRes4 = await api("/auth/telegram", {
+    method: "POST",
+    body: { initData: buildInitData({ id: Number((process.env.ADMIN_IDS ?? "700000001").split(",")[0]), first_name: "مدیر تست", username: "admin_rem002" }) },
+  });
+  const adminToken4 = adminRes4.data?.token;
+  if (adminRes4.status === 200 && adminToken4) ok("TEST-004 admin session minted");
+  else fail("TEST-004 admin login", JSON.stringify(adminRes4.data).slice(0, 120));
+
+  const guest4 = await loginGuest("امیر تست چهارم");
+  const me4 = await api("/auth/me", { token: guest4.token });
+  const coinsBefore = me4.data?.coins;
+  if (typeof coinsBefore === "number") ok(`TEST-004 guest baseline coins: ${coinsBefore}`);
+  else fail("TEST-004 /auth/me shape", JSON.stringify(me4.data).slice(0, 120));
+
+  // (a) toggle the failure-injection switch ON
+  const injectOn = await api("/admin/test-tools/db-failure", { method: "POST", token: adminToken4, body: { enabled: true } });
+  if (injectOn.status === 200 && injectOn.data?.dbFailureInjection === true) ok("TEST-004 DB failure injection enabled");
+  else fail("TEST-004 injection toggle", JSON.stringify(injectOn.data).slice(0, 120));
+
+  // (b) non-admin cannot touch the switch
+  const injectDenied = await api("/admin/test-tools/db-failure", { method: "POST", token: guest4.token, body: { enabled: false } });
+  if (injectDenied.status === 403) ok("TEST-004 non-admin blocked from the injection switch");
+  else fail("TEST-004 switch must be admin-gated", `got ${injectDenied.status}`);
+
+  // (c) a mutation endpoint must return non-2xx while the DB write fails
+  const claimFail = await api("/rewards/daily", { method: "POST", token: guest4.token });
+  if (claimFail.status === 503) ok(`TEST-004 daily claim refused with 503 (not a swallowed ${claimFail.status === 200 ? "200" : "ok"})`);
+  else if (claimFail.status === 200) fail("TEST-004 claim returned 200 on a FAILED write — swallow regression", "");
+  else fail("TEST-004 expected 503", `got ${claimFail.status}: ${JSON.stringify(claimFail.data).slice(0, 120)}`);
+  if (typeof claimFail.data?.error === "string" && /[\u0600-\u06FF]/.test(claimFail.data.error)) ok("TEST-004 failure message is Persian (no SQL/DSN leak)");
+  else fail("TEST-004 failure message must be Persian", JSON.stringify(claimFail.data).slice(0, 120));
+
+  // (d) the in-memory balance was NOT mutated (rollback held)
+  const meAfterFail = await api("/auth/me", { token: guest4.token });
+  if (meAfterFail.data?.coins === coinsBefore) ok("TEST-004 in-memory balance unchanged after the refused claim");
+  else fail("TEST-004 balance mutated despite failure", `${coinsBefore} -> ${meAfterFail.data?.coins}`);
+
+  // (e) recovery: toggle OFF, the claim succeeds and credits once
+  const injectOff = await api("/admin/test-tools/db-failure", { method: "POST", token: adminToken4, body: { enabled: false } });
+  if (injectOff.status === 200 && injectOff.data?.dbFailureInjection === false) ok("TEST-004 DB failure injection disabled");
+  else fail("TEST-004 injection off-toggle", JSON.stringify(injectOff.data).slice(0, 120));
+  const claimOk = await api("/rewards/daily", { method: "POST", token: guest4.token });
+  const meRecovered = await api("/auth/me", { token: guest4.token });
+  if (claimOk.status === 200 && meRecovered.data?.coins === coinsBefore + claimOk.data?.rewardCoins) {
+    ok(`TEST-004 recovered claim credited exactly once (+${claimOk.data.rewardCoins})`);
+  } else {
+    fail("TEST-004 post-recovery claim", `claim ${claimOk.status}, coins ${coinsBefore} -> ${meRecovered.data?.coins}`);
+  }
+
+  // ---- TEST-007: two concurrent /start calls cannot double-debit ------------
+  const seats7 = [];
+  for (let i = 0; i < 4; i += 1) seats7.push(await loginGuest(`میزکن هفتم ${RUN}-${i}`));
+  const create7 = await api("/rooms", {
+    method: "POST",
+    token: seats7[0].token,
+    body: { name: `میز دوبل ${RUN}`, mode: "classic", stake: 50 },
+  });
+  const room7 = create7.data?.id;
+  if (create7.status === 201 && room7) ok("TEST-007 stake room created");
+  else fail("TEST-007 room creation", JSON.stringify(create7.data).slice(0, 160));
+  for (const seat of seats7) {
+    await api(`/rooms/${room7}/join`, { method: "POST", token: seat.token });
+    await api(`/rooms/${room7}/ready`, { method: "POST", token: seat.token, body: { ready: true } });
+  }
+  // Baseline balances for the debit audit
+  const balances7 = {};
+  for (const seat of seats7) {
+    const me = await api("/auth/me", { token: seat.token });
+    balances7[seat.player.id] = me.data?.coins;
+  }
+  // TRUE concurrency: both /start requests in flight at the same time
+  const [startA, startB] = await Promise.all([
+    api(`/rooms/${room7}/start`, { method: "POST", token: seats7[0].token }),
+    api(`/rooms/${room7}/start`, { method: "POST", token: seats7[0].token }),
+  ]);
+  const codes7 = [startA.status, startB.status];
+  const winners7 = codes7.filter((code) => code === 200);
+  const losers7 = codes7.filter((code) => code !== 200);
+  if (winners7.length === 1 && losers7.length === 1) ok(`TEST-007 exactly one start won the race (${codes7.join("/")})`);
+  else fail("TEST-007 one 200 + one failure expected", `got ${codes7.join(" & ")}`);
+  if (losers7[0] === 409) ok("TEST-007 losing start answered 409 (این میز از قبل شروع شده است)");
+  else fail("TEST-007 losing start must be 409", `got ${losers7[0] ?? "none"}`);
+  // Debit audit: every member pays the stake exactly ONCE
+  let debitOk = true;
+  for (const seat of seats7) {
+    const me = await api("/auth/me", { token: seat.token });
+    const expected = (balances7[seat.player.id] ?? 0) - 50;
+    if (me.data?.coins !== expected) { debitOk = false; fail(`TEST-007 ${seat.player.name} debited ${me.data?.coins - balances7[seat.player.id]} (expected -50)`, ""); }
+  }
+  if (debitOk) ok("TEST-007 every member debited exactly once (-50, no double-debit)");
+  let ledgerOk = true;
+  for (const seat of seats7) {
+    const tx = await api("/profile/transactions", { token: seat.token });
+    const stakeEntries = (tx.data ?? []).filter((entry) => entry.reason === "شرط ورود به بازی");
+    if (stakeEntries.length !== 1) { ledgerOk = false; fail(`TEST-007 ${seat.player.name} has ${stakeEntries.length} stake ledger rows (expected 1)`, ""); }
+  }
+  if (ledgerOk) ok("TEST-007 ledger shows exactly one 'شرط ورود به بازی' row per member");
+  // Cleanup so later sections are not affected by a running match
+  stopHeartbeat(seats7[0]); stopHeartbeat(seats7[1]); stopHeartbeat(seats7[2]); stopHeartbeat(seats7[3]);
+}
+
 // --- Phase 23: fixed-partner ("Yar") system ---------------------------------
 checkpoint("Phase 23: Yar fixed-partner system");
 {
