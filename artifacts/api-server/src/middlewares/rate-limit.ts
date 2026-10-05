@@ -13,6 +13,7 @@ import type { Response, NextFunction } from "express";
 
 export type LimitName =
   | "global"
+  | "sse.connect"
   | "account.telegram_link"
   | "account.phone_otp"
   | "account.phone_verify"
@@ -41,6 +42,11 @@ export type RateLimitProfile = "production" | "test";
 /** Production budgets: realistic limits a real player should never hit. */
 const PRODUCTION_BUDGETS: Record<LimitName, { windowMs: number; max: number }> = {
   global: { windowMs: 60_000, max: 600 },
+  // REM-006 (API-005/REL-003): SSE connects get their own budget so a
+  // browser-tab-restore reconnect storm can never burn the player's global
+  // request budget. 20 fresh streams/min is far above legitimate traffic
+  // (one tab = one long-lived connection + occasional reconnects).
+  "sse.connect": { windowMs: 60_000, max: 20 },
   "rooms.create": { windowMs: 60_000, max: 10 },
   "rooms.join": { windowMs: 60_000, max: 60 },
   "rooms.join_by_code": { windowMs: 60_000, max: 10 },
@@ -74,6 +80,9 @@ const PRODUCTION_BUDGETS: Record<LimitName, { windowMs: number; max: number }> =
  */
 const TEST_BUDGETS: Record<LimitName, { windowMs: number; max: number }> = {
   global: { windowMs: 60_000, max: 6000 },
+  // REM-006: generous harness headroom; smoke lowers it further via
+  // RATE_LIMIT_SSE_CONNECT_MAX=20 to prove the 21st burst connect 429s.
+  "sse.connect": { windowMs: 60_000, max: 200 },
   "rooms.create": { windowMs: 60_000, max: 200 },
   "rooms.join": { windowMs: 60_000, max: 1000 },
   "rooms.join_by_code": { windowMs: 60_000, max: 400 },
@@ -109,6 +118,9 @@ export function budgetFor(name: LimitName): { windowMs: number; max: number } {
   const budget = { ...table[name] };
   if (name === "global") {
     if (env.rateLimitGlobalMax > 0) budget.max = env.rateLimitGlobalMax;
+  }
+  if (name === "sse.connect") {
+    if (env.rateLimitSseConnectMax > 0) budget.max = env.rateLimitSseConnectMax;
   }
   return budget;
 }

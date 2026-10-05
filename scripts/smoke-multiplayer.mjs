@@ -8,6 +8,7 @@
  * Usage: node scripts/smoke-multiplayer.mjs
  */
 import { createHmac } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 
 const API = process.env.HOKM_API ?? "http://localhost:8080";
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN ?? "smoke-test-bot-token";
@@ -205,6 +206,86 @@ checkpoint("4b. HokmTest name generation: DB-checked, pairwise unique, never ren
   if (relogin.status === 200 && relogin.data?.nameGenerated === false && relogin.data?.player?.displayName === names[0])
     ok("REM-005 re-login keeps the existing name (accounts are never renamed)");
   else fail("REM-005 re-login must not rename", JSON.stringify(relogin.data).slice(0, 160));
+}
+
+// --- REM-006: SSE hardening — token redaction canary + connect budget -------
+checkpoint("4c. SSE: access_token never logged; dedicated connect budget");
+{
+  // TEST-005: ride the SSE-style ?access_token= on three surfaces (plain
+  // access log, an SSE endpoint, and a 500-forcing malformed-JSON request
+  // that hits the global error handler), then assert the canary never
+  // appears in the server's real log output.
+  const logFile = process.env.SMOKE_SERVER_LOG;
+  if (logFile && existsSync(logFile)) {
+    const canary = "secret-canary-REM006";
+    await fetch(`${API}/api/health/stats?access_token=${canary}`); // pino-http access log
+    await fetch(`${API}/api/lobby/events?access_token=${canary}`); // SSE surface (401: invalid token)
+    const bad = await fetch(`${API}/api/auth/guest?access_token=${canary}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{not-json", // express.json SyntaxError → global error handler log
+    });
+    if (bad.status < 400) fail("REM-006 malformed-JSON probe must 4xx/5xx", `got ${bad.status}`);
+    // pino-pretty transport flushes asynchronously — poll until the error
+    // handler's line lands, then scan the whole log for the canary.
+    let sawErrorLog = false;
+    let logText = "";
+    for (let i = 0; i < 20 && !sawErrorLog; i += 1) {
+      await sleep(250);
+      logText = readFileSync(logFile, "utf8");
+      sawErrorLog = logText.includes("Unhandled request error");
+    }
+    if (!sawErrorLog) fail("REM-006 canary test could not observe the server error log", "no 'Unhandled request error' line within 5s");
+    else if (logText.includes(canary)) fail("REM-006 TEST-005: access_token leaked into logs", "canary found in server log");
+    else ok("REM-006 TEST-005: access_token canary absent from every log line (access log, SSE, error handler)");
+  } else {
+    console.log("  ℹ REM-006 canary test skipped (SMOKE_SERVER_LOG not set — run via run-smoke.sh)");
+  }
+
+  // TEST-006: reconnect storm — 25 fresh SSE connects for ONE fresh player.
+  // run-smoke calibrates RATE_LIMIT_SSE_CONNECT_MAX=20 (the production
+  // value), so connects 21+ must 429 while 1–20 succeed.
+  const burstPlayer = await loginGuest(`پارسا${Math.floor(Math.random() * 100000)}`);
+  const controllers = [];
+  const statuses = [];
+  let burstFirstStream = null;
+  for (let i = 0; i < 25; i += 1) {
+    const controller = new AbortController();
+    controllers.push(controller);
+    try {
+      const res = await fetch(`${API}/api/lobby/events?access_token=${burstPlayer.token}`, {
+        signal: controller.signal,
+        headers: { accept: "text/event-stream" },
+      });
+      statuses.push(res.status);
+      if (i === 0) burstFirstStream = res; // keep the first accepted stream for the prologue check
+    } catch (error) {
+      statuses.push(0);
+    }
+  }
+  const accepted = statuses.filter((code) => code === 200).length;
+  const throttled = statuses.filter((code) => code === 429).length;
+  if (accepted === 20 && throttled === 5) ok("REM-006 TEST-006: SSE burst — 20 connects accepted, 21st+ rejected with 429 (dedicated budget)");
+  else fail("REM-006 TEST-006: SSE burst split wrong", `accepted=${accepted} throttled=${throttled} statuses=${statuses.join(",")}`);
+  // REL-003: while SSE-capped the SAME player must still reach normal
+  // endpoints — the storm cannot burn the global request budget.
+  const stillFine = await api("/profile/me", { token: burstPlayer.token });
+  if (stillFine.status === 200) ok("REM-006 REL-003: normal endpoints still 200 while SSE-capped (global budget unharmed)");
+  else fail("REM-006 REL-003: storm leaked into the global budget", `/profile → ${stillFine.status}`);
+  // retry: 5000 prologue is the very first thing an accepted stream emits.
+  if (burstFirstStream && burstFirstStream.status === 200) {
+    const reader = burstFirstStream.body.getReader();
+    const { value } = await reader.read();
+    const firstChunk = Buffer.from(value).toString("utf8");
+    if (firstChunk.startsWith("retry: 5000")) ok("REM-006 retry: 5000 prologue is the first bytes of every SSE stream");
+    else fail("REM-006 retry prologue missing from stream head", JSON.stringify(firstChunk.slice(0, 80)));
+    if (/event: rooms-state/.test(firstChunk)) ok("REM-006 lobby snapshot still delivered after the prologue");
+    else fail("REM-006 lobby snapshot missing after prologue", JSON.stringify(firstChunk.slice(0, 120)));
+  } else {
+    fail("REM-006 could not inspect an accepted SSE stream", "first stream not 200");
+  }
+  for (const controller of controllers) controller.abort();
+  stopHeartbeat(burstPlayer);
 }
 
 // --- 5. room lifecycle: create, join, ready, start ------------------------

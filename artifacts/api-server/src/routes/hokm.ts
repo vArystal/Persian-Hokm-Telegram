@@ -1876,7 +1876,16 @@ router.post(
   },
 );
 
-router.get("/rooms/:roomId/events", requireAuth, (req, res) => {
+// REM-006 (API-005/REL-003): every SSE /events route shares one dedicated
+// connect budget (prod: 20/min per player) so a reconnect storm can never
+// eat the global request budget. Keyed on the authenticated player, so it
+// must sit AFTER requireAuth.
+const sseConnectLimiter = rateLimit({
+  name: "sse.connect",
+  message: "اتصال‌های زنده زیاد شده؛ چند لحظه صبر کن و دوباره وصل شو.",
+});
+
+router.get("/rooms/:roomId/events", requireAuth, sseConnectLimiter, (req, res) => {
   const request = req as AuthedRequest;
   const params = GetRoomParams.parse(req.params);
   const room = rooms.find((item) => item.id === params.roomId);
@@ -1903,7 +1912,7 @@ router.get("/rooms/:roomId/events", requireAuth, (req, res) => {
   });
 });
 
-router.get("/lobby/events", requireAuth, (req, res) => {
+router.get("/lobby/events", requireAuth, sseConnectLimiter, (req, res) => {
   attachLobbyStream(res, (stream) => {
     stream.write(`event: rooms-state\ndata: ${JSON.stringify(rooms.map(roomSnapshot))}\n\n`);
   });
@@ -2299,7 +2308,7 @@ router.get("/tables/:tableId/state", requireAuth, (req, res) => {
   res.json(GetTableStateResponse.parse(viewFor(match, request.player!.id, isOnline)));
 });
 
-router.get("/tables/:tableId/events", requireAuth, (req, res) => {
+router.get("/tables/:tableId/events", requireAuth, sseConnectLimiter, (req, res) => {
   const request = req as AuthedRequest;
   const params = GetTableStateParams.parse(req.params);
   const match = getMatch(params.tableId);
@@ -3190,7 +3199,7 @@ router.get("/quick-match/status", requireAuth, (req, res) => {
   res.json(GetQuickMatchStatusResponse.parse(statusFor(request.player!.id)));
 });
 
-router.get("/quick-match/events", requireAuth, (req, res) => {
+router.get("/quick-match/events", requireAuth, sseConnectLimiter, (req, res) => {
   const request = req as AuthedRequest;
   const playerId = request.player!.id;
   attachQuickMatchStream(playerId, res, (stream) => {

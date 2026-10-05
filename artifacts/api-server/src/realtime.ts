@@ -79,6 +79,10 @@ function attachSseStream(
   res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("Connection", "keep-alive");
   res.flushHeaders();
+  // REM-006 (REL-003): EventSource reconnection hint — clients that honor
+  // it back off 5s instead of hammering on a flap. Written before any
+  // snapshot so it is always the first thing the client parses.
+  res.write("retry: 5000\n\n");
 
   let heartbeat: ReturnType<typeof setInterval> | undefined;
   let cleanedUp = false;

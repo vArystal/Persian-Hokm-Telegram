@@ -42,6 +42,7 @@ const rawEnvSchema = z.object({
 
   RATE_LIMIT_PROFILE: z.string().optional(),
   RATE_LIMIT_GLOBAL_MAX: z.coerce.number().optional(),
+  RATE_LIMIT_SSE_CONNECT_MAX: z.coerce.number().optional(),
 
   HANDS_TO_WIN: z.coerce.number().optional(),
   TURN_TIMEOUT_MS: z.coerce.number().optional(),
@@ -153,6 +154,8 @@ export const env = {
   rateLimitProfile: raw.RATE_LIMIT_PROFILE === "test" ? ("test" as const) : ("production" as const),
   /** 0 = not set; the global budget then keeps its profile default. */
   rateLimitGlobalMax: NUMBER("RATE_LIMIT_GLOBAL_MAX", 0),
+  /** REM-006: >0 overrides the sse.connect budget (smoke sets 20 to prove the limiter fires). */
+  rateLimitSseConnectMax: NUMBER("RATE_LIMIT_SSE_CONNECT_MAX", 0),
   handsToWin: NUMBER("HANDS_TO_WIN", 7),
   turnTimeoutMs: NUMBER("TURN_TIMEOUT_MS", 30_000),
   handBreakMs: NUMBER("HAND_BREAK_MS", 5_000),

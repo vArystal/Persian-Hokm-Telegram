@@ -17,6 +17,8 @@ cd "$(dirname "$0")/.."
 export DATABASE_URL="${HOKM_TEST_DATABASE_URL:-postgres://hokm:hokm@localhost:5432/hokm}"
 export PORT=8080
 export RATE_LIMIT_PROFILE=test
+# REM-006: prove the dedicated SSE budget fires at the production value.
+export RATE_LIMIT_SSE_CONNECT_MAX=20
 export TELEGRAM_BOT_MODE=off
 export HANDS_TO_WIN=3
 export BOT_MOVE_DELAY_MS=600
@@ -40,7 +42,10 @@ echo "[run-smoke] building api-server…"
 pnpm --filter ./artifacts/api-server run build
 
 echo "[run-smoke] starting api-server on :8080…"
-node --enable-source-maps artifacts/api-server/dist/index.mjs &
+# REM-006: server logs also tee'd to a file so the smoke suite can run the
+# access-token canary redaction test against real log output.
+export SMOKE_SERVER_LOG="/tmp/hokm-smoke-server.log"
+node --enable-source-maps artifacts/api-server/dist/index.mjs > >(tee "$SMOKE_SERVER_LOG") 2>&1 &
 SERVER_PID=$!
 trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
 

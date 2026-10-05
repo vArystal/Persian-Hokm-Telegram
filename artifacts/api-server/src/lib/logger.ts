@@ -9,6 +9,11 @@ export const logger = pino({
     "req.headers.authorization",
     "req.headers.cookie",
     "res.headers['set-cookie']",
+    // REM-006 (SEC-002): SSE session tokens ride in ?access_token= — no log
+    // line may ever carry a query string or a custom url field.
+    "req.url",
+    "req.originalUrl",
+    "url",
   ],
   ...(isProduction
     ? {}

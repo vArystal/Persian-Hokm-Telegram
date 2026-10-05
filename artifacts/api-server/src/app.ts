@@ -53,7 +53,8 @@ app.use((error: unknown, req: Request, res: Response, _next: NextFunction) => {
   if (isPersistenceWriteError(error)) {
     const writeError = error as PersistenceWriteError;
     logger.error(
-      { playerId: writeError.subjectId, action: writeError.action, code: writeError.code, method: req.method, url: req.url },
+      // REM-006 (SEC-002): req.path carries no query string — req.url would leak ?access_token=.
+      { playerId: writeError.subjectId, action: writeError.action, code: writeError.code, method: req.method, path: req.path },
       "Mutation refused: persistence write failed",
     );
     if (res.headersSent) return;
@@ -68,7 +69,8 @@ app.use((error: unknown, req: Request, res: Response, _next: NextFunction) => {
     res.status(400).json({ error: "درخواست نامعتبر است." });
     return;
   }
-  logger.error({ err: error, method: req.method, url: req.url }, "Unhandled request error");
+  // REM-006 (SEC-002): log the path only — the query string may hold the SSE access_token.
+  logger.error({ err: error, method: req.method, path: req.path }, "Unhandled request error");
   if (res.headersSent) return;
   res.status(500).json({ error: "خطای غیرمنتظره در سرور؛ کمی بعد دوباره تلاش کن." });
 });
