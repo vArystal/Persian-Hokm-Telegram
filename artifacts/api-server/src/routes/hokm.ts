@@ -37,7 +37,15 @@ import {
 } from "../lib/persistence";
 import { respondWithCaughtError, isPersistenceWriteError } from "../lib/persistence-error";
 import { computeAdminAnalytics } from "../lib/analytics";
-import { deletePlayerData, exportPlayerData, purgeBotProfiles } from "../lib/gdpr";
+import {
+  deletePlayerData,
+  exportPlayerData,
+  purgeBotProfiles,
+  GDPR_DELETE_FAILURE_MESSAGE,
+  isGdprDeleteError,
+  setGdprDeleteFailureInjection,
+  isGdprDeleteFailureInjection,
+} from "../lib/gdpr";
 import {
   acceptPartnership,
   activePartnershipFor,
@@ -2019,11 +2027,24 @@ router.delete(
       return;
     }
     const playerId = request.player!.id;
-    const report = await deletePlayerData(pool, playerId);
+    let report;
+    try {
+      report = await deletePlayerData(pool, playerId);
+    } catch (error) {
+      // REM-004 (DB-002): the deletion transaction was rolled back — the
+      // account is fully intact. Never report success, never leak SQL.
+      logger.error(
+        { playerId, rolledBack: isGdprDeleteError(error), action: "gdpr.delete" },
+        "Account deletion rolled back; account untouched",
+      );
+      res.status(500).json({ error: GDPR_DELETE_FAILURE_MESSAGE });
+      return;
+    }
     // evict the in-memory profile so the (stateless) token can never
     // authenticate again: playerStore.get -> findProfile -> null -> 401
     playerStore.forget(playerId);
-    // keep exactly one audit row: the erasure record itself
+    // keep exactly one audit row: the erasure record itself (written AFTER
+    // the transaction committed, outside it, so it survives)
     await audit(playerId, "profile.delete", "player", playerId, { tables: Object.keys(report.deleted).length });
     res.json(DeleteMyAccountResponse.parse(report));
   },
@@ -2809,6 +2830,16 @@ router.post("/admin/test-tools/db-failure", requireAuth, requireAdmin, async (re
   const enabled = Boolean(body.enabled);
   setDbFailureInjection(enabled);
   res.json({ ok: true, dbFailureInjection: isDbFailureInjectionEnabled() });
+});
+
+// --- REM-004 test hook: fail the GDPR delete mid-transaction (TEST-008) ------
+// Admin-gated. Arms a table key at which the deletion loop throws inside the
+// open transaction (earlier tables already deleted), so the smoke suite can
+// prove the ROLLBACK leaves the account fully intact. Never enabled in prod.
+router.post("/admin/test-tools/gdpr-delete-injection", requireAuth, requireAdmin, async (req, res) => {
+  const body = (req.body ?? {}) as { table?: string | null };
+  setGdprDeleteFailureInjection(typeof body.table === "string" ? body.table : null);
+  res.json({ ok: true, injectAt: isGdprDeleteFailureInjection() });
 });
 
 router.get("/admin/purchase-requests", requireAuth, requireAdmin, async (_req, res) => {

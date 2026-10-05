@@ -221,9 +221,14 @@ export async function verifyDatabaseReady(): Promise<boolean> {
 }
 
 /** Phase 25: analytics + GDPR need raw SQL — expose the live pool (or null
- * when the server runs without a database). */
+ * when the server runs without a database). REM-004: connect() is part of
+ * the contract so deletePlayerData can open a per-request transaction. */
 export function persistencePool(): {
   query<Row extends Record<string, unknown>>(sql: string, values?: unknown[]): Promise<{ rows: Row[] }>;
+  connect(): Promise<{
+    query<Row extends Record<string, unknown>>(sql: string, values?: unknown[]): Promise<{ rows: Row[] }>;
+    release(): void;
+  }>;
 } | null {
   return database ? database.pool : null;
 }

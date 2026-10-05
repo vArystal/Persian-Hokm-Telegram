@@ -2465,6 +2465,35 @@ var pass24A = null; // shared with Phase 25's GDPR export check (block scope)
       if ((auditList.data ?? []).some((entry) => entry.action === "profile.delete" && entry.actorId === gdpr.player.id))
         ok("audit log records the erasure");
       else fail("audit must record profile.delete", JSON.stringify((auditList.data ?? [])[0]));
+
+      // 6. REM-004 (TEST-008): a mid-transaction failure must roll back and
+      //    leave the account fully usable — never a partial erasure, never a
+      //    success response.
+      const crasher = await loginGuest("حقوق-داده-دو");
+      const meC = (await api("/profile/me", { token: crasher.token })).data ?? {};
+      const injDenied = await api("/admin/test-tools/gdpr-delete-injection", { method: "POST", token: crasher.token, body: { table: null } });
+      if (injDenied.status === 403) ok("TEST-008 non-admin blocked from the GDPR injection switch");
+      else fail("TEST-008 injection switch must be admin-gated", `got ${injDenied.status}`);
+      const injectAt = await api("/admin/test-tools/gdpr-delete-injection", { method: "POST", token: adminToken, body: { table: "transactions" } });
+      if (injectAt.status === 200 && injectAt.data?.injectAt === "transactions") ok("TEST-008 GDPR delete injection armed at 'transactions' (post-sessions)");
+      else fail("TEST-008 injection arm", JSON.stringify(injectAt.data).slice(0, 120));
+      const delFail = await api("/profile/delete", { method: "DELETE", token: crasher.token });
+      if (delFail.status === 500 && typeof delFail.data?.error === "string" && /[\u0600-\u06FF]/.test(delFail.data.error) && !/SELECT|DELETE FROM|postgres:\/\//i.test(delFail.data.error))
+        ok("TEST-008 mid-transaction failure -> 500 with Persian message (no SQL/DSN leak)");
+      else fail("TEST-008 failed delete must 500 safely", `${delFail.status}: ${JSON.stringify(delFail.data).slice(0, 160)}`);
+      const stillMe = await api("/profile/me", { token: crasher.token });
+      if (stillMe.status === 200 && stillMe.data?.id === crasher.player.id && stillMe.data?.coins === meC.coins)
+        ok(`TEST-008 account fully intact after rollback (token valid, coins unchanged at ${meC.coins})`);
+      else fail("TEST-008 rollback must leave the account usable", `${stillMe.status}: ${JSON.stringify(stillMe.data).slice(0, 120)}`);
+      const disarm = await api("/admin/test-tools/gdpr-delete-injection", { method: "POST", token: adminToken, body: { table: null } });
+      if (disarm.status === 200 && disarm.data?.injectAt === null) ok("TEST-008 injection disarmed");
+      else fail("TEST-008 disarm", JSON.stringify(disarm.data).slice(0, 120));
+      const delNow = await api("/profile/delete", { method: "DELETE", token: crasher.token });
+      if (delNow.status === 200 && delNow.data?.deleted?.profile === 1) ok("TEST-008 real delete succeeds after recovery (all-or-nothing)");
+      else fail("TEST-008 post-recovery delete", `${delNow.status}: ${JSON.stringify(delNow.data).slice(0, 160)}`);
+      const deadC = await api("/profile/me", { token: crasher.token });
+      if (deadC.status === 401) ok("TEST-008 token dead after the real delete");
+      else fail("TEST-008 token must 401 after real delete", `got ${deadC.status}`);
     } else {
       ok("GDPR checks skipped (no admin env)");
     }
