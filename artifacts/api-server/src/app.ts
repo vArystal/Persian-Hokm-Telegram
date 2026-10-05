@@ -1,3 +1,4 @@
+import { env } from "./lib/env";
 import { isPersistenceWriteError, PERSISTENCE_FAILURE_MESSAGE, PersistenceWriteError } from "./lib/persistence-error";
 import express, { type Express, type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
@@ -32,7 +33,31 @@ app.use(
     },
   }),
 );
-app.use(cors());
+// --- CORS allow-list (REM-007 / SEC-001) ------------------------------------
+// cors() with no options reflects any origin. Tokens live in localStorage
+// (no cookies cross-origin), but an open policy on authenticated endpoints
+// is not an intentional one. Exact-match allow-list:
+//   • no Origin header (same-origin / non-browser client) → allowed
+//   • TELEGRAM_WEB_APP_URL (the Mini App's home) → allowed
+//   • every entry of ALLOWED_ORIGINS (comma-separated env) → allowed
+//   • development (NODE_ENV !== "production") → localhost/127.0.0.1, any port
+//   • anything else → no Access-Control-Allow-Origin header (browser blocks)
+// Credentials remain disabled (the cors default) — unchanged from before.
+const corsAllowList = new Set<string>([
+  ...env.allowedOrigins,
+  ...(env.telegramWebAppUrl ? [env.telegramWebAppUrl] : []),
+]);
+const DEV_LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      if (corsAllowList.has(origin)) return callback(null, true);
+      if (!env.isProduction && DEV_LOCAL_ORIGIN.test(origin)) return callback(null, true);
+      callback(null, false);
+    },
+  }),
+);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

@@ -33,6 +33,7 @@ const rawEnvSchema = z.object({
   TELEGRAM_BOT_TOKEN: z.string().optional(),
   TELEGRAM_BOT_MODE: z.string().optional(),
   TELEGRAM_WEB_APP_URL: z.string().optional(),
+  ALLOWED_ORIGINS: z.string().optional(),
   TELEGRAM_BOT_USERNAME: z.string().optional(),
 
   ADMIN_IDS: z.string().optional(),
@@ -145,6 +146,8 @@ export const env = {
   telegramBotToken: STRING("TELEGRAM_BOT_TOKEN"),
   telegramBotMode: STRING("TELEGRAM_BOT_MODE"),
   telegramWebAppUrl: STRING("TELEGRAM_WEB_APP_URL"),
+  /** REM-007 (SEC-001): exact-match CORS allow-list, comma-separated. */
+  allowedOrigins: LIST("ALLOWED_ORIGINS"),
   telegramBotUsername: STRING("TELEGRAM_BOT_USERNAME"),
   adminIds: LIST("ADMIN_IDS"),
   adminLogChannelId: STRING("ADMIN_LOG_CHANNEL_ID"),

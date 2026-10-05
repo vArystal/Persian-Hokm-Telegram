@@ -24,3 +24,5 @@ services:
         sync: false
       - key: TELEGRAM_WEB_APP_URL
         sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
