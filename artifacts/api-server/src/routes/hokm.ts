@@ -756,7 +756,22 @@ export async function hydratePersistentState() {
     },
   });
   const savedMatches = await hydrateAllMatches<MatchState>();
+  // REM-010 (REL-005): restore a match only when its owning room still
+  // exists. A crash between room delete and match delete (or a manual DB
+  // edit) can leave an orphan match that would otherwise arm turn/hand
+  // timers for a table nobody can reach, keep re-persisting forever, and
+  // inflate the liveTables count. Choice: orphans are SKIPPED with one
+  // WARN per match and NOT deleted from game_matches — an un-restored row
+  // is inert, while boot-time deletion is irreversible and cannot tell a
+  // true orphan from a temporarily missing room row (partial restore or
+  // manual recovery in progress). Statuses considered stay exactly as
+  // hydrateAllMatches defines (در جریان / در انتظار حکم).
+  const hydratedRoomIds = new Set(rooms.map((room) => room.id));
   for (const match of savedMatches) {
+    if (!hydratedRoomIds.has(match.id)) {
+      logger.warn({ tableId: match.id, status: match.status }, "Skipping orphaned match at boot — owning room not found");
+      continue;
+    }
     // states persisted by older builds lack the phase-16/17 seat fields;
     // normalize so snapshots and turn timers never trip over them
     for (const seat of match.players ?? []) {
