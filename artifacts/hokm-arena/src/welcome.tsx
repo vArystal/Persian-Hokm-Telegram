@@ -39,7 +39,11 @@ import { useT } from '@/i18n';
 
 const NAME_RE = /^[\p{L}\p{M}\p{N}](?:[\p{L}\p{M}\p{N}\u200c '’\-]{0,22}[\p{L}\p{M}\p{N}])?$/u;
 
-// Mirror of the server SEVERE list (lib/moderation.ts). Keep in sync.
+// Mirror of the server SEVERE list (lib/moderation.ts). Keep in sync —
+// including the REM-009 word-boundary semantics below: a term matches only
+// as a whole word (bounded by whitespace, punctuation, or string edges), so
+// a banned substring inside a longer legitimate word (e.g. "کس" in "شکست")
+// is NOT rejected, while standalone/punctuation-bounded/variant spellings are.
 const SEVERE_CLIENT = [
   'کیر',
   'کص',
@@ -65,14 +69,23 @@ const normalizeClient = (text: string) =>
     .replace(/ك/g, 'ک')
     .replace(/[\u200c\u200f\u200e]/g, '');
 
+// REM-009 mirror of the server's whole-word matcher (see lib/moderation.ts):
+// a preceding/following letter, mark, digit, or ZWNJ blocks the match.
+const WORD_CHARS = '\\p{L}\\p{M}\\p{N}\\u200c';
+const escapeRe = (term: string) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const CLIENT_SEVERE_REGEXES = SEVERE_CLIENT.map((word) => {
+  const normalized = normalizeClient(word);
+  return new RegExp(`(?<![${WORD_CHARS}])${escapeRe(normalized)}(?![${WORD_CHARS}])`, 'u');
+});
+
 export function validateNameClient(raw: string, t: (key: string) => string): { ok: true } | { ok: false; error: string } {
   const name = raw.trim().replace(/\s+/g, ' ');
   if (name.length < 2) return { ok: false, error: t('name.client_short') };
   if (name.length > 24) return { ok: false, error: t('name.client_long') };
   if (!NAME_RE.test(name)) return { ok: false, error: t('name.client_chars') };
   const normalized = normalizeClient(name);
-  for (const word of SEVERE_CLIENT) {
-    if (normalized.includes(normalizeClient(word))) {
+  for (const severeRegex of CLIENT_SEVERE_REGEXES) {
+    if (severeRegex.test(normalized)) {
       return { ok: false, error: t('name.client_profane') };
     }
   }

@@ -44,6 +44,54 @@ function normalize(text: string): string {
     .replace(/[\u200c\u200f\u200e]/g, "");
 }
 
+// --- REM-009 (SEC-004 correctness): whole-word matching -----------------------
+/**
+ * A banned term counts ONLY as a whole word: a preceding or following
+ * letter, combining mark, digit, or ZWNJ blocks the match; whitespace,
+ * punctuation, and string start/end are the allowed boundaries. This stops
+ * false positives on ordinary Persian — e.g. "کس" inside "شکست" (a common
+ * legit word) no longer rejects the message or the name "مکس".
+ *
+ * Deliberate tradeoff: text glued WITHOUT any separator (e.g. "شکستکس" or
+ * repeated "fuckfuck") is NOT caught — the filter now favors correctness
+ * for legitimate content over exhaustive evasion-proofing, whereas the old
+ * substring rule punished ordinary text far more often than evaders.
+ */
+const WORD_CHARS = "\\p{L}\\p{M}\\p{N}\\u200c";
+
+const escapeRegExp = (term: string) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Compiled boundary regexes per normalized term (module-level cache). */
+const termRegexCache = new Map<string, RegExp>();
+function wholeWordRegex(term: string): RegExp {
+  const normalizedTerm = normalize(term);
+  let regex = termRegexCache.get(normalizedTerm);
+  if (!regex) {
+    regex = new RegExp(`(?<![${WORD_CHARS}])${escapeRegExp(normalizedTerm)}(?![${WORD_CHARS}])`, "u");
+    termRegexCache.set(normalizedTerm, regex);
+  }
+  return regex;
+}
+
+/**
+ * Masking runs on the ORIGINAL text (so stored messages keep their exact
+ * spelling) but must still tolerate ی/ك variants and ZWNJ between letters
+ * and mask only whole words. Each normalized term char becomes a variant
+ * class with optional ZWNJ between characters.
+ */
+const maskRegexCache = new Map<string, RegExp>();
+function maskRegexFor(term: string): RegExp {
+  const normalizedTerm = normalize(term);
+  let regex = maskRegexCache.get(normalizedTerm);
+  if (!regex) {
+    const variantClass = (ch: string) => (ch === "ی" ? "[یي]" : ch === "ک" ? "[کك]" : escapeRegExp(ch));
+    const body = [...normalizedTerm].map(variantClass).join("\\u200c?");
+    regex = new RegExp(`(?<![${WORD_CHARS}])${body}(?![${WORD_CHARS}])`, "giu");
+    maskRegexCache.set(normalizedTerm, regex);
+  }
+  return regex;
+}
+
 export function moderateText(input: string): ModerationResult {
   const matched: string[] = [];
   let blocked = false;
@@ -52,15 +100,15 @@ export function moderateText(input: string): ModerationResult {
   const normalized = normalize(input);
 
   for (const word of SEVERE) {
-    if (normalized.includes(normalize(word))) {
+    if (wholeWordRegex(word).test(normalized)) {
       blocked = true;
       matched.push(word);
     }
   }
   for (const word of MILD) {
-    if (normalized.includes(normalize(word))) {
+    if (wholeWordRegex(word).test(normalized)) {
       if (!matched.includes(word)) matched.push(word);
-      text = text.replace(new RegExp(word, "gi"), mask(word));
+      text = text.replace(maskRegexFor(word), mask(word));
     }
   }
 
@@ -91,7 +139,7 @@ export function validateGameName(raw: string): NameValidation {
   if (!NAME_RE.test(name)) return { ok: false, reason: "chars", message: "نام فقط می‌تواند حروف فارسی یا انگلیسی، عدد، فاصله و نیم‌فاصله داشته باشد؛ نماد مجاز نیست." };
   const normalized = normalize(name);
   for (const word of SEVERE) {
-    if (normalized.includes(normalize(word))) {
+    if (wholeWordRegex(word).test(normalized)) {
       return { ok: false, reason: "profane", message: "این نام مناسب بازی نیست؛ لطفاً نام دیگری انتخاب کن." };
     }
   }
