@@ -4,7 +4,7 @@ import { Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 import { setBaseUrl, setAuthTokenGetter } from '@workspace/api-client-react';
 import { AuthProvider, readStoredToken, useAuth } from '@/auth';
 import { WelcomeFlow } from '@/welcome';
-import { LocaleProvider } from '@/i18n';
+import { LocaleProvider, useT } from '@/i18n';
 import { AccessibilitySettingsProvider } from '@/settings';
 import { ErrorBoundary } from '@/components/error-boundary';
 import NotFound from '@/pages/not-found';
@@ -35,6 +35,7 @@ function Router() {
 }
 
 function Gate() {
+  const t = useT();
   const { status, needsNameChoice, needsOnboarding } = useAuth();
   // Sticky while the welcome flow is mid-run: once it mounts, flag flips
   // (login success, name choice) must not unmount it, or the onboarding
@@ -44,8 +45,8 @@ function Gate() {
     return (
       <div dir="rtl" className="carpet-night grain flex min-h-[100dvh] items-center justify-center text-[hsl(var(--foreground))]">
         <div className="flex flex-col items-center gap-3">
-          <div className="font-display text-4xl text-[hsl(42_45%_93%)] drop-shadow-[0_4px_24px_hsl(351_60%_4%)]">حُکم</div>
-          <div className="text-xs text-[hsl(42_45%_93%/.6)]">در حال ورود به میدان...</div>
+          <div className="font-display text-4xl text-[hsl(42_45%_93%)] drop-shadow-[0_4px_24px_hsl(351_60%_4%)]">{t('app.brand')}</div>
+          <div className="text-xs text-[hsl(42_45%_93%/.6)]">{t('app.entering')}</div>
         </div>
       </div>
     );

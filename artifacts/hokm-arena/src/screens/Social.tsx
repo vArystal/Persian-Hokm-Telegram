@@ -15,6 +15,7 @@ import { ReferralCard } from '../components/ReferralCard';
 
 /** Friends list + add/remove — moved from Profile into the rofagha hub. */
 function FriendsPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {
+  const t = useT();
   const qc = useQueryClient();
   const friendsQuery = useListMyFriends();
   const addFriend = useAddFriend();
@@ -30,7 +31,7 @@ function FriendsPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'error', 
           qc.invalidateQueries({ queryKey: getListMyNotificationsQueryKey() });
           friendsQuery.refetch();
           setQuery('');
-          onFeedback('success', `${friend.displayName} به دوستانت اضافه شد.`);
+          onFeedback('success', t('social.friend_added', { name: friend.displayName }));
         },
         onError: (error) => onFeedback('error', errorText(error)),
       },
@@ -51,24 +52,24 @@ function FriendsPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'error', 
       <div className="relative">
         <div className="mb-4 flex items-start justify-between">
           <div>
-            <div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(42_82%_58%)]">هم‌بازی‌ها</div>
-            <h2 className="font-display text-2xl">دوستان</h2>
+            <div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(42_82%_58%)]">{t('social.friends_eyebrow')}</div>
+            <h2 className="font-display text-2xl">{t('social.friends_title')}</h2>
           </div>
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_82%_58%/.15)] text-[hsl(42_88%_62%)]"><UserPlus size={21} /></div>
         </div>
         <div className="mb-3 flex gap-2">
-          <input data-testid="input-add-friend" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && doAddFriend()} placeholder="نام دقیق بازیکن را بنویس..." className="h-11 flex-1 rounded-xl border border-[hsl(42_45%_93%/.15)] bg-[hsl(351_60%_8%/.6)] px-3 text-sm text-[hsl(42_45%_93%)] outline-none focus:ring-2 focus:ring-[hsl(42_88%_62%)]" />
-          <button data-testid="button-add-friend" onClick={doAddFriend} disabled={addFriend.isPending || !query.trim()} className="flex items-center gap-2 rounded-xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-4 text-xs font-extrabold text-[hsl(350_55%_12%)] disabled:opacity-50"><UserPlus size={15} /> اضافه</button>
+          <input data-testid="input-add-friend" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && doAddFriend()} placeholder={t('social.add_placeholder')} className="h-11 flex-1 rounded-xl border border-[hsl(42_45%_93%/.15)] bg-[hsl(351_60%_8%/.6)] px-3 text-sm text-[hsl(42_45%_93%)] outline-none focus:ring-2 focus:ring-[hsl(42_88%_62%)]" />
+          <button data-testid="button-add-friend" onClick={doAddFriend} disabled={addFriend.isPending || !query.trim()} className="flex items-center gap-2 rounded-xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-4 text-xs font-extrabold text-[hsl(350_55%_12%)] disabled:opacity-50"><UserPlus size={15} /> {t('social.add_button')}</button>
         </div>
         <div className="space-y-2">
           {friendsQuery.isLoading && <Skeleton className="h-14" />}
-          {!friendsQuery.isLoading && friends.length === 0 && <div className="rounded-2xl border border-dashed border-[hsl(42_45%_93%/.2)] p-6 text-center text-xs text-[hsl(42_45%_93%/.55)]">هنوز دوستی اضافه نکرده‌ای.</div>}
+          {!friendsQuery.isLoading && friends.length === 0 && <div className="rounded-2xl border border-dashed border-[hsl(42_45%_93%/.2)] p-6 text-center text-xs text-[hsl(42_45%_93%/.55)]">{t('social.friends_empty')}</div>}
           {friends.map((friend) => (
             <div key={friend.playerId} data-testid={`friend-${friend.playerId}`} className="flex items-center gap-3 rounded-2xl border border-[hsl(42_45%_93%/.12)] bg-[hsl(351_60%_8%/.55)] p-3.5">
               <Avatar name={friend.displayName} size="sm" online={friend.online} />
-              <div className="flex-1"><div className="text-xs font-extrabold">{friend.displayName}</div><div className="mt-0.5 text-[10px] text-[hsl(42_45%_93%/.55)]">{friend.levelTitle} · امتیاز {formatNumber(friend.rating)} · {formatNumber(friend.wins)} برد</div></div>
-              <span className={`text-[9px] font-extrabold ${friend.online ? 'text-emerald-300' : 'text-[hsl(42_45%_93%/.45)]'}`}>{friend.online ? 'آنلاین' : 'آفلاین'}</span>
-              <button onClick={() => doRemoveFriend(friend.playerId)} aria-label={`حذف ${friend.displayName}`} className="rounded-lg p-1.5 text-[hsl(42_45%_93%/.5)] hover:bg-[hsl(42_45%_93%/.08)]"><X size={13} /></button>
+              <div className="flex-1"><div className="text-xs font-extrabold">{friend.displayName}</div><div className="mt-0.5 text-[10px] text-[hsl(42_45%_93%/.55)]">{t('social.friend_line', { level: friend.levelTitle, rating: formatNumber(friend.rating), wins: formatNumber(friend.wins) })}</div></div>
+              <span className={`text-[9px] font-extrabold ${friend.online ? 'text-emerald-300' : 'text-[hsl(42_45%_93%/.45)]'}`}>{friend.online ? t('common.online') : t('social.offline')}</span>
+              <button onClick={() => doRemoveFriend(friend.playerId)} aria-label={t('social.remove_aria', { name: friend.displayName })} className="rounded-lg p-1.5 text-[hsl(42_45%_93%/.5)] hover:bg-[hsl(42_45%_93%/.08)]"><X size={13} /></button>
             </div>
           ))}
         </div>
@@ -101,11 +102,11 @@ export function Social() {
             <div className="flex gap-2.5">
               <div className="min-w-16 rounded-2xl border border-[hsl(42_45%_93%/.14)] bg-[hsl(42_45%_93%/.06)] px-4 py-2.5 text-center">
                 <div className="text-lg font-extrabold text-[hsl(42_88%_62%)]">{friendsQuery.isLoading ? '…' : formatNumber(friends.length)}</div>
-                <div className="text-[9px] font-bold text-[hsl(42_45%_93%/.55)]">دوست</div>
+                <div className="text-[9px] font-bold text-[hsl(42_45%_93%/.55)]">{t('social.stat_friends')}</div>
               </div>
               <div className="min-w-16 rounded-2xl border border-[hsl(150_60%_50%/.3)] bg-[hsl(150_60%_50%/.1)] px-4 py-2.5 text-center">
                 <div className="text-lg font-extrabold text-[hsl(150_60%_65%)]">{friendsQuery.isLoading ? '…' : formatNumber(onlineCount)}</div>
-                <div className="text-[9px] font-bold text-[hsl(150_60%_65%)]">آنلاین</div>
+                <div className="text-[9px] font-bold text-[hsl(150_60%_65%)]">{t('social.stat_online')}</div>
               </div>
             </div>
           </div>

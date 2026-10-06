@@ -282,7 +282,7 @@ export function Rooms() {
   const myRooms = allRooms.filter((room: any) => room.members?.some((item: any) => item.playerId === myId));
   const openRooms = allRooms.filter((room: any) => !room.members?.some((item: any) => item.playerId === myId)).filter(matchesFilter);
   const createRoom = () => {
-    if (!name.trim()) { setFeedback({ kind: 'error', message: 'نام اتاق را وارد کنید.' }); return; }
+    if (!name.trim()) { setFeedback({ kind: 'error', message: t('rooms.name_required') }); return; }
     create.mutate(
       { data: { name: name.trim(), mode, stake: Number(stake), visibility, ...(description.trim() ? { description: description.trim() } : {}) } },
       {
@@ -294,7 +294,7 @@ export function Rooms() {
           if ((room as any).visibility === 'PRIVATE') {
             setInviteRoom({ id: room.id, name: room.name });
           } else {
-            setFeedback({ kind: 'success', message: `اتاق «${room.name}» ساخته شد.` });
+            setFeedback({ kind: 'success', message: t('rooms.created', { name: room.name }) });
           }
         },
         onError: (error) => setFeedback({ kind: 'error', message: errorText(error) }),
@@ -312,28 +312,28 @@ export function Rooms() {
       <div className="reveal mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <div className="mb-2 text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]">{t('rooms.browser_kicker')}</div>
-          <h1 className="font-display text-4xl">جای خودت را پیدا کن</h1>
-          <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">از بین میزهای باز دوستانه انتخاب کن، با کد بپیوند، یا رفقایت را دعوت کن.</p>
+          <h1 className="font-display text-4xl">{t('rooms.title')}</h1>
+          <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">{t('rooms.subtitle')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button data-testid="button-join-by-code-open" onClick={() => setJoinCodeOpen(true)} className="flex items-center justify-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-3 text-sm font-extrabold text-[hsl(var(--foreground))]"><KeyRound size={16} />{t('rooms.join_by_code')}</button>
-          <button data-testid="button-open-create-room" onClick={() => setOpenCreate(true)} className="flex items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 text-sm font-extrabold text-[hsl(var(--primary-foreground))]"><Plus size={18} /> ساخت اتاق جدید</button>
+          <button data-testid="button-open-create-room" onClick={() => setOpenCreate(true)} className="flex items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 text-sm font-extrabold text-[hsl(var(--primary-foreground))]"><Plus size={18} /> {t('rooms.create_new')}</button>
         </div>
       </div>
       <div className="mb-6"><QuickMatch onFeedback={(kind, message) => setFeedback({ kind, message })} /></div>
       <div className="mb-6 flex flex-wrap items-center gap-2">
         <div className="relative flex-1 sm:max-w-xs">
           <Search size={16} className="absolute right-3 top-3 text-[hsl(var(--muted-foreground))]" />
-          <input data-testid="input-search-rooms" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="جست‌وجوی اتاق یا کد..." className="h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] pr-9 pl-3 text-sm outline-none ring-[hsl(var(--primary))] focus:ring-2" />
+          <input data-testid="input-search-rooms" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('rooms.search_placeholder')} className="h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] pr-9 pl-3 text-sm outline-none ring-[hsl(var(--primary))] focus:ring-2" />
         </div>
-        <button data-testid="button-filter-classic" onClick={() => setFilter(filter === 'classic' ? 'all' : 'classic')} className={'rounded-xl px-4 py-2.5 text-xs font-bold transition-colors ' + (filter === 'classic' ? 'border border-[hsl(var(--primary)/.45)] bg-[hsl(var(--primary)/.1)] text-[hsl(var(--primary))]' : 'border border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--muted-foreground))]')}>کلاسیک</button>
-        <button data-testid="button-filter-all" onClick={() => setFilter('all')} className={'rounded-xl px-4 py-2.5 text-xs font-bold transition-colors ' + (filter === 'all' ? 'border border-[hsl(var(--primary)/.45)] bg-[hsl(var(--primary)/.1)] text-[hsl(var(--primary))]' : 'border border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--muted-foreground))]')}>همه میزها</button>
+        <button data-testid="button-filter-classic" onClick={() => setFilter(filter === 'classic' ? 'all' : 'classic')} className={'rounded-xl px-4 py-2.5 text-xs font-bold transition-colors ' + (filter === 'classic' ? 'border border-[hsl(var(--primary)/.45)] bg-[hsl(var(--primary)/.1)] text-[hsl(var(--primary))]' : 'border border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--muted-foreground))]')}>{t('room.mode_classic')}</button>
+        <button data-testid="button-filter-all" onClick={() => setFilter('all')} className={'rounded-xl px-4 py-2.5 text-xs font-bold transition-colors ' + (filter === 'all' ? 'border border-[hsl(var(--primary)/.45)] bg-[hsl(var(--primary)/.1)] text-[hsl(var(--primary))]' : 'border border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--muted-foreground))]')}>{t('rooms.filter_all')}</button>
       </div>
-      {roomsQuery.isError ? <ErrorBanner message="اتصال برقرار نشد؛ میزها را دوباره بخوان." onRetry={() => roomsQuery.refetch()} /> : <>
+      {roomsQuery.isError ? <ErrorBanner message={t('rooms.load_error')} onRetry={() => roomsQuery.refetch()} /> : <>
         {roomsQuery.isLoading ? <div className="grid gap-3 lg:grid-cols-2">{[1, 2, 3, 4].map((n) => <Skeleton key={n} className="h-[105px]" />)}</div> : <>
           {myRooms.length > 0 && roomSection(myRooms.filter((room: any) => !(room as any).closedAt), t('rooms.my_rooms'), 'section-my-rooms')}
           {roomSection(openRooms, t('rooms.open_rooms'), 'section-open-rooms')}
-          {!roomsQuery.isLoading && allRooms.length === 0 && <div className="mt-3"><EmptyState icon={Spade} title={t('rooms.empty_title')} detail={t('rooms.empty_detail')} href="/rooms" action="ساخت اتاق" /></div>}
+          {!roomsQuery.isLoading && allRooms.length === 0 && <div className="mt-3"><EmptyState icon={Spade} title={t('rooms.empty_title')} detail={t('rooms.empty_detail')} href="/rooms" action={t('rooms.create_room')} /></div>}
         </>}
       </>}
       {joinCodeOpen && <JoinByCodeModal onClose={() => setJoinCodeOpen(false)} onFeedback={(kind, message) => setFeedback({ kind, message })} />}
@@ -343,15 +343,15 @@ export function Rooms() {
           <div className="w-full max-w-md rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 shadow-2xl">
             <div className="mb-6 flex items-start justify-between">
               <div>
-                <div className="mb-1 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">میز تازه</div>
-                <h2 className="font-display text-2xl">اتاقت را بچین</h2>
+                <div className="mb-1 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">{t('rooms.new_table_eyebrow')}</div>
+                <h2 className="font-display text-2xl">{t('rooms.new_table_title')}</h2>
               </div>
               <button data-testid="button-close-create-room" onClick={() => setOpenCreate(false)}><X size={19} /></button>
             </div>
-            <label className="mb-4 block text-xs font-bold">نام اتاق<input data-testid="input-room-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="مثلاً دورهمی پنجشنبه" className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" /></label>
+            <label className="mb-4 block text-xs font-bold">{t('rooms.name_label')}<input data-testid="input-room-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={t('rooms.name_placeholder')} className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" /></label>
             <div className="mb-4 grid grid-cols-2 gap-3">
-              <label className="text-xs font-bold">نوع بازی<select data-testid="select-room-mode" value={mode} onChange={(event) => setMode(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm"><option value="classic">کلاسیک</option><option value="quick">سریع</option><option value="shelem">شلم</option></select></label>
-              <label className="text-xs font-bold">ورودی<select data-testid="select-room-stake" value={stake} onChange={(event) => setStake(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm"><option value="0">رایگان</option><option value="50">۵۰ سکه</option><option value="100">۱۰۰ سکه</option></select></label>
+              <label className="text-xs font-bold">{t('rooms.mode_label')}<select data-testid="select-room-mode" value={mode} onChange={(event) => setMode(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm"><option value="classic">{t('room.mode_classic')}</option><option value="quick">{t('rooms.mode_quick')}</option><option value="shelem">{t('room.mode_shelem')}</option></select></label>
+              <label className="text-xs font-bold">{t('rooms.stake_label')}<select data-testid="select-room-stake" value={stake} onChange={(event) => setStake(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm"><option value="0">{t('rooms.stake_free')}</option><option value="50">{t('rooms.stake_50')}</option><option value="100">{t('rooms.stake_100')}</option></select></label>
             </div>
             <div className="mb-2 text-xs font-bold">{t('rooms.visibility')}</div>
             <div className="mb-4 grid grid-cols-2 gap-2">
@@ -366,7 +366,7 @@ export function Rooms() {
             </div>
             <label className="mb-4 block text-xs font-bold">{t('rooms.description_label')}<input data-testid="input-room-description" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={120} placeholder={t('rooms.description_placeholder')} className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm font-normal outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" /></label>
             {mode === 'shelem' && <div data-testid="section-shelem-rules" className="mb-4 rounded-xl border border-[hsl(var(--accent)/.35)] bg-[hsl(var(--accent)/.07)] p-3.5"><div className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold text-[hsl(var(--accent))]"><Sparkles size={13} />{t('shelem.rules_title')}</div><ul className="space-y-1.5 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">{[t('shelem.rules_bid'), t('shelem.rules_beat'), t('shelem.rules_hakem'), t('shelem.rules_contract')].map((line) => <li key={line} className="flex gap-2"><span className="text-[hsl(var(--accent))]">•</span><span>{line}</span></li>)}</ul></div>}
-            <button data-testid="button-submit-create-room" disabled={create.isPending} onClick={createRoom} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] text-sm font-extrabold text-[hsl(var(--primary-foreground))]">{create.isPending ? 'در حال ساخت...' : <><Plus size={17} /> ساخت اتاق</>}</button>
+            <button data-testid="button-submit-create-room" disabled={create.isPending} onClick={createRoom} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] text-sm font-extrabold text-[hsl(var(--primary-foreground))]">{create.isPending ? t('rooms.creating') : <><Plus size={17} /> {t('rooms.create_room')}</>}</button>
           </div>
         </div>
       )}

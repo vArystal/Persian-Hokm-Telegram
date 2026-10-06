@@ -184,7 +184,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { ok: true };
       } catch (error: unknown) {
         const message = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
-        return { ok: false, error: message ?? 'ورود ممکن نشد؛ دوباره امتحان کن.' };
+        return { ok: false, error: message ?? 'auth.login_failed' };
       }
     },
     [adoptSession, guestAuth],
@@ -200,7 +200,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { ok: true };
       } catch (error: unknown) {
         const message = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
-        return { ok: false, error: message ?? 'ثبت نام ممکن نشد؛ دوباره امتحان کن.' };
+        return { ok: false, error: message ?? 'auth.register_failed' };
       }
     },
     [updateProfile],

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'wouter';
 import { CalendarDays, Trophy } from 'lucide-react';
 import type { TournamentView } from '@workspace/api-client-react';
+import { useT } from './i18n';
 const formatNumber = (value: number) => new Intl.NumberFormat('fa-IR').format(value);
 
 export function FestivalArtwork({ theme }: { theme: string }) {
@@ -18,6 +19,7 @@ export function FestivalArtwork({ theme }: { theme: string }) {
 const dateLabel = (iso: string) => new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: 'Asia/Tehran', dateStyle: 'long' }).format(new Date(iso));
 
 export function FestivalTournament({ tournament, pending, onJoin, loading, error, retry }: { tournament?: TournamentView; pending: boolean; onJoin: () => void; loading: boolean; error: boolean; retry: () => void }) {
+  const t = useT();
   const [preview, setPreview] = useState<string | null>(null);
   const actual = tournament?.theme ?? 'weekly';
   const selected = preview ?? actual;
@@ -25,38 +27,38 @@ export function FestivalTournament({ tournament, pending, onJoin, loading, error
   const events = calendar?.events ?? [];
   const event = events.find(e => e.key === selected && e.status !== 'finished') ?? events.find(e => e.key === selected);
   const live = selected === actual;
-  const title = selected === 'weekly' ? 'جام هفتگی حکم' : event?.title ?? 'جام جشن‌های ایرانی';
-  const subtitle = selected === 'weekly' ? 'بین جشن‌ها هم میدان باز است؛ رقابت واقعی، جدول واقعی و جایزه‌ی واقعی.' : event?.subtitle;
+  const title = selected === 'weekly' ? t('festival.weekly_title') : event?.title ?? t('festival.default_title');
+  const subtitle = selected === 'weekly' ? t('festival.weekly_subtitle') : event?.subtitle;
   const startsAt = live ? tournament?.startsAt : event?.startsAt;
   const endsAt = live ? tournament?.endsAt : event?.endsAt;
   return <section id="iran-tournaments" data-testid="festival-tournament" data-festival={selected} className="festival-panel relative overflow-hidden rounded-3xl p-5 sm:p-7">
     <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.05]" />
     <div className="festival-wash pointer-events-none absolute inset-0" />
     <div className="relative">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold text-[hsl(42_45%_93%/.65)]"><span className="flex items-center gap-1"><CalendarDays size={13}/> تقویم جشن‌های ایرانی</span><span data-testid="iran-today">{calendar?.today ?? 'در حال دریافت تقویم…'} · تهران</span></div>
-      <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="نمایش جشن‌ها">
-        {[{key:'weekly',name:'هفتگی'}, ...events.filter((e,i,a)=>a.findIndex(x=>x.key===e.key)===i)].map(e=><button key={e.key} data-testid={`festival-tab-${e.key}`} aria-pressed={selected===e.key} onClick={()=>setPreview(e.key)} className={`festival-tab rounded-full px-3 py-2 text-[10px] font-bold ${selected===e.key?'festival-tab-selected':''}`}>{e.name}</button>)}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold text-[hsl(42_45%_93%/.65)]"><span className="flex items-center gap-1"><CalendarDays size={13}/> {t('festival.calendar_eyebrow')}</span><span data-testid="iran-today">{calendar?.today ?? t('festival.loading_calendar')} · {t('festival.tehran')}</span></div>
+      <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label={t('festival.tabs_aria')}>
+        {[{key:'weekly',name:t('festival.weekly_tab')}, ...events.filter((e,i,a)=>a.findIndex(x=>x.key===e.key)===i)].map(e=><button key={e.key} data-testid={`festival-tab-${e.key}`} aria-pressed={selected===e.key} onClick={()=>setPreview(e.key)} className={`festival-tab rounded-full px-3 py-2 text-[10px] font-bold ${selected===e.key?'festival-tab-selected':''}`}>{e.name}</button>)}
       </div>
       <div className="mt-5 grid items-center gap-2 sm:grid-cols-[1fr_160px]">
-        <div><div className="festival-accent mb-2 text-[10px] font-extrabold tracking-wider">{live ? 'اکنون فعال' : event?.status==='finished' ? 'این دوره پایان یافته · پیش‌نمایش' : 'جشن آینده · پیش‌نمایش'}</div><h2 className="font-display text-3xl">{title}</h2><p className="mt-2 text-xs leading-6 text-[hsl(42_45%_93%/.7)]">{subtitle}</p></div>
+        <div><div className="festival-accent mb-2 text-[10px] font-extrabold tracking-wider">{live ? t('festival.live_now') : event?.status==='finished' ? t('festival.finished_preview') : t('festival.upcoming_preview')}</div><h2 className="font-display text-3xl">{title}</h2><p className="mt-2 text-xs leading-6 text-[hsl(42_45%_93%/.7)]">{subtitle}</p></div>
         <div className="mx-auto w-36 sm:w-40"><FestivalArtwork theme={selected}/></div>
       </div>
       <div data-testid="festival-date-range" className="mb-4 rounded-xl border border-[hsl(42_45%_93%/.14)] bg-[hsl(42_45%_93%/.04)] px-3 py-2 text-[11px] leading-6">
         {event && selected!=='weekly' && <div className="festival-accent font-bold">{event.dateRule} · {event.motif}</div>}
-        {startsAt && endsAt && <div>{dateLabel(startsAt)} تا {dateLabel(new Date(Date.parse(endsAt)-1).toISOString())}</div>}
-        <div className="text-[10px] text-[hsl(42_45%_93%/.55)]">ساعت شروع و پایان بر اساس تهران؛ جشن خارج از تاریخ خودش فعال نمی‌شود.</div>
+        {startsAt && endsAt && <div>{dateLabel(startsAt)} {t('common.until')} {dateLabel(new Date(Date.parse(endsAt)-1).toISOString())}</div>}
+        <div className="text-[10px] text-[hsl(42_45%_93%/.55)]">{t('festival.tz_note')}</div>
       </div>
       <div className="mb-4 grid grid-cols-3 gap-2" data-testid="festival-rewards">
-        {(tournament?.rewards ?? []).map(r=><div key={r.rank} className="festival-reward rounded-xl border p-3 text-center"><Trophy size={16} className="festival-accent mx-auto mb-1"/><div className="text-[10px] text-[hsl(42_45%_93%/.6)]">رتبه {formatNumber(r.rank)}</div><div className="mt-1 text-sm font-extrabold">{formatNumber(r.coins)}</div><div className="text-[9px] text-[hsl(42_45%_93%/.6)]">سکه{!live && ' · طبق پاداش فعلی'}</div></div>)}
+        {(tournament?.rewards ?? []).map(r=><div key={r.rank} className="festival-reward rounded-xl border p-3 text-center"><Trophy size={16} className="festival-accent mx-auto mb-1"/><div className="text-[10px] text-[hsl(42_45%_93%/.6)]">{t('rankings.rank_value', { n: formatNumber(r.rank) })}</div><div className="mt-1 text-sm font-extrabold">{formatNumber(r.coins)}</div><div className="text-[9px] text-[hsl(42_45%_93%/.6)]">{t('common.coins')}{!live && ' · ' + t('festival.reward_coins_current')}</div></div>)}
       </div>
-      <p className="mb-3 text-[10px] leading-6 text-[hsl(42_45%_93%/.65)]">ثبت‌نام، سپس بازی کامل حکم یا شلم. هر برد: ۲ امتیاز به‌ازای هر دستِ برده‌شده در آن بازی. جوایز سه نفر اول پس از پایان دوره محاسبه می‌شود.</p>
-      {error && <button onClick={retry} className="mb-3 text-xs underline">دریافت تورنمنت ناموفق بود؛ تلاش دوباره</button>}
+      <p className="mb-3 text-[10px] leading-6 text-[hsl(42_45%_93%/.65)]">{t('festival.rules')}</p>
+      {error && <button onClick={retry} className="mb-3 text-xs underline">{t('festival.retry')}</button>}
       <div className="flex flex-wrap items-center gap-2">
-        <button data-testid="button-join-tournament" disabled={!live || loading || error || !tournament || !!tournament.joinedByMe || pending} onClick={onJoin} className="festival-action rounded-xl px-4 py-3 text-xs font-extrabold disabled:cursor-not-allowed disabled:opacity-45">{!live?'ثبت‌نام فقط در تاریخ جشن':pending?'در حال ثبت‌نام…':tournament?.joinedByMe?'ثبت‌نام شدی':`ورود · ${formatNumber(tournament?.entryCoins??0)} سکه`}</button>
-        {live && tournament?.joinedByMe && <Link data-testid="festival-play" href="/play" className="rounded-xl border border-[hsl(42_45%_93%/.3)] px-4 py-3 text-xs font-bold">بازی کن و امتیاز بگیر</Link>}
-        {live && <span className="text-[10px] text-[hsl(42_45%_93%/.6)]">{formatNumber(tournament?.myPoints??0)} امتیاز تو · {formatNumber(tournament?.joined??0)} شرکت‌کننده</span>}
+        <button data-testid="button-join-tournament" disabled={!live || loading || error || !tournament || !!tournament.joinedByMe || pending} onClick={onJoin} className="festival-action rounded-xl px-4 py-3 text-xs font-extrabold disabled:cursor-not-allowed disabled:opacity-45">{!live?t('festival.join_off_window'):pending?t('festival.join_pending'):tournament?.joinedByMe?t('festival.joined'):t('festival.join', { n: formatNumber(tournament?.entryCoins??0) })}</button>
+        {live && tournament?.joinedByMe && <Link data-testid="festival-play" href="/play" className="rounded-xl border border-[hsl(42_45%_93%/.3)] px-4 py-3 text-xs font-bold">{t('festival.play_earn')}</Link>}
+        {live && <span className="text-[10px] text-[hsl(42_45%_93%/.6)]">{t('festival.my_points', { points: formatNumber(tournament?.myPoints??0), players: formatNumber(tournament?.joined??0) })}</span>}
       </div>
-      {live && <div className="mt-4 space-y-1.5">{(tournament?.standings??[]).map((s,i)=><div key={s.playerId} data-testid={`tournament-standing-${i}`} className="flex justify-between rounded-xl bg-[hsl(42_45%_93%/.06)] px-3 py-2 text-xs"><span>{formatNumber(i+1)}. {s.displayName}</span><span className="festival-accent font-bold">{formatNumber(s.points)} امتیاز</span></div>)}{!loading && !error && tournament && tournament.standings.length===0 && <div className="rounded-xl border border-dashed border-[hsl(42_45%_93%/.2)] p-4 text-center text-xs text-[hsl(42_45%_93%/.6)]">هنوز کسی در جدول نیست؛ اولین نفر باش.</div>}</div>}
+      {live && <div className="mt-4 space-y-1.5">{(tournament?.standings??[]).map((s,i)=><div key={s.playerId} data-testid={`tournament-standing-${i}`} className="flex justify-between rounded-xl bg-[hsl(42_45%_93%/.06)] px-3 py-2 text-xs"><span>{formatNumber(i+1)}. {s.displayName}</span><span className="festival-accent font-bold">{t('festival.standings_points', { n: formatNumber(s.points) })}</span></div>)}{!loading && !error && tournament && tournament.standings.length===0 && <div className="rounded-xl border border-dashed border-[hsl(42_45%_93%/.2)] p-4 text-center text-xs text-[hsl(42_45%_93%/.6)]">{t('festival.standings_empty')}</div>}</div>}
     </div>
   </section>;
 }

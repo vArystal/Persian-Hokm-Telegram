@@ -1,7 +1,15 @@
 #!/usr/bin/env node
 /**
- * i18n regression guard — every literal t('key') / t("key") used by the client
- * must exist in BOTH the fa catalog (FA_STRINGS + FA_EXTRA) and the EN map.
+ * i18n regression guard — two checks:
+ *
+ * A) every literal t('key') / t("key") used by the client must exist in BOTH
+ *    the fa catalog (FA_STRINGS + FA_EXTRA) and the EN map.
+ *
+ * B) no hardcoded Persian/Arabic letters in UI files outside t() calls —
+ *    every user-visible string must be a translation key lookup (UI-2 /
+ *    BUG-UI-007). Scans src/screens/, src/components/ (excluding components/ui/)
+ *    and the root UI files. Comments, t('...') arguments, and an explicit
+ *    allowlist of WIRE-FORMAT values are ignored.
  *
  * Sources of truth:
  *   - src/i18n.fa.generated.ts  → FA_STRINGS (generated, do not edit)
@@ -10,9 +18,10 @@
  * Dynamic keys (t('suit.' + x), t('status.' + x), ...) cannot be checked
  * statically; they are collected and printed as a manual-coverage warning.
  *
- * Exit codes: 0 = clean (or only dynamic warnings), 1 = missing keys.
+ * Exit codes: 0 = clean (or only dynamic warnings), 1 = missing keys or
+ * hardcoded Persian found.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -101,6 +110,63 @@ const faKeys = extractObjectKeys(faGenerated, 'export const FA_STRINGS');
 for (const k of extractObjectKeys(i18nTsx, 'const FA_EXTRA')) faKeys.add(k);
 const enKeys = extractObjectKeys(i18nTsx, 'const EN: Record<string, string> = {');
 
+
+
+// ------------------------------------------------- B) hardcoded Persian scan
+// Wire-format values that legitimately appear as quoted literals in UI code.
+// These are DATA exchanged with the API (never UI text) or algorithm inputs:
+//  - Persian suit keys ('دل'/'خشت'/'پیک'/'گشنیز') — card-suit wire format
+//  - Persian room/table status strings — server state machine wire format
+//  - Shop/table equipment categories — catalog wire format from the API
+//  - welcome.tsx profanity mirror + ي/ك normalization chars — moderation data
+const WIRE_ALLOWLIST = new Set([
+  'دل', 'خشت', 'پیک', 'گشنیز',
+  'در انتظار', 'در حال بازی', 'در جریان', 'پایان بازی', 'پایان دست', 'آماده\u200cی شروع', 'در مزایده', 'بسته',
+  'پشت کارت', 'میز', 'قاب آواتار', 'حباب گفتگو', 'جشن کوت', 'لوازم میز', 'بسته\u200cی جمله\u200cها', 'بنر پروفایل',
+  'کیر', 'کص', 'کس', 'جنده', 'حرومزاده', 'عوضی', 'هرزه', 'پیس', 'ننه\u200cتو',
+  'ي', 'ك',
+]);
+
+const UI_SCAN_FILES = [
+  ...walk(SRC).filter((f) => {
+    const rel = f.slice(SRC.length + 1);
+    return (rel.startsWith('screens/') || rel.startsWith('components/')) && !rel.startsWith('components/ui/');
+  }),
+  ...['App.tsx', 'auth.tsx', 'welcome.tsx', 'settings.tsx', 'festival-tournament.tsx', 'account-security.tsx', 'main.tsx', 'constants.ts', 'pages/not-found.tsx']
+    .map((f) => join(SRC, f))
+    .filter((f) => existsSync(f)),
+];
+
+const PERSIAN_RE = /[\u0600-\u06FF]{3,}/g;           // 3+ Arabic-script letters
+const TCALL_RE = /\bt\(\s*(?:'[^']*'|"[^"]*"|`[^`]*`)/g; // mask t('key') args (incl. fa status keys)
+const BLOCK_COMMENT_RE = /\/\*[\s\S]*?\*\//g;
+const LINE_COMMENT_RE = /\/\/.*$/gm;
+
+const hardcodedPersian = [];
+for (const file of UI_SCAN_FILES) {
+  const rel = file.slice(ROOT.length + 1);
+  let code = readFileSync(file, 'utf8');
+  code = code.replace(BLOCK_COMMENT_RE, (m) => '\n'.repeat(m.split('\n').length - 1));
+  code = code.replace(LINE_COMMENT_RE, '');
+  code = code.split('\n').map((line) => {
+    let out = line.replace(TCALL_RE, 't()');
+    // Remove allowlisted wire literals wherever they appear as exact quoted values.
+    for (const wire of WIRE_ALLOWLIST) {
+      for (const q of ["'", '"', '`']) {
+        out = out.split(q + wire + q).join(q + q);
+      }
+    }
+    return out;
+  }).join('\n');
+  code.split('\n').forEach((line, i) => {
+    let m;
+    PERSIAN_RE.lastIndex = 0;
+    while ((m = PERSIAN_RE.exec(line)) !== null) {
+      hardcodedPersian.push(`${rel}:${i + 1}: «${m[0]}» … ${line.trim().slice(0, 120)}`);
+    }
+  });
+}
+
 // ------------------------------------------------------------------- compare
 const missingFa = [];
 const missingEn = [];
@@ -123,12 +189,19 @@ if (dynamicCalls.size > 0) {
 }
 
 console.log(`i18n key check — literal keys used: ${usedCount}`);
+console.log(`hardcoded Persian scan — files scanned: ${UI_SCAN_FILES.length}, findings: ${hardcodedPersian.length}`);
 console.log(`  fa catalog (FA_STRINGS ${faCount - extractObjectKeys(i18nTsx, 'const FA_EXTRA').size} + FA_EXTRA ${extractObjectKeys(i18nTsx, 'const FA_EXTRA').size}): ${faCount} keys`);
 console.log(`  en catalog (EN map): ${enCount} keys`);
 
-if (missingFa.length === 0 && missingEn.length === 0) {
-  console.log('RESULT: PASS — every literal t() key exists in both fa and en catalogs.');
+if (missingFa.length === 0 && missingEn.length === 0 && hardcodedPersian.length === 0) {
+  console.log('RESULT: PASS — every literal t() key exists in both fa and en catalogs; no hardcoded Persian in UI files.');
   process.exit(0);
+}
+
+if (hardcodedPersian.length > 0) {
+  console.log('RESULT: FAIL — hardcoded Persian outside t() (extract to an i18n key, or add the literal to WIRE_ALLOWLIST with a comment if it is wire-format data):');
+  for (const finding of hardcodedPersian) console.log(`    - ${finding}`);
+  console.log('');
 }
 
 console.log('RESULT: FAIL — missing keys:');

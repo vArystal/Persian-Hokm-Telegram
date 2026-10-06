@@ -239,12 +239,12 @@ function NameField({
           setError(null);
         }}
         maxLength={24}
-        placeholder="مثلاً: سام یا Ali"
+        placeholder={t('welcome.name_placeholder')}
         className={`w-full rounded-2xl border bg-[hsl(350_40%_14%/.7)] px-5 py-4 text-center text-lg font-bold text-[hsl(42_45%_93%)] outline-none backdrop-blur transition-colors focus:border-[hsl(42_82%_58%/.6)] ${error ? 'border-[hsl(353_75%_66%/.6)]' : 'border-[hsl(349_28%_26%)]'}`}
       />
       {error && (
         <p data-testid="text-name-error" className="text-xs font-bold leading-6 text-[hsl(353_75%_66%)]">
-          {error}
+          {t(error)}
         </p>
       )}
       <button
@@ -355,7 +355,7 @@ export function WelcomeFlow({
               {t('welcome.kicker')}
             </motion.div>
             <motion.h1 variants={rise} className="font-display text-[64px] leading-none drop-shadow-[0_6px_30px_hsl(351_60%_4%/.9)]">
-              حُکم آرنا
+              {t('app.brand_arena')}
             </motion.h1>
             <motion.div variants={rise} className="title-rule mt-4 mb-7 h-px w-40" />
             <motion.p variants={rise} className={`min-h-[56px] text-[15px] leading-8 text-[hsl(42_45%_93%/.85)] ${typed.done ? '' : 'type-caret'}`}>

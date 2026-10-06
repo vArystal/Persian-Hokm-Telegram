@@ -39,7 +39,7 @@ export function PlayPage() {
           <p className="mx-auto mt-4 max-w-sm text-xs leading-6 text-[hsl(42_45%_93%/.7)]">{t('play.subtitle')}</p>
         </div>
         <div className="carpet-border absolute inset-x-5 bottom-4 flex h-10 items-center justify-center sm:inset-x-8 lg:inset-x-10">
-          <span className="text-[10px] font-bold tracking-[.22em] text-[hsl(42_70%_70%/.75)]">میدان همیشه باز است</span>
+          <span className="text-[10px] font-bold tracking-[.22em] text-[hsl(42_70%_70%/.75)]">{t('play.carpet_caption')}</span>
         </div>
       </div>
       {mode === 'idle' ? (

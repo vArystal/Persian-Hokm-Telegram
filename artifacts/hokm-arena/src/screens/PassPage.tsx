@@ -351,7 +351,7 @@ function MissionsPanel({ kind, onFeedback }: { kind: 'daily' | 'weekly'; onFeedb
       onSuccess: (entry) => {
         qc.invalidateQueries({ queryKey: ['missions'] });
         qc.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
-        onFeedback('success', `پاداش «${entry.title}» به کیف شما اضافه شد.`);
+        onFeedback('success', t('pass.reward_added', { title: entry.title }));
       },
       onError: (error) => onFeedback('error', errorText(error)),
     },
@@ -377,7 +377,7 @@ function MissionsPanel({ kind, onFeedback }: { kind: 'daily' | 'weekly'; onFeedb
               <div className="mt-3 flex items-center gap-3">
                 <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[hsl(42_45%_93%/.12)]"><div className="h-full rounded-full bg-gradient-to-r from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] transition-all duration-500" style={{ width: `${Math.min(100, (mission.progress / Math.max(mission.target, 1)) * 100)}%` }} /></div>
                 <span className="text-[10px] font-bold text-[hsl(42_45%_93%/.65)]">{formatNumber(mission.progress)} / {formatNumber(mission.target)}</span>
-                {mission.claimed ? <span className="rounded-lg bg-emerald-100 px-2.5 py-1 text-[9px] font-extrabold text-emerald-700">گرفته شد</span> : mission.done ? <button data-testid={kind === 'daily' ? `button-claim-${mission.id}` : `button-claim-weekly-${mission.id}`} onClick={() => doClaim(mission.id)} disabled={claimMutation.isPending} className="rounded-lg bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-3 py-1 text-[9px] font-extrabold text-[hsl(350_55%_12%)] disabled:opacity-50">{t('pass.claim')}</button> : null}
+                {mission.claimed ? <span className="rounded-lg bg-emerald-100 px-2.5 py-1 text-[9px] font-extrabold text-emerald-700">{t('pass.claimed')}</span> : mission.done ? <button data-testid={kind === 'daily' ? `button-claim-${mission.id}` : `button-claim-weekly-${mission.id}`} onClick={() => doClaim(mission.id)} disabled={claimMutation.isPending} className="rounded-lg bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-3 py-1 text-[9px] font-extrabold text-[hsl(350_55%_12%)] disabled:opacity-50">{t('pass.claim')}</button> : null}
               </div>
             </div>
           ))}

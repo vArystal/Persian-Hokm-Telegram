@@ -4,9 +4,11 @@ import { UserPlus, Coins, Copy, Share2 } from 'lucide-react';
 import { getGetMyProfileQueryKey, useGetReferralState, useRedeemReferralCode, getGetReferralStateQueryKey } from '@workspace/api-client-react';
 import { Skeleton } from './Skeleton';
 import { errorText, formatNumber } from '../lib/format';
+import { useT } from '../i18n';
 
 
 export function ReferralCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {
+  const t = useT();
   const qc = useQueryClient();
   const referralQuery = useGetReferralState();
   const redeem = useRedeemReferralCode();
@@ -14,14 +16,14 @@ export function ReferralCard({ onFeedback }: { onFeedback: (kind: 'success' | 'e
   const state = referralQuery.data;
   const copyCode = async () => {
     if (!state?.code) return;
-    try { await navigator.clipboard.writeText(state.code); onFeedback('success', 'کد معرف شما کپی شد.'); }
-    catch { onFeedback('error', `کپی نشد؛ دستی کپی کن: ${state.code}`); }
+    try { await navigator.clipboard.writeText(state.code); onFeedback('success', t('referral.copy_done')); }
+    catch { onFeedback('error', t('referral.copy_fail', { code: state.code })); }
   };
   const share = async () => {
-    const text = `به حکم آرنا بپیوند! با کد معرف «${state?.code ?? ''}» وارد شو تا هر دو سکه بگیریم.`;
+    const text = t('referral.share_text', { code: state?.code ?? '' });
     if (navigator.share) { try { await navigator.share({ text }); return; } catch { return; } }
-    try { await navigator.clipboard.writeText(text); onFeedback('success', 'پیام دعوت کپی شد؛ برای رفقت بفرست.'); }
-    catch { onFeedback('error', 'کپی کلیپ‌بورد در دسترس نیست.'); }
+    try { await navigator.clipboard.writeText(text); onFeedback('success', t('referral.share_done')); }
+    catch { onFeedback('error', t('referral.share_fail')); }
   };
   const doRedeem = () => {
     const trimmed = code.trim();
@@ -31,7 +33,9 @@ export function ReferralCard({ onFeedback }: { onFeedback: (kind: 'success' | 'e
         qc.invalidateQueries({ queryKey: getGetReferralStateQueryKey() });
         qc.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
         setCode('');
-        onFeedback('success', `کد «${redemption.inviterDisplayName}» ثبت شد${redemption.milestoneBonusCoins > 0 ? ` و ${formatNumber(redemption.milestoneBonusCoins)} سکه پاداش پلکانی گرفتی` : ''}.`);
+        onFeedback('success', redemption.milestoneBonusCoins > 0
+          ? t('referral.redeemed_bonus', { name: redemption.inviterDisplayName, coins: formatNumber(redemption.milestoneBonusCoins) })
+          : t('referral.redeemed', { name: redemption.inviterDisplayName }));
       },
       onError: (error) => onFeedback('error', errorText(error)),
     });
@@ -44,8 +48,8 @@ export function ReferralCard({ onFeedback }: { onFeedback: (kind: 'success' | 'e
       <div className="relative">
         <div className="mb-4 flex items-start justify-between">
           <div>
-            <div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(42_82%_58%)]">رفیق بیار، سکه ببر</div>
-            <h2 className="font-display text-2xl">دعوت دوستان</h2>
+            <div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(42_82%_58%)]">{t('referral.eyebrow')}</div>
+            <h2 className="font-display text-2xl">{t('referral.title')}</h2>
           </div>
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_82%_58%/.15)] text-[hsl(42_88%_62%)]"><UserPlus size={21} /></div>
         </div>
@@ -53,25 +57,25 @@ export function ReferralCard({ onFeedback }: { onFeedback: (kind: 'success' | 'e
           <div className="space-y-4">
             <div className="flex items-center gap-2 rounded-xl border border-dashed border-[hsl(42_82%_58%/.45)] bg-[hsl(42_82%_58%/.08)] p-3">
               <div dir="ltr" className="flex-1 text-center font-mono text-lg font-extrabold tracking-[.2em] text-[hsl(42_88%_62%)]">{state?.code ?? '—'}</div>
-              <button data-testid="button-copy-referral" onClick={copyCode} className="flex items-center gap-1 rounded-lg bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-3 py-1.5 text-[11px] font-extrabold text-[hsl(350_55%_12%)]"><Copy size={13} /> کپی</button>
-              <button data-testid="button-share-referral" onClick={share} className="flex items-center gap-1 rounded-lg border border-[hsl(42_45%_93%/.2)] px-3 py-1.5 text-[11px] font-extrabold text-[hsl(42_45%_93%/.85)] hover:bg-[hsl(42_45%_93%/.08)]"><Share2 size={13} /> دعوت</button>
+              <button data-testid="button-copy-referral" onClick={copyCode} className="flex items-center gap-1 rounded-lg bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-3 py-1.5 text-[11px] font-extrabold text-[hsl(350_55%_12%)]"><Copy size={13} /> {t('referral.copy')}</button>
+              <button data-testid="button-share-referral" onClick={share} className="flex items-center gap-1 rounded-lg border border-[hsl(42_45%_93%/.2)] px-3 py-1.5 text-[11px] font-extrabold text-[hsl(42_45%_93%/.85)] hover:bg-[hsl(42_45%_93%/.08)]"><Share2 size={13} /> {t('referral.invite')}</button>
             </div>
             <div className="flex items-center justify-between text-xs">
-              <span className="text-[hsl(42_45%_93%/.6)]">دوستان دعوت‌شده</span>
+              <span className="text-[hsl(42_45%_93%/.6)]">{t('referral.invited_friends')}</span>
               <span className="flex items-center gap-1.5 font-extrabold"><UserPlus size={14} className="text-[hsl(42_88%_62%)]" /> {formatNumber(state?.referralCount)}</span>
             </div>
             <div className="space-y-1.5">{(state?.milestones ?? []).map((milestone) => (
               <div key={milestone.count} className={`flex items-center justify-between rounded-xl border px-3 py-2 text-[11px] ${(state?.referralCount ?? 0) >= milestone.count ? 'border-[hsl(150_60%_50%/.4)] bg-[hsl(150_60%_50%/.1)]' : 'border-[hsl(42_45%_93%/.1)] bg-[hsl(42_45%_93%/.06)]'}`}>
-                <span className="text-[hsl(42_45%_93%/.6)]">{formatNumber(milestone.count)} دعوت</span>
-                <span className={`flex items-center gap-1 font-extrabold ${(state?.referralCount ?? 0) >= milestone.count ? 'text-[hsl(150_60%_65%)]' : 'text-[hsl(42_88%_62%)]'}`}><Coins size={12} /> {formatNumber(milestone.bonusCoins)} پاداش پلکانی</span>
+                <span className="text-[hsl(42_45%_93%/.6)]">{t('referral.invites_unit', { n: formatNumber(milestone.count) })}</span>
+                <span className={`flex items-center gap-1 font-extrabold ${(state?.referralCount ?? 0) >= milestone.count ? 'text-[hsl(150_60%_65%)]' : 'text-[hsl(42_88%_62%)]'}`}><Coins size={12} /> {t('referral.milestone_reward', { n: formatNumber(milestone.bonusCoins) })}</span>
               </div>
             ))}</div>
             {!state?.alreadyReferred && (
               <div className="border-t border-[hsl(42_45%_93%/.12)] pt-4">
-                <label className="mb-2 block text-[11px] font-bold text-[hsl(42_45%_93%/.6)]">کد معرف رفقت را دارید؟ ثبتش کن و سکه بگیر.</label>
+                <label className="mb-2 block text-[11px] font-bold text-[hsl(42_45%_93%/.6)]">{t('referral.redeem_label')}</label>
                 <div className="flex gap-2">
                   <input dir="ltr" data-testid="input-redeem-referral" value={code} onChange={(event) => setCode(event.target.value)} placeholder="CODE" maxLength={32} className="h-10 flex-1 rounded-xl border border-[hsl(42_45%_93%/.15)] bg-[hsl(351_60%_8%/.6)] px-3 font-mono text-sm uppercase text-[hsl(42_45%_93%)] outline-none focus:ring-2 focus:ring-[hsl(42_88%_62%)]" />
-                  <button data-testid="button-redeem-referral" disabled={code.trim().length < 3 || redeem.isPending} onClick={doRedeem} className="rounded-xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-4 py-2 text-xs font-extrabold text-[hsl(350_55%_12%)] disabled:cursor-not-allowed disabled:opacity-45">{redeem.isPending ? 'در حال ثبت...' : 'ثبت کد'}</button>
+                  <button data-testid="button-redeem-referral" disabled={code.trim().length < 3 || redeem.isPending} onClick={doRedeem} className="rounded-xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-4 py-2 text-xs font-extrabold text-[hsl(350_55%_12%)] disabled:cursor-not-allowed disabled:opacity-45">{redeem.isPending ? t('referral.redeem_pending') : t('referral.redeem_do')}</button>
                 </div>
               </div>
             )}
