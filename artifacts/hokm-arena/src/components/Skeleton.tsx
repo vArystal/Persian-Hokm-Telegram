@@ -1,3 +1,2 @@
-export function Skeleton({ className = '' }: { className?: string }) {
-  return <div className={`animate-pulse rounded-xl bg-[hsl(var(--muted))] ${className}`} />;
-}
+// UI-1: Skeleton delegates to the ui-system primitive (markup unchanged).
+export { SkeletonBlock as Skeleton } from './ui-system';
