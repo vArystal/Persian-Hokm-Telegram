@@ -16,6 +16,7 @@ import {
   useGetCurrentSeason,
 } from '@workspace/api-client-react';
 import { readStoredToken } from '@/auth';
+import { EmptyBlock, PageEyebrow, PageHeader, Panel, PrimaryButton, TOKENS } from '@/components/ui-system';
 import { useT } from '@/i18n';
 import { errorText, formatNumber } from '../lib/format';
 import { HERO_MOTES, apiBaseUrl } from '../constants';
@@ -124,15 +125,11 @@ export function QuickMatch({ onFeedback, variant = 'full', autoJoin = false, dar
   const goldTile = dark ? 'bg-[hsl(42_88%_62%/.12)] text-[hsl(42_88%_62%)]' : 'bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]';
   const ghostBtn = dark ? 'border border-[hsl(42_82%_58%/.35)]' : 'border border-[hsl(var(--border))]';
   return (
-    <section data-testid="panel-quick-match" className={`reveal-2 ${dark ? 'carpet-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)]' : 'rounded-2xl border border-[hsl(var(--primary)/.4)] bg-[hsl(var(--card))] p-5 shadow-lg shadow-[hsl(var(--primary)/.08)]'}`}>
-      {dark && <><div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" /><div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" /><div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Zap size={110} strokeWidth={1} /></div></>}
-      <div className="relative mb-4 flex items-start justify-between">
-        <div>
-          <div className={`mb-1 text-[10px] font-extrabold tracking-[.18em] ${dark ? 'text-[hsl(42_88%_62%)]' : 'text-[hsl(var(--accent))]'}`}>{t('qm.quick_entry')}</div>
-          <h2 className="font-display text-2xl">{t('qm.title')}</h2>
-        </div>
-        <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${goldTile}`}><Zap size={20} /></div>
-      </div>
+    <section data-testid="panel-quick-match" className={`reveal-2 ${dark ? `${TOKENS.panel.dark} p-5` : 'rounded-2xl border border-[hsl(var(--primary)/.4)] bg-[hsl(var(--card))] p-5 shadow-lg shadow-[hsl(var(--primary)/.08)]'}`}>
+      {/* UI-3: dark (Home) variant renders through the ui-system tokens; the light
+          variant stays untouched until PlayPage migrates in UI-4. */}
+      {dark && <><div className={TOKENS.crest} /><div className={TOKENS.khatam} /><div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Zap size={110} strokeWidth={1} /></div></>}
+      <PageHeader size="section" dark={dark} eyebrow={t('qm.quick_entry')} title={t('qm.title')} action={<div className={`flex h-10 w-10 items-center justify-center rounded-xl ${goldTile}`}><Zap size={20} /></div>} className="relative mb-4" />
       {status?.inQueue ? (
         <div className="space-y-3">
           <div className={`flex items-center justify-between rounded-xl ${mutedBg} px-3 py-2.5 text-xs font-bold`}>
@@ -143,14 +140,18 @@ export function QuickMatch({ onFeedback, variant = 'full', autoJoin = false, dar
           <div className={`text-[10px] ${mutedText}`}>{formatNumber(status.playersInQueue ?? 0)} {t('common.of')} {formatNumber(status.playersNeeded ?? 4)} {t('qm.queue_ready')} </div>
           {showBotOffer && <div data-testid="quick-bot-offer" role="status" className="rounded-xl border border-[hsl(var(--primary)/.35)] bg-[hsl(var(--primary)/.08)] p-3">
             <p className="mb-2 text-xs font-bold">{t('qm.bot_offer')}</p>
-            <button data-testid="button-quick-match-play-bots" onClick={doPlayWithBots} disabled={playWithBots.isPending} className="w-full rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50">{t('qm.bot_start')}</button>
+            {dark
+              ? <PrimaryButton testid="button-quick-match-play-bots" onClick={doPlayWithBots} disabled={playWithBots.isPending} className="w-full">{t('qm.bot_start')}</PrimaryButton>
+              : <button data-testid="button-quick-match-play-bots" onClick={doPlayWithBots} disabled={playWithBots.isPending} className="w-full rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50">{t('qm.bot_start')}</button>}
           </div>}
           <button data-testid="button-quick-match-leave" onClick={doLeave} disabled={leave.isPending} className={`w-full rounded-xl ${ghostBtn} px-4 py-2.5 text-xs font-bold ${mutedText} disabled:opacity-50`}>{t('qm.leave')}</button>
         </div>
       ) : matched ? (
         <div className="space-y-3">
           <div className="rounded-xl bg-[hsl(var(--primary)/.12)] px-3 py-2.5 text-xs font-bold text-[hsl(var(--primary))]">{t('qm.found')}</div>
-          <Link href={`/table/${status?.roomId}`} data-testid="link-quick-match-table" className="block rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-center text-xs font-extrabold text-[hsl(var(--primary-foreground))]">{t('qm.enter_table')}</Link>
+          {dark
+            ? <PrimaryButton href={`/table/${status?.roomId}`} testid="link-quick-match-table" className="w-full">{t('qm.enter_table')}</PrimaryButton>
+            : <Link href={`/table/${status?.roomId}`} data-testid="link-quick-match-table" className="block rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-center text-xs font-extrabold text-[hsl(var(--primary-foreground))]">{t('qm.enter_table')}</Link>}
         </div>
       ) : (
         <div className="space-y-3">
@@ -167,7 +168,9 @@ export function QuickMatch({ onFeedback, variant = 'full', autoJoin = false, dar
               <span className={"absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all " + (ranked ? "right-0.5" : "right-4.5")} />
             </span>
           </label>
-          <button data-testid="button-quick-match-join" onClick={doJoin} disabled={join.isPending} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50"><Zap size={14} /> {join.isPending ? t('common.connecting') : t('qm.join_label')}</button>
+          {dark
+            ? <PrimaryButton testid="button-quick-match-join" onClick={doJoin} disabled={join.isPending} className="w-full"><Zap size={14} /> {join.isPending ? t('common.connecting') : t('qm.join_label')}</PrimaryButton>
+            : <button data-testid="button-quick-match-join" onClick={doJoin} disabled={join.isPending} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50"><Zap size={14} /> {join.isPending ? t('common.connecting') : t('qm.join_label')}</button>}
         </div>
       )}
     </section>
@@ -180,14 +183,12 @@ function SeasonBanner() {
   const season = seasonQuery.data;
   if (seasonQuery.isLoading || !season) return null;
   return (
-    <div data-testid="panel-season" className="reveal carpet-night relative mb-7 flex flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-4 text-[hsl(42_45%_93%)] sm:flex-row sm:items-center">
-      <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
+    <Panel testid="panel-season" variant="dark" crest khatam padding="p-4" className="reveal mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
       <div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Trophy size={110} strokeWidth={1} /></div>
       <div className="relative flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_88%_62%/.12)] text-[hsl(42_88%_62%)]"><Trophy size={19} /></div>
         <div>
-          <div className="text-[10px] font-extrabold tracking-[.18em] text-[hsl(42_88%_62%)]">{t('season.eyebrow')}</div>
+          <PageEyebrow dark>{t('season.eyebrow')}</PageEyebrow>
           <div className="text-sm font-extrabold">{season.title} {t('season.note')} </div>
         </div>
       </div>
@@ -196,7 +197,7 @@ function SeasonBanner() {
           <Star size={14} /> {season.eventTitle}
         </div>
       )}
-    </div>
+    </Panel>
   );
 }
 
@@ -216,10 +217,10 @@ export function Home() {
   const rooms = roomsQuery.data ?? [];
   const rankings = rankingsQuery.data ?? [];
   const liveTables = liveTablesQuery.data ?? [];
-  // Main carpet identity: pinned dark panels (never theme tokens on the dark felt).
-  const panel = 'carpet-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)]';
-  const crest = 'pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent';
-  const khatam = 'pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]';
+  // UI-3: Home keeps its dark carpet identity — every grouped block renders
+  // through the ui-system Panel (variant="dark") / TOKENS.panel.dark so panel
+  // classes have one source of truth (CONS-002: dark chosen for Home because
+  // the full-bleed carpet hero pins cream/gold text that theme tokens can't serve).
   const watermark = (Icon: any) => <div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Icon size={110} strokeWidth={1} /></div>;
   const stats: { label: string; value: number | undefined; suffix?: string; icon: typeof Users }[] = [
     { label: t('home.stat_online'), value: lobby?.onlinePlayers, icon: Users },
@@ -239,41 +240,40 @@ export function Home() {
           ))}
         </div>
         <div className="relative">
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[hsl(42_82%_58%/.35)] bg-[hsl(351_60%_8%/.6)] px-3.5 py-1.5 text-[10px] font-extrabold tracking-[.14em] text-[hsl(42_88%_62%)]"><span className="pulse-dot h-2 w-2 rounded-full bg-[hsl(42_88%_62%)]" />{t('home.live_badge')}</div>
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[hsl(42_82%_58%/.35)] bg-[hsl(351_60%_8%/.6)] px-3.5 py-1.5 text-[10px] font-extrabold tracking-[.2em] text-[hsl(42_88%_62%)]"><span className="pulse-dot h-2 w-2 rounded-full bg-[hsl(42_88%_62%)]" />{t('home.live_badge')}</div>
           <h1 data-testid="text-greeting" className="font-display text-4xl leading-[1.25] text-[hsl(42_45%_93%)] sm:text-5xl">{t('home.welcome_prefix')} {profile?.displayName?.split(' ')[0] ?? t('common.friend')}.</h1>
           <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-[hsl(42_45%_93%/.62)]">{t('home.hero_sub')}</p>
-          <Link href="/rooms" data-testid="link-start-playing" className="btn-shine mt-7 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-6 py-3 text-sm font-extrabold text-[hsl(350_55%_12%)] shadow-[0_14px_34px_-8px_hsl(42_80%_50%/.55)] transition-transform hover:-translate-y-0.5 active:scale-95"><Zap size={17} />{t('home.start_playing')}<ArrowLeft size={16} /></Link>
+          <PrimaryButton href="/rooms" testid="link-start-playing" className="mt-7 px-6 py-3 text-sm"><Zap size={17} />{t('home.start_playing')}<ArrowLeft size={16} /></PrimaryButton>
         </div>
       </div>
       <SeasonBanner />
       <div className="reveal-2 mb-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(({ label, value, suffix, icon: Icon }) => (
-          <div key={label} className={`${panel} p-4`}>
-            <div className={crest} /><div className={khatam} />
+          <Panel key={label} variant="dark" crest khatam padding="p-4">
             <div className="relative mb-3 flex items-center justify-between"><span className="text-[11px] font-semibold text-[hsl(42_45%_93%/.6)]">{label}</span><Icon size={17} className="text-[hsl(42_88%_62%)]" /></div>
             <div data-testid={`stat-${label}`} className="relative text-2xl font-extrabold text-[hsl(42_45%_93%)]">{value === undefined ? <Skeleton className="h-7 w-16" /> : <span>{formatNumber(value)}{suffix ? ` ${suffix}` : ''}</span>}</div>
-          </div>
+          </Panel>
         ))}
       </div>
       <div className="grid gap-7 xl:grid-cols-[1.45fr_1fr]">
         <div className="space-y-7">
-          <section className="reveal-2 relative overflow-hidden rounded-[26px] border border-[hsl(42_82%_58%/.3)] bg-[hsl(351_50%_11%)] p-6 text-[hsl(42_45%_93%)] sm:p-8">
-            <div className={crest} /><div className={khatam} />{watermark(Crown)}
-            <div className="relative max-w-xl"><div className="mb-7 flex items-center gap-2 text-xs font-bold text-[hsl(42_88%_62%)]"><Sparkles size={15} />{t('home.event_eyebrow')}</div><h2 data-testid="text-featured-event" className="foil-text font-display text-3xl leading-tight sm:text-4xl">{lobby?.featuredEvent?.title ?? t('festival.default_title')}</h2><p className="mt-3 max-w-md text-sm leading-7 text-[hsl(42_45%_93%/.65)]">{lobby?.featuredEvent?.subtitle ?? t('home.event_desc')}</p><div className="mt-7 flex flex-wrap items-center gap-3"><Link href="/rankings#iran-tournaments" data-testid="button-join-event" className="btn-shine rounded-xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-4 py-2.5 text-xs font-extrabold text-[hsl(350_55%_12%)]">{t('home.view_calendar')}</Link><span className="flex items-center gap-1.5 text-xs text-[hsl(42_45%_93%/.6)]"><CalendarDays size={14} /> {formatNumber(lobby?.featuredEvent?.daysLeft)} {t('home.days_left')} </span></div></div>
-          </section>
+          <Panel variant="dark" crest khatam padding="p-6 sm:p-8" className="reveal-2">
+            {watermark(Crown)}
+            <div className="relative max-w-xl"><PageEyebrow dark className="mb-7 flex items-center gap-2"><Sparkles size={15} />{t('home.event_eyebrow')}</PageEyebrow><h2 data-testid="text-featured-event" className="foil-text font-display text-3xl leading-tight sm:text-4xl">{lobby?.featuredEvent?.title ?? t('festival.default_title')}</h2><p className="mt-3 max-w-md text-sm leading-7 text-[hsl(42_45%_93%/.65)]">{lobby?.featuredEvent?.subtitle ?? t('home.event_desc')}</p><div className="mt-7 flex flex-wrap items-center gap-3"><PrimaryButton href="/rankings#iran-tournaments" testid="button-join-event">{t('home.view_calendar')}</PrimaryButton><span className="flex items-center gap-1.5 text-xs text-[hsl(42_45%_93%/.6)]"><CalendarDays size={14} /> {formatNumber(lobby?.featuredEvent?.daysLeft)} {t('home.days_left')} </span></div></div>
+          </Panel>
           <QuickMatch dark onFeedback={(kind, message) => setFeedback({ kind, message })} />
           <section className="reveal-3">
             <SectionHeader dark eyebrow={t('home.spectate_eyebrow')} title={t('home.live_title')} />
             {liveTables.length > 0 ? <div className="space-y-3">{liveTables.map((table) => (
-              <Link key={table.id} href={`/table/${table.id}`} data-testid={`card-live-table-${table.id}`} className={`${panel} flex items-center justify-between gap-3 p-3.5 transition-transform hover:-translate-y-0.5`}>
-                <div className={crest} />
+              <Link key={table.id} href={`/table/${table.id}`} data-testid={`card-live-table-${table.id}`} className={`${TOKENS.panel.dark} flex items-center justify-between gap-3 p-3.5 transition-transform hover:-translate-y-0.5`}>
+                <div className={TOKENS.crest} />
                 <div className="relative flex min-w-0 items-center gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[hsl(42_88%_62%/.12)] text-[hsl(42_88%_62%)]"><Eye size={17} /></div>
                   <div className="min-w-0"><div className="truncate text-sm font-bold">{table.roomName}</div><div className="mt-1 truncate text-[10px] text-[hsl(42_45%_93%/.6)]">{table.playerNames.join(' · ')} {t('common.hand_dot')} {formatNumber(table.trick ?? 0)}</div></div>
                 </div>
                 <div className="relative text-left"><div className="text-[10px] font-bold text-[hsl(42_88%_62%)]">{t('home.watch')}</div><div className="text-[10px] text-[hsl(42_45%_93%/.6)]">{t('common.blue')} {formatNumber(table.teamScores?.blue ?? 0)} — {t('common.red')} {formatNumber(table.teamScores?.red ?? 0)}</div></div>
               </Link>
-            ))}</div> : <div className="rounded-2xl border border-dashed border-[hsl(42_82%_58%/.35)] p-6 text-center text-xs text-[hsl(42_45%_93%/.6)]">{t('home.live_empty')}</div>}
+            ))}</div> : <EmptyBlock dark className="text-xs">{t('home.live_empty')}</EmptyBlock>}
           </section>
           <section className="reveal-3">
             <SectionHeader dark eyebrow={t('home.rooms_eyebrow')} title={t('home.rooms_title')} action={<Link href="/rooms" data-testid="link-view-all-rooms" className="flex items-center gap-1 text-xs font-bold text-[hsl(42_88%_62%)]">{t('home.all_rooms')}<ArrowLeft size={14} /></Link>} />
@@ -281,15 +281,15 @@ export function Home() {
           </section>
         </div>
         <div className="space-y-7">
-          <Link href="/pass" data-testid="link-pass-home" className="reveal-3 relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.35)] bg-[hsl(351_50%_11%)] p-4 text-[hsl(42_45%_93%)] transition-transform hover:-translate-y-0.5">
-            <div className={crest} /><div className={khatam} />
+          <Link href="/pass" data-testid="link-pass-home" className={`reveal-3 relative flex items-center justify-between gap-3 p-4 transition-transform hover:-translate-y-0.5 ${TOKENS.panel.dark}`}>
+            <div className={TOKENS.crest} /><div className={TOKENS.khatam} />
             <div className="relative flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_88%_62%/.16)] text-[hsl(42_88%_62%)]"><Gift size={19} /></div><div><div className="text-xs font-extrabold">{t('rewards.teaser_title')}</div><div className="mt-0.5 text-[10px] text-[hsl(42_45%_93%/.6)]">{t('rewards.teaser_sub')}</div></div></div>
             <ArrowLeft size={16} className="relative text-[hsl(42_88%_62%)]" />
           </Link>
-          <section className="reveal-4 relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] bg-[hsl(351_50%_11%)] p-5 text-[hsl(42_45%_93%)]">
-            <div className={crest} /><div className={khatam} />{watermark(Trophy)}
+          <Panel variant="dark" crest khatam className="reveal-4">
+            {watermark(Trophy)}
             <div className="relative"><SectionHeader dark eyebrow={t('common.this_week')} title={t('home.rank_title')} action={<Link href="/rankings" data-testid="link-view-rankings" className="text-xs font-bold text-[hsl(42_88%_62%)]">{t('home.view_all')}</Link>} /><div className="space-y-1">{rankings.slice(0, 4).map((entry, i) => <RankingRow dark key={`${entry.rank}-${entry.player}`} entry={entry} highlight={i === 0} />)}{rankingsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-12" />)}</div></div>
-          </section>
+          </Panel>
         </div>
       </div>
       {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}

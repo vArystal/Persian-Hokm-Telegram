@@ -63,6 +63,7 @@ export function PageEyebrow({ children, dark = false, className = '' }: { childr
 export function PageHeader({
   eyebrow,
   title,
+  subtitle,
   action,
   dark = false,
   size = 'page',
@@ -72,6 +73,7 @@ export function PageHeader({
   eyebrow?: ReactNode;
   title: ReactNode;
   action?: ReactNode;
+  subtitle?: ReactNode;
   dark?: boolean;
   size?: 'page' | 'section';
   className?: string;
@@ -85,6 +87,7 @@ export function PageHeader({
       <div>
         {eyebrow !== undefined && eyebrow !== null && <PageEyebrow dark={dark}>{eyebrow}</PageEyebrow>}
         <h2 className={`${titleClass} ${titleClassName}`}>{title}</h2>
+        {subtitle !== undefined && subtitle !== null && <p className={`mt-2 text-sm leading-7 ${dark ? 'text-[hsl(42_45%_93%/.62)]' : 'text-[hsl(var(--muted-foreground))]'}`}>{subtitle}</p>}
       </div>
       {action}
     </div>
@@ -99,6 +102,7 @@ export function Panel({
   khatam = false,
   padding = 'p-5',
   className = '',
+  testid,
   children,
 }: {
   variant?: 'dark' | 'surface';
@@ -106,10 +110,11 @@ export function Panel({
   khatam?: boolean;
   padding?: string;
   className?: string;
+  testid?: string;
   children?: ReactNode;
 }) {
   return (
-    <div className={`${TOKENS.panel[variant]} ${padding} ${className}`}>
+    <div data-testid={testid} className={`${TOKENS.panel[variant]} ${padding} ${className}`}>
       {variant === 'dark' && crest && <div className={TOKENS.crest} />}
       {variant === 'dark' && khatam && <div className={TOKENS.khatam} />}
       {children}
@@ -126,41 +131,45 @@ export function Card(props: Parameters<typeof Panel>[0]) {
 export function PrimaryButton({
   href,
   onClick,
+  disabled = false,
   children,
   className = '',
   testid,
 }: {
   href?: string;
   onClick?: () => void;
+  disabled?: boolean;
   children: ReactNode;
   className?: string;
   testid?: string;
 }) {
-  const classes = `inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold shadow-[0_14px_34px_-8px_hsl(42_80%_50%/.55)] transition-transform hover:-translate-y-0.5 active:scale-95 ${TOKENS.gradientCta} ${className}`;
+  const classes = `inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold shadow-[0_14px_34px_-8px_hsl(42_80%_50%/.55)] transition-transform hover:-translate-y-0.5 active:scale-95 ${disabled ? 'pointer-events-none opacity-50' : ''} ${TOKENS.gradientCta} ${className}`;
   if (href) {
     return <Link href={href} data-testid={testid} className={classes}>{children}</Link>;
   }
-  return <button type="button" data-testid={testid} onClick={onClick} className={classes}>{children}</button>;
+  return <button type="button" data-testid={testid} onClick={onClick} disabled={disabled} className={classes}>{children}</button>;
 }
 
 export function GhostButton({
   href,
   onClick,
+  disabled = false,
   children,
   className = '',
   testid,
 }: {
   href?: string;
   onClick?: () => void;
+  disabled?: boolean;
   children: ReactNode;
   className?: string;
   testid?: string;
 }) {
-  const classes = `inline-flex items-center justify-center gap-2 rounded-xl border border-[hsl(var(--border))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--foreground))] transition-colors hover:bg-[hsl(var(--muted))] ${className}`;
+  const classes = `inline-flex items-center justify-center gap-2 rounded-xl border border-[hsl(var(--border))] px-4 py-2.5 text-xs font-extrabold text-[hsl(var(--foreground))] transition-colors hover:bg-[hsl(var(--muted))] ${disabled ? 'pointer-events-none opacity-50' : ''} ${className}`;
   if (href) {
     return <Link href={href} data-testid={testid} className={classes}>{children}</Link>;
   }
-  return <button type="button" data-testid={testid} onClick={onClick} className={classes}>{children}</button>;
+  return <button type="button" data-testid={testid} onClick={onClick} disabled={disabled} className={classes}>{children}</button>;
 }
 
 /* --- empty / error / skeleton --------------------------------------------------- */
