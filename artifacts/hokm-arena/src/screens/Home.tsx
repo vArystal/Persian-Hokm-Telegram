@@ -255,7 +255,7 @@ export function Home() {
           </Panel>
         ))}
       </div>
-      <div className="grid gap-7 xl:grid-cols-[1.45fr_1fr]">
+      <div className="grid grid-cols-1 gap-7 xl:grid-cols-[1.45fr_1fr]">
         <div className="space-y-7">
           <Panel variant="dark" crest khatam padding="p-6 sm:p-8" className="reveal-2">
             {watermark(Crown)}
