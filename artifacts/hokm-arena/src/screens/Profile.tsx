@@ -15,6 +15,16 @@ import { Shell } from '../components/Shell';
 import { SectionHeader } from '../components/SectionHeader';
 import { errorText, formatNumber } from '../lib/format';
 import { PartnerCard } from '../components/PartnerCard';
+import { Panel, EmptyBlock, GhostButton } from '@/components/ui-system';
+
+/*
+ * UI-4 panel decision: Profile = surface variant (settings/account hub).
+ * The hero identity card (sidebar-tinted, rounded-[26px]) stays bespoke —
+ * it is the page identity, like Home's full-bleed hero. Stat cards render
+ * via Panel surface; achievement cells, match-history rows and the
+ * transactions ledger stay bespoke stateful rows; the delete-account
+ * destructive flow stays bespoke (bg-destructive).
+ */
 
 
 function LocaleToggle() {
@@ -84,11 +94,11 @@ function PrivacyCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', m
     });
 
   return (
-    <section data-testid="section-privacy" className="reveal mb-7 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5">
+    <Panel testid="section-privacy" variant="surface" className="reveal mb-7">
       <div className="mb-1 flex items-center gap-2.5 text-sm font-extrabold"><ShieldAlert size={17} className="text-[hsl(var(--accent))]" /><span>{t('privacy.title')}</span></div>
       <p className="mb-4 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('privacy.hint')}</p>
       <div className="flex flex-wrap items-center gap-2.5">
-        <button data-testid="button-export-data" disabled={exporting} onClick={doExport} className="inline-flex items-center gap-1.5 rounded-xl border border-[hsl(var(--border))] px-3 py-2 text-[11px] font-extrabold disabled:cursor-not-allowed disabled:opacity-45"><Download size={14} />{exporting ? t('privacy.exporting') : t('privacy.export')}</button>
+        <GhostButton testid="button-export-data" disabled={exporting} onClick={doExport} className="text-[11px]"><Download size={14} />{exporting ? t('privacy.exporting') : t('privacy.export')}</GhostButton>
         {confirming ? (
           <>
             <button data-testid="button-delete-account" onClick={doDelete} disabled={deleteAccount.isPending} className="inline-flex items-center gap-1.5 rounded-xl bg-destructive px-3 py-2 text-[11px] font-extrabold text-white disabled:opacity-45"><Trash2 size={14} />{deleteAccount.isPending ? t('privacy.deleting') : t('privacy.delete_confirm')}</button>
@@ -98,7 +108,7 @@ function PrivacyCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', m
           <button data-testid="button-delete-start" onClick={() => setConfirming(true)} className="text-[11px] font-bold text-destructive underline decoration-dotted underline-offset-4">{t('privacy.delete')}</button>
         )}
       </div>
-    </section>
+    </Panel>
   );
 }
 
@@ -118,19 +128,19 @@ export function Profile() {
   const progress = profile ? Math.min(100, (profile.xp / Math.max(profile.xp + profile.xpToNext, 1)) * 100) : 0;
 
   return <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}>{profile?.equippedBanner && <div data-testid="profile-banner" data-banner={profile.equippedBanner} className={`reveal mb-2 h-3 rounded-full bg-gradient-to-r ${profile.equippedBanner === 'banner-naqsh' ? 'from-sky-300 via-indigo-400 to-sky-300' : 'from-amber-200 via-orange-400 to-amber-200'}`} title={t('shop.banner_title')} />}<div className="reveal mb-7 flex flex-col gap-5 rounded-[26px] bg-[hsl(var(--sidebar))] p-6 text-[hsl(var(--sidebar-foreground))] sm:flex-row sm:items-center sm:p-8"><Avatar name={profile?.displayName ?? t('shell.guest_name')} size="lg" online /><div className="flex-1"><div className="mb-1 text-[10px] font-bold tracking-[.2em] text-[hsl(var(--primary))]">{t('profile.eyebrow')}</div><h1 data-testid="text-profile-name" className="font-display text-3xl">{profile?.displayName ?? t('shell.guest_name')}</h1><div className="mt-1 text-xs text-[hsl(var(--sidebar-foreground)/.6)]">{profile?.handle ?? '@arena_player'} · {profile?.levelTitle ?? t('profile.newcomer_title')}</div>{profile && <div data-testid="achievements-collection" className="mt-1 text-xs text-[hsl(var(--sidebar-foreground)/.6)]">{t('profile.achievements_count', { unlocked: formatNumber(profile.achievementsUnlocked ?? 0), total: formatNumber(profile.achievementsTotal ?? 0), percent: formatNumber(profile.achievementsPercent ?? 0) })}</div>}<div className="mt-5 max-w-md"><div className="mb-1.5 flex justify-between text-[10px] text-[hsl(var(--sidebar-foreground)/.6)]"><span>{t('profile.level_label', { n: formatNumber(profile?.level) })}</span><span>{t('profile.xp_label', { xp: formatNumber(profile?.xp), total: formatNumber((profile?.xp ?? 0) + (profile?.xpToNext ?? 0)) })}</span></div><div className="h-2 overflow-hidden rounded-full bg-[hsl(var(--sidebar-foreground)/.14)]"><div className="h-full rounded-full bg-[hsl(var(--primary))] transition-all" style={{ width: `${progress}%` }} /></div></div></div><div className="flex gap-2"><div className="rounded-2xl border border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar-accent)/.8)] px-4 py-3 text-center"><Coins size={17} className="mx-auto mb-1 text-[hsl(var(--primary))]" /><div className="text-sm font-extrabold">{formatNumber(profile?.coins)}</div><div className="text-[9px] text-[hsl(var(--sidebar-foreground)/.55)]">{t('common.coins')}</div></div><div className="rounded-2xl border border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar-accent)/.8)] px-4 py-3 text-center"><Gem size={17} className="mx-auto mb-1 text-[hsl(var(--accent))]" /><div className="text-sm font-extrabold">{formatNumber(profile?.gems)}</div><div className="text-[9px] text-[hsl(var(--sidebar-foreground)/.55)]">{t('profile.gems')}</div></div></div></div>
-      <section data-testid="section-settings" className="reveal mb-7 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5"><div className="flex items-center gap-2.5 text-sm font-extrabold"><Settings size={17} className="text-[hsl(var(--accent))]" /><span>{t('settings.language')}</span></div><LocaleToggle /></section>
-      <section data-testid="section-accessibility" className="reveal mb-7 flex flex-col gap-4 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5">
+      <Panel testid="section-settings" variant="surface" className="reveal mb-7 flex flex-wrap items-center justify-between gap-4"><div className="flex items-center gap-2.5 text-sm font-extrabold"><Settings size={17} className="text-[hsl(var(--accent))]" /><span>{t('settings.language')}</span></div><LocaleToggle /></Panel>
+      <Panel testid="section-accessibility" variant="surface" className="reveal mb-7 flex flex-col gap-4">
         <div className="flex items-center gap-2.5 text-sm font-extrabold"><Accessibility size={17} className="text-[hsl(var(--accent))]" /><span>{t('settings.accessibility')}</span></div>
         <AccessibilityToggleRow setting="colorblind" testid="switch-colorblind" label={t('settings.colorblind')} hint={t('settings.colorblind_hint')} />
         <AccessibilityToggleRow setting="leftHanded" testid="switch-left-handed" label={t('settings.left_handed')} hint={t('settings.left_handed_hint')} />
         <SoundToggleRow label={t('settings.sfx')} hint={t('settings.sfx_hint')} />
-      </section>
+      </Panel>
       <PrivacyCard onFeedback={(kind, message) => setFeedback({ kind, message })} />
       <div className="mt-4">
         <h3 className="mb-2 font-display text-lg text-foreground">{t('profile.security_title')}</h3>
         <AccountLinkPanel mode="settings" />
       </div>
-<div className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-4">{[{ id: 'rating', label: t('profile.stat_rating'), value: profile?.rating, icon: Trophy }, { id: 'wins', label: t('profile.stat_wins'), value: profile?.wins, icon: Swords }, { id: 'koots', label: t('profile.stat_koot'), value: profile?.koots, icon: Target }, { id: 'streak', label: t('profile.stat_streak'), value: profile?.streak, icon: Zap }].map(({ id, label, value, icon: Icon }) => <div key={id} className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4"><Icon size={17} className="mb-4 text-[hsl(var(--accent))]" /><div data-testid={`profile-stat-${id}`} className="text-xl font-extrabold">{query.isLoading ? <Skeleton className="h-6 w-14" /> : formatNumber(value)}</div><div className="mt-1 text-[11px] text-[hsl(var(--muted-foreground))]">{label}</div></div>)}</div>
+<div className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-4">{[{ id: 'rating', label: t('profile.stat_rating'), value: profile?.rating, icon: Trophy }, { id: 'wins', label: t('profile.stat_wins'), value: profile?.wins, icon: Swords }, { id: 'koots', label: t('profile.stat_koot'), value: profile?.koots, icon: Target }, { id: 'streak', label: t('profile.stat_streak'), value: profile?.streak, icon: Zap }].map(({ id, label, value, icon: Icon }) => <Panel key={id} variant="surface" padding="p-4"><Icon size={17} className="mb-4 text-[hsl(var(--accent))]" /><div data-testid={`profile-stat-${id}`} className="text-xl font-extrabold">{query.isLoading ? <Skeleton className="h-6 w-14" /> : formatNumber(value)}</div><div className="mt-1 text-[11px] text-[hsl(var(--muted-foreground))]">{label}</div></Panel>)}</div>
       <div className="grid gap-7 lg:grid-cols-[1fr_1.3fr]">
         <PartnerCard onFeedback={(kind, message) => setFeedback({ kind, message })} />
         <section>
@@ -152,7 +162,7 @@ export function Profile() {
           <SectionHeader eyebrow={summary ? t('profile.history_eyebrow', { wins: formatNumber(summary.wins), losses: formatNumber(summary.losses) }) : undefined} title={t('profile.history_title')} action={<Link href="/rooms" data-testid="link-profile-play" className="text-xs font-bold text-[hsl(var(--accent))]">{t('profile.play_new')}</Link>} />
           <div className="space-y-2">
             {historyQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-16" />)}
-            {!historyQuery.isLoading && history.length === 0 && <div className="rounded-2xl border border-dashed border-[hsl(var(--border))] p-6 text-center text-xs text-[hsl(var(--muted-foreground))]">{t('profile.history_empty')}</div>}
+            {!historyQuery.isLoading && history.length === 0 && <EmptyBlock className="p-6 text-xs text-[hsl(var(--muted-foreground))]">{t('profile.history_empty')}</EmptyBlock>}
             {history.map((match) => <MatchHistory key={match.id} matchId={match.id} won={match.won} room={match.roomName} score={`${match.handsBlue} — ${match.handsRed}`} time={new Date(match.playedAt).toLocaleDateString('fa-IR')} />)}
           </div>
         </section>
