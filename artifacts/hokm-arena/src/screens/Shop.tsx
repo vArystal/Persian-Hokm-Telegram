@@ -7,7 +7,8 @@ import { ErrorBanner } from '../components/ErrorBanner';
 import { Skeleton } from '../components/Skeleton';
 import { Feedback } from '../components/Feedback';
 import { Shell } from '../components/Shell';
-import { PageEyebrow, PageHeader, Panel, PrimaryButton } from '@/components/ui-system';
+import { PageEyebrow, PageHeader, Panel, PrimaryButton, EmptyBlock } from '@/components/ui-system';
+import { useVisibilityAwareInterval } from '@/hooks/useVisibilityAwareInterval';
 import { errorText, formatNumber } from '../lib/format';
 import { EQUIP_SLOT_BY_CATEGORY, EQUIPPABLE_CATEGORIES, SHOP_SECTION_TABS, REQUEST_STATE_LABELS } from '../constants';
 
@@ -45,7 +46,10 @@ export function Shop() {
   const catalogQuery = useGetShopCatalog();
   const profileQuery = useGetMyProfile();
   // Non-admins must never hit the admin purchase-request endpoint (403 noise in console).
-  const isAdmin = !!(profileQuery.data as any)?.isAdmin;
+  // BUG-UI-005: gate on isSuccess too — `data?.isAdmin` alone is undefined
+  // while the profile is in flight, which made the admin panel mount/unmount
+  // (flicker) and the all-requests query flap enabled/disabled.
+  const isAdmin = profileQuery.isSuccess && !!(profileQuery.data as any)?.isAdmin;
   const purchase = usePurchaseShopItem();
   const starsPurchase = usePurchaseWithStars();
   const createRequest = useCreatePurchaseRequest();
@@ -55,7 +59,11 @@ export function Shop() {
   const transitionRequest = useTransitionPurchaseRequest();
   // Manual grants can complete while the shop is already open. Refresh the
   // same inventory the equip endpoint checks, rather than trusting cached catalog flags.
-  const inventoryQuery = useGetMyInventory({ query: { queryKey: getGetMyInventoryQueryKey(), refetchOnMount: 'always', refetchOnWindowFocus: 'always', refetchInterval: 5000 } as any });
+  const inventoryQuery = useGetMyInventory({ query: { queryKey: getGetMyInventoryQueryKey(), refetchOnMount: 'always', refetchOnWindowFocus: 'always' } as any });
+  // UX-002: manual grants can complete while the shop is open, but a 5s
+  // unconditional refetchInterval also polled in background tabs. Poll the
+  // same query via the visibility-aware interval instead (query key unchanged).
+  useVisibilityAwareInterval(() => inventoryQuery.refetch(), 5_000);
   const equip = useEquipItem();
   const queryClient = useQueryClient();
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
@@ -167,18 +175,24 @@ export function Shop() {
       {catalogQuery.isError ? <ErrorBanner message={t('shop.load_error')} onRetry={() => catalogQuery.refetch()} /> : catalogQuery.isLoading ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[1, 2, 3, 4, 5, 6].map((n) => <Skeleton key={n} className="h-64" />)}</div> : (
         <>
           {section === 'all' && visibleCatalog.some((item: any) => item.kind && item.kind !== 'cosmetic') && <div className="mb-6"><PageEyebrow className="mb-2">{t('shop.packs_eyebrow')}</PageEyebrow><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{visibleCatalog.filter((item: any) => item.kind && item.kind !== 'cosmetic').map((item: any) => <ProductCard key={item.id} item={item} onOpenSheet={() => setSheet(item)} />)}</div></div>}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{visibleCatalog.filter((item: any) => !(section === 'all' && item.kind && item.kind !== 'cosmetic')).map((item: any) => <ProductCard key={item.id} item={item} isEquipped={isEquipped(item)} onEquip={() => equipItem(item)} onBuy={() => buy(item)} onBuyStars={() => buyWithStars(item)} onOpenSheet={() => setSheet(item)} purchasePending={purchase.isPending} starsPending={starsPurchase.isPending} />)}</div>
+          {visibleCatalog.filter((item: any) => !(section === 'all' && item.kind && item.kind !== 'cosmetic')).length === 0
+            ? <EmptyBlock className="p-6 text-xs text-[hsl(var(--muted-foreground))]">{t('shop.catalog_empty')}</EmptyBlock>
+            : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{visibleCatalog.filter((item: any) => !(section === 'all' && item.kind && item.kind !== 'cosmetic')).map((item: any) => <ProductCard key={item.id} item={item} isEquipped={isEquipped(item)} onEquip={() => equipItem(item)} onBuy={() => buy(item)} onBuyStars={() => buyWithStars(item)} onOpenSheet={() => setSheet(item)} purchasePending={purchase.isPending} starsPending={starsPurchase.isPending} />)}</div>}
         </>
       )}
       <Panel variant="surface" padding="p-5 sm:p-7" className="reveal-2 mt-9">
         <PageHeader size="section" eyebrow={<span className="flex items-center gap-2"><MessageCircle size={13} /> {t('shop.my_requests_eyebrow')}</span>} title={t('shop.my_requests_title')} subtitle={t('shop.my_requests_desc')} />
-        {myRequestsQuery.isLoading && <Skeleton className="h-16" />}
-        {myRequests.length === 0 && !myRequestsQuery.isLoading && <div className="rounded-xl border border-dashed border-[hsl(var(--border))] p-5 text-center text-xs text-[hsl(var(--muted-foreground))]">{t('shop.requests_empty')}</div>}
+        {myRequestsQuery.isError && <ErrorBanner message={t('error.load')} onRetry={() => myRequestsQuery.refetch()} />}
+        {myRequestsQuery.isLoading && [1, 2].map((n) => <Skeleton key={n} className="h-16" />)}
+        {myRequests.length === 0 && !myRequestsQuery.isLoading && !myRequestsQuery.isError && <EmptyBlock className="p-5 text-xs text-[hsl(var(--muted-foreground))]">{t('shop.requests_empty')}</EmptyBlock>}
         <div className="space-y-2">{myRequests.map((request: any) => <div key={request.id} data-testid={`request-${request.requestCode}`} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3.5"><div className="min-w-0"><div className="flex items-center gap-2"><span className="rounded-lg bg-[hsl(var(--muted))] px-2 py-0.5 text-[10px] font-black">#{request.requestCode}</span><RequestStateChip status={request.status} /></div><div className="mt-1.5 truncate text-xs font-bold">{request.productName}</div><div className="mt-0.5 text-[10px] text-[hsl(var(--muted-foreground))]">{request.currency} · {formatNumber(request.price)} · {new Date(request.createdAt).toLocaleDateString('fa-IR')}</div></div>{['pending', 'contacted'].includes(request.status) && <button data-testid={`button-cancel-request-${request.requestCode}`} disabled={cancelRequest.isPending} onClick={() => cancelMyRequest(request.requestCode)} className="rounded-xl border border-[hsl(var(--border))] px-3 py-2 text-[10px] font-bold text-[hsl(var(--muted-foreground))] disabled:opacity-50">{t('shop.cancel')}</button>}</div>)}</div>
       </Panel>
-      {isAdmin && <Panel variant="surface" padding="p-5 sm:p-7" className="reveal-2 mt-7 border-[hsl(var(--accent)/.4)]">
+      {profileQuery.isSuccess && isAdmin && <Panel variant="surface" padding="p-5 sm:p-7" className="reveal-2 mt-7 border-[hsl(var(--accent)/.4)]">
         <PageHeader size="section" eyebrow={<span className="flex items-center gap-2"><ShieldCheck size={13} /> {t('shop.requests_admin_eyebrow')}</span>} title={t('shop.requests_admin_title')} subtitle={t('shop.requests_admin_desc')} />
-        <div className="space-y-2">{adminRequests.length === 0 && <div className="rounded-xl border border-dashed border-[hsl(var(--border))] p-5 text-center text-xs text-[hsl(var(--muted-foreground))]">{t('shop.requests_admin_empty')}</div>}{adminRequests.map((request: any) => <div key={request.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[hsl(var(--border))] p-3.5"><div className="min-w-0"><div className="flex items-center gap-2"><span className="rounded-lg bg-[hsl(var(--muted))] px-2 py-0.5 text-[10px] font-black">#{request.requestCode}</span><RequestStateChip status={request.status} /></div><div className="mt-1.5 truncate text-xs font-bold">{request.productName} · {request.displayName}</div><div className="mt-0.5 text-[10px] text-[hsl(var(--muted-foreground))]">{request.currency} · {formatNumber(request.price)} · {request.username ? `@${request.username}` : '—'}</div></div>{['pending', 'contacted', 'approved'].includes(request.status) && <div className="flex flex-wrap gap-1.5">{[['contacted', 'shop.transition_contacted'], ['approved', 'shop.transition_approved'], ['completed', 'shop.transition_completed'], ['rejected', 'shop.transition_rejected'], ['cancelled', 'shop.transition_cancelled']] .filter(([next]) => next !== request.status).map(([next, label]) => <button key={next} data-testid={`button-admin-${next}-${request.requestCode}`} disabled={transitionRequest.isPending} onClick={() => transition(request.requestCode, next)} className={`rounded-lg px-2.5 py-1.5 text-[10px] font-extrabold ${next === 'completed' ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'border border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))]'} disabled:opacity-50`}>{t(label)}</button>)}</div>}</div>)}</div>
+        <div className="space-y-2">
+          {allRequestsQuery.isLoading && [1, 2].map((n) => <Skeleton key={n} className="h-16" />)}
+          {adminRequests.length === 0 && !allRequestsQuery.isLoading && !allRequestsQuery.isError && <EmptyBlock className="p-5 text-xs text-[hsl(var(--muted-foreground))]">{t('shop.requests_admin_empty')}</EmptyBlock>}
+          {allRequestsQuery.isError && <ErrorBanner message={t('error.load')} onRetry={() => allRequestsQuery.refetch()} />}{adminRequests.map((request: any) => <div key={request.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[hsl(var(--border))] p-3.5"><div className="min-w-0"><div className="flex items-center gap-2"><span className="rounded-lg bg-[hsl(var(--muted))] px-2 py-0.5 text-[10px] font-black">#{request.requestCode}</span><RequestStateChip status={request.status} /></div><div className="mt-1.5 truncate text-xs font-bold">{request.productName} · {request.displayName}</div><div className="mt-0.5 text-[10px] text-[hsl(var(--muted-foreground))]">{request.currency} · {formatNumber(request.price)} · {request.username ? `@${request.username}` : '—'}</div></div>{['pending', 'contacted', 'approved'].includes(request.status) && <div className="flex flex-wrap gap-1.5">{[['contacted', 'shop.transition_contacted'], ['approved', 'shop.transition_approved'], ['completed', 'shop.transition_completed'], ['rejected', 'shop.transition_rejected'], ['cancelled', 'shop.transition_cancelled']] .filter(([next]) => next !== request.status).map(([next, label]) => <button key={next} data-testid={`button-admin-${next}-${request.requestCode}`} disabled={transitionRequest.isPending} onClick={() => transition(request.requestCode, next)} className={`rounded-lg px-2.5 py-1.5 text-[10px] font-extrabold ${next === 'completed' ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'border border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))]'} disabled:opacity-50`}>{t(label)}</button>)}</div>}</div>)}</div>
       </Panel>}
       {sheet && <PaymentSheet item={sheet} pending={createRequest.isPending || starsPurchase.isPending} onClose={() => setSheet(null)} onStars={() => { buyWithStars(sheet); setSheet(null); }} onRequest={(currency) => requestPurchase(sheet, currency)} />}
       {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}

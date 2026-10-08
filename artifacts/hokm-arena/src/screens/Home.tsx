@@ -17,6 +17,8 @@ import {
 } from '@workspace/api-client-react';
 import { readStoredToken } from '@/auth';
 import { EmptyBlock, PageEyebrow, PageHeader, Panel, PrimaryButton, TOKENS } from '@/components/ui-system';
+import { useVisibilityAwareInterval } from '@/hooks/useVisibilityAwareInterval';
+import { ErrorBanner } from '../components/ErrorBanner';
 import { useT } from '@/i18n';
 import { errorText, formatNumber } from '../lib/format';
 import { HERO_MOTES, apiBaseUrl } from '../constants';
@@ -212,6 +214,13 @@ export function Home() {
   const roomsQuery = useListRooms();
   const rankingsQuery = useListRankings();
   const liveTablesQuery = useListLiveTables();
+  // BUG-UI-003: lobby stats and the live-tables strip were fetched once and
+  // never refreshed. Poll every 20s — but only while the tab is visible
+  // (UX-002 pattern): background tabs see no traffic.
+  useVisibilityAwareInterval(() => {
+    lobbyQuery.refetch();
+    liveTablesQuery.refetch();
+  }, 20_000);
   const profile = profileQuery.data;
   const lobby = lobbyQuery.data;
   const rooms = roomsQuery.data ?? [];
@@ -247,6 +256,18 @@ export function Home() {
         </div>
       </div>
       <SeasonBanner />
+      {(lobbyQuery.isError || liveTablesQuery.isError || roomsQuery.isError || rankingsQuery.isError) && (
+        <ErrorBanner
+          dark
+          message={t('error.load')}
+          onRetry={() => {
+            if (lobbyQuery.isError) lobbyQuery.refetch();
+            if (liveTablesQuery.isError) liveTablesQuery.refetch();
+            if (roomsQuery.isError) roomsQuery.refetch();
+            if (rankingsQuery.isError) rankingsQuery.refetch();
+          }}
+        />
+      )}
       <div className="reveal-2 mb-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(({ label, value, suffix, icon: Icon }) => (
           <Panel key={label} variant="dark" crest khatam padding="p-4">

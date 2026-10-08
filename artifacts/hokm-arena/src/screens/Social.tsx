@@ -12,6 +12,7 @@ import { errorText, formatNumber } from '../lib/format';
 import { PartnerCard } from '../components/PartnerCard';
 import { ReferralCard } from '../components/ReferralCard';
 import { PageHeader, Panel, PrimaryButton, EmptyBlock } from '@/components/ui-system';
+import { ErrorBanner } from '../components/ErrorBanner';
 
 /*
  * UI-4 panel decision: Social = dark variant. The tab is a full-bleed
@@ -70,8 +71,9 @@ function FriendsPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'error', 
           <PrimaryButton testid="button-add-friend" onClick={doAddFriend} disabled={addFriend.isPending || !query.trim()} className="flex-none"><UserPlus size={15} /> {t('social.add_button')}</PrimaryButton>
         </div>
         <div className="space-y-2">
-          {friendsQuery.isLoading && <Skeleton className="h-14" />}
-          {!friendsQuery.isLoading && friends.length === 0 && <EmptyBlock dark className="p-6 text-xs text-[hsl(42_45%_93%/.55)]">{t('social.friends_empty')}</EmptyBlock>}
+          {friendsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-14 rounded-2xl" />)}
+          {friendsQuery.isError && <ErrorBanner dark message={t('error.load')} onRetry={() => friendsQuery.refetch()} />}
+          {!friendsQuery.isLoading && !friendsQuery.isError && friends.length === 0 && <EmptyBlock dark className="p-6 text-xs text-[hsl(42_45%_93%/.55)]">{t('social.friends_empty')}</EmptyBlock>}
           {friends.map((friend) => (
             <div key={friend.playerId} data-testid={`friend-${friend.playerId}`} className="flex items-center gap-3 rounded-2xl border border-[hsl(42_45%_93%/.12)] bg-[hsl(351_60%_8%/.55)] p-3.5">
               <Avatar name={friend.displayName} size="sm" online={friend.online} />

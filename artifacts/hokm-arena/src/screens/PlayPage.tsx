@@ -12,6 +12,7 @@ import { Shell } from '../components/Shell';
 import { QuickMatch } from './Home';
 import { RoomRow, PrivateRoomInviteModal } from './Rooms';
 import { PageHeader, PrimaryButton, GhostButton, EmptyBlock } from '@/components/ui-system';
+import { ErrorBanner } from '../components/ErrorBanner';
 
 /*
  * UI-4 panel decision: PlayPage = dark, two-tier (documented).
@@ -97,7 +98,8 @@ export function PlayPage() {
           title={t('play.open_tables')}
           action={<GhostButton href="/rooms" testid="link-play-all-rooms">{t('play.all_rooms')}</GhostButton>}
         />
-        {roomsQuery.isLoading ? <Skeleton className="h-24" /> : rooms.length === 0 ? <EmptyBlock className="p-6 text-sm text-[hsl(var(--muted-foreground))]">{t('play.no_rooms')}</EmptyBlock> : <div className="grid gap-3">{rooms.slice(0, 5).map((room: any) => <RoomRow key={room.id} room={room} onFeedback={(kind, message) => setFeedback({ kind, message })} />)}</div>}
+        {roomsQuery.isError && <ErrorBanner message={t('error.load')} onRetry={() => roomsQuery.refetch()} />}
+        {roomsQuery.isLoading ? [1, 2, 3].map((n) => <Skeleton key={n} className="h-[74px] rounded-2xl" />) : rooms.length === 0 ? <EmptyBlock className="p-6 text-sm text-[hsl(var(--muted-foreground))]">{t('play.no_rooms')}</EmptyBlock> : <div className="grid gap-3">{rooms.slice(0, 5).map((room: any) => <RoomRow key={room.id} room={room} onFeedback={(kind, message) => setFeedback({ kind, message })} />)}</div>}
       </div>
       )}
       {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
@@ -258,7 +260,8 @@ function GameSetup({ initialMode, onBack, onFeedback }: { initialMode: SetupMode
                     <Search size={15} className="absolute right-3 top-3 text-[hsl(var(--muted-foreground))]" />
                     <input data-testid="input-friend-search" value={friendSearch} onChange={(event) => setFriendSearch(event.target.value)} placeholder={t('setup.friends_search')} className="h-10 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] pr-9 pl-3 text-xs outline-none focus:ring-2 focus:ring-[hsl(var(--primary)/.5)]" />
                   </div>
-                  {friendsQuery.isLoading ? <Skeleton className="h-20" /> : friends.length === 0 ? (
+                  {friendsQuery.isError && <ErrorBanner message={t('error.load')} onRetry={() => friendsQuery.refetch()} />}
+                  {friendsQuery.isLoading ? [1, 2].map((n) => <Skeleton key={n} className="h-9 rounded-xl" />) : friends.length === 0 ? (
                     <EmptyBlock className="p-4 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('setup.friends_empty')}</EmptyBlock>
                   ) : (
                     <div className="grid max-h-52 gap-2 overflow-y-auto scrollbar-thin pl-1">

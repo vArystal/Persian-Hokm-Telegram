@@ -47,6 +47,7 @@ import { Shell } from '../components/Shell';
 import { sfx } from '../sfx';
 import { FestivalArtwork } from '../festival-tournament';
 import { PageHeader, Panel } from '@/components/ui-system';
+import { useVisibilityAwareInterval } from '@/hooks/useVisibilityAwareInterval';
 
 /*
  * UI-5: structural wrappers use ui-system primitives (PageHeader for the
@@ -94,7 +95,11 @@ export function Table() {
   const festivalQuery = useGetWeeklyTournament({ query: { queryKey: getGetWeeklyTournamentQueryKey(), refetchInterval: 60000 } });
   const festivalTheme = festivalQuery.data?.joinedByMe && festivalQuery.data?.calendar?.active ? festivalQuery.data.theme : undefined;
   // Cosmetics are fetched once per session and cached for its lifetime.
-  const inventoryQuery = useGetMyInventory({ query: { queryKey: getGetMyInventoryQueryKey(), refetchOnMount: 'always', refetchOnWindowFocus: 'always', refetchInterval: 5000 } as any });
+  const inventoryQuery = useGetMyInventory({ query: { queryKey: getGetMyInventoryQueryKey(), refetchOnMount: 'always', refetchOnWindowFocus: 'always' } as any });
+  // UX-002: cosmetics ownership used a blanket 5s refetchInterval that also
+  // polled in background tabs. Same query, same key — driven by the
+  // visibility-aware interval instead.
+  useVisibilityAwareInterval(() => inventoryQuery.refetch(), 5_000);
   const equipped = inventoryQuery.data?.equipped;
   const playCard = usePlayCard();
   const chooseTrump = useChooseTrump();

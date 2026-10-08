@@ -7,6 +7,7 @@ import { useT } from '../i18n';
 import { Skeleton } from '../components/Skeleton';
 import { Shell } from '../components/Shell';
 import { PageHeader, Panel, PrimaryButton, GhostButton, EmptyBlock } from '@/components/ui-system';
+import { ErrorBanner } from '../components/ErrorBanner';
 
 // UI-4 panel decision: Replay = surface variant. A replay is a read-only
 // transcript; data-dense light surface panels match Shop/Rankings' choice
@@ -43,8 +44,19 @@ export function Replay() {
           </div>
         }
       />
-      {replayQuery.isLoading && <Skeleton className="h-24" />}
-      {!replayQuery.isLoading && !replay && <EmptyBlock className="text-xs text-[hsl(var(--muted-foreground))]">{t('replay.not_found')}</EmptyBlock>}
+      {/* CONS-008: skeleton mirrors the content shape — progress bar panel +
+          log panel — not one floating block. */}
+      {replayQuery.isLoading && (
+        <>
+          <Skeleton className="mb-5 h-20 rounded-2xl" />
+          <Skeleton className="h-96 rounded-2xl" />
+        </>
+      )}
+      {/* BUG-UI-006: a failed replay fetch used to dead-end as "not found".
+          refetch() re-runs the query (React Query retries exhausted → manual
+          retry is the only way forward). */}
+      {replayQuery.isError && <ErrorBanner message={t('error.load')} onRetry={() => replayQuery.refetch()} />}
+      {!replayQuery.isLoading && !replayQuery.isError && !replay && <EmptyBlock className="text-xs text-[hsl(var(--muted-foreground))]">{t('replay.not_found')}</EmptyBlock>}
       {replay && (
         <>
           <Panel variant="surface" padding="p-4" className="mb-5">

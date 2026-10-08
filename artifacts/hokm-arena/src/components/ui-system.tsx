@@ -181,8 +181,13 @@ export function EmptyBlock({ children, dark = false, className = '' }: { childre
   return <div className={`flex flex-col items-center rounded-2xl border border-dashed p-8 text-center ${variant} ${className}`}>{children}</div>;
 }
 
-export function ErrorBlock({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div role="alert" className={`mb-4 flex items-center justify-between gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 text-sm ${className}`}>{children}</div>;
+// UI-6: `dark` variant so carpet-dark screens (Home/Social/PassPage panels)
+// render query errors on their own surface instead of a foreign light card.
+export function ErrorBlock({ children, dark = false, className = '' }: { children: ReactNode; dark?: boolean; className?: string }) {
+  const variant = dark
+    ? 'carpet-night border-[hsl(42_82%_58%/.35)] text-[hsl(42_45%_93%)]'
+    : 'border-[hsl(var(--border))] bg-[hsl(var(--card))]';
+  return <div role="alert" className={`mb-4 flex items-center justify-between gap-3 rounded-2xl border p-4 text-sm ${variant} ${className}`}>{children}</div>;
 }
 
 export function SkeletonBlock({ className = '' }: { className?: string }) {

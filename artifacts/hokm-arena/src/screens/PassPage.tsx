@@ -11,6 +11,7 @@ import { Shell } from '../components/Shell';
 import { errorText, formatNumber } from '../lib/format';
 import { ReferralCard } from '../components/ReferralCard';
 import { PageHeader, Panel, PrimaryButton } from '@/components/ui-system';
+import { ErrorBanner } from '../components/ErrorBanner';
 
 /*
  * UI-4 panel decision: PassPage = dark variant, fully unified (every panel
@@ -64,7 +65,7 @@ function WheelCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', mes
           title={t('wheel.title')}
           action={<div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_82%_58%/.15)] text-[hsl(42_88%_62%)]"><Dices size={21} /></div>}
         />
-        {wheelQuery.isLoading ? <Skeleton className="h-44" /> : (
+        {wheelQuery.isError ? <ErrorBanner dark message={t('error.load')} onRetry={() => wheelQuery.refetch()} /> : wheelQuery.isLoading ? <Skeleton className="h-44" /> : (
           <div className="flex flex-col items-center gap-4">
             <div className="relative h-36 w-36">
               <div className="absolute left-1/2 top-0 z-20 -translate-x-1/2 -translate-y-1/2"><div className="h-0 w-0 border-x-[7px] border-t-[12px] border-x-transparent border-t-[hsl(42_88%_62%)]" /></div>
@@ -148,7 +149,7 @@ function SeasonPassPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'error
       <Panel testid="panel-season-pass" variant="dark" crest khatam padding="p-5" className="reveal sm:p-7">
         <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
         <div className="float-soft pointer-events-none absolute -left-10 -top-12 text-[hsl(42_82%_58%/.12)]"><Crown size={150} strokeWidth={1} /></div>
-        {passQuery.isLoading || !pass ? <Skeleton className="h-72" /> : (
+        {passQuery.isError ? <ErrorBanner dark message={t('error.load')} onRetry={() => passQuery.refetch()} /> : passQuery.isLoading || !pass ? <Skeleton className="h-72" /> : (
           <div className="relative space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
@@ -205,7 +206,7 @@ function SeasonPassPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'error
           </div>}
         />
           <div className="float-soft pointer-events-none absolute -left-8 -top-8 text-[hsl(42_82%_58%/.1)]"><Trophy size={140} strokeWidth={1} /></div>
-        {passQuery.isLoading || !pass ? <Skeleton className="h-44" /> : (
+        {passQuery.isError ? null : passQuery.isLoading || !pass ? <Skeleton className="h-44" /> : (
           <div data-testid="pass-tier-track" className="relative -mx-1 overflow-x-auto px-1 pb-2">
             <div className="flex min-w-max gap-3 py-1">
               {tiers.map((tier, index) => {
@@ -317,7 +318,7 @@ function DailyRewardPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'erro
           title={t('home.reward_title')}
           action={<div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_82%_58%/.15)] text-[hsl(42_88%_62%)]"><Gift size={21} /></div>}
         />
-        {rewardQuery.isLoading ? <Skeleton className="h-32" /> : (
+        {rewardQuery.isError ? <ErrorBanner dark message={t('error.load')} onRetry={() => rewardQuery.refetch()} /> : rewardQuery.isLoading ? <Skeleton className="h-32" /> : (
           <>
             <div className="mb-4 grid grid-cols-7 gap-1.5">
               {Array.from({ length: reward?.totalDays ?? 7 }, (_, i) => {
@@ -379,6 +380,7 @@ function MissionsPanel({ kind, onFeedback }: { kind: 'daily' | 'weekly'; onFeedb
           action={<div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_82%_58%/.15)] text-[hsl(42_88%_62%)]"><CalendarDays size={20} /></div>}
         />
         <div className="space-y-2.5">
+          {missionsQuery.isError && <ErrorBanner dark message={t('error.load')} onRetry={() => missionsQuery.refetch()} />}
           {missionsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-20" />)}
           {missions.map((mission) => (
             <div key={mission.id} data-testid={kind === 'daily' ? `mission-${mission.id}` : `weekly-mission-${mission.id}`} className={`rounded-2xl border p-4 ${kind === 'weekly' ? 'border-[hsl(42_82%_58%/.35)]' : 'border-[hsl(42_45%_93%/.12)]'} bg-[hsl(351_60%_8%/.55)]`}>
