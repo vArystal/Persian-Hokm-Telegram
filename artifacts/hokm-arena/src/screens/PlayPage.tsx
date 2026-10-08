@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useLocation } from 'wouter';
+import { useLocation } from 'wouter';
 import { Coins, Crown, Eye, Search, Lock, Globe, Swords, Trophy, Users, Zap } from 'lucide-react';
 import { useCreateRoom, useGetMyProfile, useListRooms, useListMyFriends } from '@workspace/api-client-react';
 import { useT } from '@/i18n';
@@ -11,6 +11,18 @@ import { Avatar } from '../components/Avatar';
 import { Shell } from '../components/Shell';
 import { QuickMatch } from './Home';
 import { RoomRow, PrivateRoomInviteModal } from './Rooms';
+import { PageHeader, PrimaryButton, GhostButton, EmptyBlock } from '@/components/ui-system';
+
+/*
+ * UI-4 panel decision: PlayPage = dark, two-tier (documented).
+ * Tier 1 (identity): the full-bleed carpet hero and the three mode cards are
+ * the owner's welcome-grade surfaces (b8226c2, dc18a0c) — bespoke dark with
+ * pinned colors per the welcome doctrine; Panel dark would erase the
+ * per-mode gradient identities, so they stay bespoke.
+ * Tier 2 (functional): GameSetup and the open-tables list are surface-token
+ * panels — dark form inputs would break readability, mirroring the PassPage
+ * dark-hero + surface-panels exception.
+ */
 
 export function PlayPage() {
   const t = useT();
@@ -78,14 +90,14 @@ export function PlayPage() {
       )}
       {mode === 'idle' && (
       <div className="reveal-3 mt-10">
-        <div className="mb-4 flex items-end justify-between">
-          <div>
-            <div className="mb-1 text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]">{t('play.open_tables_kicker')}</div>
-            <h2 className="font-display text-3xl">{t('play.open_tables')}</h2>
-          </div>
-          <Link href="/rooms" className="rounded-xl border border-[hsl(var(--border))] px-3 py-2 text-xs font-bold text-[hsl(var(--muted-foreground))]">{t('play.all_rooms')}</Link>
-        </div>
-        {roomsQuery.isLoading ? <Skeleton className="h-24" /> : rooms.length === 0 ? <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 text-center text-sm text-[hsl(var(--muted-foreground))]">{t('play.no_rooms')}</div> : <div className="grid gap-3">{rooms.slice(0, 5).map((room: any) => <RoomRow key={room.id} room={room} onFeedback={(kind, message) => setFeedback({ kind, message })} />)}</div>}
+        <PageHeader
+          size="section"
+          className="mb-4"
+          eyebrow={t('play.open_tables_kicker')}
+          title={t('play.open_tables')}
+          action={<GhostButton href="/rooms" testid="link-play-all-rooms">{t('play.all_rooms')}</GhostButton>}
+        />
+        {roomsQuery.isLoading ? <Skeleton className="h-24" /> : rooms.length === 0 ? <EmptyBlock className="p-6 text-sm text-[hsl(var(--muted-foreground))]">{t('play.no_rooms')}</EmptyBlock> : <div className="grid gap-3">{rooms.slice(0, 5).map((room: any) => <RoomRow key={room.id} room={room} onFeedback={(kind, message) => setFeedback({ kind, message })} />)}</div>}
       </div>
       )}
       {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
@@ -247,7 +259,7 @@ function GameSetup({ initialMode, onBack, onFeedback }: { initialMode: SetupMode
                     <input data-testid="input-friend-search" value={friendSearch} onChange={(event) => setFriendSearch(event.target.value)} placeholder={t('setup.friends_search')} className="h-10 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] pr-9 pl-3 text-xs outline-none focus:ring-2 focus:ring-[hsl(var(--primary)/.5)]" />
                   </div>
                   {friendsQuery.isLoading ? <Skeleton className="h-20" /> : friends.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-[hsl(var(--border))] p-4 text-center text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('setup.friends_empty')}</div>
+                    <EmptyBlock className="p-4 text-[11px] leading-6 text-[hsl(var(--muted-foreground))]">{t('setup.friends_empty')}</EmptyBlock>
                   ) : (
                     <div className="grid max-h-52 gap-2 overflow-y-auto scrollbar-thin pl-1">
                       {friends.map((friend: any) => {
@@ -292,15 +304,10 @@ function GameSetup({ initialMode, onBack, onFeedback }: { initialMode: SetupMode
               </>
             )}
             <MatchSummary mode={mode} />
-            <button
-              data-testid="setup-primary-action"
-              onClick={primaryAction}
-              disabled={actionDisabled}
-              className="btn-shine flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-5 py-3.5 text-sm font-extrabold text-[hsl(350_55%_12%)] shadow-[0_14px_36px_-10px_hsl(42_80%_50%/.65),inset_0_1px_0_hsl(45_90%_75%/.8)] transition-all active:scale-[.98] disabled:cursor-not-allowed disabled:from-[hsl(var(--muted))] disabled:to-[hsl(var(--muted))] disabled:text-[hsl(var(--muted-foreground))] disabled:shadow-none"
-            >
+            <PrimaryButton testid="setup-primary-action" onClick={primaryAction} disabled={actionDisabled} className="w-full px-5 py-3.5 text-sm">
               {mode === 'quick' ? <Zap size={17} /> : mode === 'ranked' ? <Trophy size={17} /> : <Users size={17} />}
               {actionLabel}
-            </button>
+            </PrimaryButton>
             {mode === 'friends' && actionDisabled && <p className="text-center text-[10px] text-[hsl(var(--muted-foreground))]">{t('setup.disabled_hint')}</p>}
           </div>
         </>
