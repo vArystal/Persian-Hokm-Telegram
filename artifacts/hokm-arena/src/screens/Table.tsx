@@ -46,6 +46,16 @@ import { Avatar } from '../components/Avatar';
 import { Shell } from '../components/Shell';
 import { sfx } from '../sfx';
 import { FestivalArtwork } from '../festival-tournament';
+import { PageHeader, Panel } from '@/components/ui-system';
+
+/*
+ * UI-5: structural wrappers use ui-system primitives (PageHeader for the
+ * top bar, Panel surface for the side rail). The felt, fan arc
+ * (--arc-y/--arc-r), pips, hakem badge, turn pulse, trick zone, quick
+ * phrases and turn countdown keep their bespoke classes untouched.
+ * Gameplay buttons (play/trump/bid/chat-send) stay compact bespoke
+ * controls — they sit on/next to the felt, not in panels.
+ */
 
 type SeatView = {
 
@@ -78,7 +88,9 @@ export function Table() {
   const id = params.id ?? '';
   const { player } = useAuth();
   const queryClient = useQueryClient();
-  const tableQuery = useGetTableState(id);
+  // UI-5: SSE overwrites this cache with fresh snapshots, so a focus
+  // refetch can only race the stream (stale flash mid-hand). Deliberate.
+  const tableQuery = useGetTableState(id, { query: { refetchOnWindowFocus: false } as any });
   const festivalQuery = useGetWeeklyTournament({ query: { queryKey: getGetWeeklyTournamentQueryKey(), refetchInterval: 60000 } });
   const festivalTheme = festivalQuery.data?.joinedByMe && festivalQuery.data?.calendar?.active ? festivalQuery.data.theme : undefined;
   // Cosmetics are fetched once per session and cached for its lifetime.
@@ -96,11 +108,25 @@ export function Table() {
   const [sweep, setSweep] = useState<{ cards: any[]; team: 'blue' | 'red' } | null>(null);
   const trickWatch = useRef<{ trick: number; blue: number; red: number; cards: any[] } | null>(null);
   const [message, setMessage] = useState('');
+  // UX-005: true while the table EventSource is in error/reconnecting.
+  // Cleared by the first successful message (or a fresh open) —
+  // EventSource auto-reconnects, so no manual retry is needed here.
+  const [sseClosed, setSseClosed] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
   const [leaving, setLeaving] = useState(false);
   const table = tableQuery.data;
-  // Phase 29: short deal SFX whenever a new hand is dealt.
-  useEffect(() => { if (table?.handNumber) sfx.play('deal'); }, [table?.handNumber]);
+  // BUG-UI-004 fix: play the deal SFX only when handNumber transitions
+  // N -> N+1. On mount (and remount) the ref is null, so nothing fires
+  // until the next real hand is dealt. Reduced-motion is a *visual* rule
+  // and does not apply; audio has its own sfx.enabled() mute switch.
+  const previousHandNumber = useRef<number | null>(null);
+  useEffect(() => {
+    const handNumber = table?.handNumber ?? null;
+    if (handNumber !== null && previousHandNumber.current !== null && handNumber !== previousHandNumber.current) {
+      sfx.play('deal');
+    }
+    previousHandNumber.current = handNumber;
+  }, [table?.handNumber]);
   const myId = table?.you || player?.id || '';
   const isSpectator = !!table?.isSpectator;
   const chat = table?.chatMessages ?? [];
@@ -115,11 +141,14 @@ export function Table() {
     const token = readStoredToken();
     const query = token ? `?access_token=${encodeURIComponent(token)}` : '';
     const source = new EventSource(`${apiBaseUrl}/api/tables/${id}/events${query}`);
+    source.onopen = () => setSseClosed(false);
+    source.onerror = () => setSseClosed(true);
     source.addEventListener('table-state', (event) => {
       const nextState = JSON.parse((event as MessageEvent).data);
       queryClient.setQueryData(getGetTableStateQueryKey(id), nextState);
+      setSseClosed(false);
     });
-    return () => source.close();
+    return () => { setSseClosed(false); source.close(); };
   }, [id, myId, queryClient]);
 
   const seats: SeatView[] = (() => {
@@ -305,7 +334,24 @@ export function Table() {
   };
 
   if (tableQuery.isLoading) {
-    return <Shell><div className="flex min-h-[50vh] items-center justify-center"><Skeleton className="h-96 w-full max-w-4xl" /></div></Shell>;
+    // UI-5: layout-shaped skeleton (header + felt + side rail), not a
+    // single centered block, so the screen never blanks.
+    return (
+      <Shell>
+        <div className="mb-5 flex items-end justify-between gap-4">
+          <div className="space-y-2"><Skeleton className="h-3 w-24" /><Skeleton className="h-9 w-48" /></div>
+          <Skeleton className="h-9 w-44 rounded-xl" />
+        </div>
+        <div className="grid gap-4 xl:grid-cols-[1fr_290px]">
+          <Skeleton className="min-h-[650px] rounded-[30px]" />
+          <div className="space-y-4">
+            <Skeleton className="h-40 rounded-2xl" />
+            <Skeleton className="h-72 rounded-2xl" />
+            <Skeleton className="h-36 rounded-2xl" />
+          </div>
+        </div>
+      </Shell>
+    );
   }
 
   if (!table) {
@@ -357,7 +403,7 @@ export function Table() {
   const currentBidderSeat = seats.find((seat) => seat.id === bidding?.currentBidderId);
   const isMyBid = !!bidding && bidding.status === 'open' && bidding.currentBidderId === myId && !isSpectator;
   const biddingPanel = !bidding ? null : bidding.status === 'open' ? (
-    <div data-testid="panel-shelem-bid" className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4">
+    <Panel testid="panel-shelem-bid" variant="surface" padding="p-4">
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2 text-sm font-extrabold"><Sparkles size={16} className="text-[hsl(var(--primary))]" />{t('shelem.auction_title')}</div>
         <span className="rounded-lg bg-[hsl(var(--muted))] px-2 py-1 text-[10px] font-bold">{bidding.highestBid != null ? t('shelem.highest_bid', { n: formatNumber(bidding.highestBid) }) : t('shelem.no_bid_yet')}</span>
@@ -375,13 +421,13 @@ export function Table() {
       ) : (
         <div className="rounded-xl bg-[hsl(var(--muted))] p-3 text-xs">{t('shelem.waiting_bid', { name: currentBidderSeat?.name ?? '—' })}</div>
       )}
-    </div>
+    </Panel>
   ) : (
     <div data-testid="panel-shelem-contract" className="flex items-center gap-2 rounded-2xl border border-[hsl(var(--primary)/.4)] bg-[hsl(var(--primary)/.08)] px-4 py-2.5 text-[11px] font-extrabold text-[hsl(var(--primary))]"><Sparkles size={14} />{t('shelem.contract_line', { n: formatNumber(bidding.target ?? 0), team: t(bidding.contractTeam === 'blue' ? 'common.blue' : 'common.red') })}</div>
   );
 
   const trumpPanel = (
-    <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4">
+    <Panel variant="surface" padding="p-4">
       <div className="mb-4 flex items-center justify-between"><div className="flex items-center gap-2 text-sm font-extrabold"><Sparkles size={16} className="text-[hsl(var(--primary))]" />{t('table.trump_header')}</div><span data-testid="text-trick-counter" className="rounded-lg bg-[hsl(var(--muted))] px-2 py-1 text-[10px] font-bold">{formatNumber(table?.trick ?? 0)} / {formatNumber(table?.totalTricks ?? 13)}</span></div>
       {table?.awaitingTrump ? (
         <div className="space-y-2">
@@ -402,24 +448,31 @@ export function Table() {
       ) : (
         <div className="flex items-center gap-3 rounded-xl bg-[hsl(var(--sidebar))] p-3 text-[hsl(var(--sidebar-foreground))]"><div className="flex h-11 w-11 items-center justify-center gap-1 rounded-xl border border-[hsl(var(--accent)/.45)] bg-[hsl(var(--accent)/.15)] text-lg font-bold text-[hsl(var(--accent))]">{access.colorblind && table?.trumpSuit ? <SuitBadge suit={table.trumpSuit} /> : null}{table?.trumpSuit ? t('suit.' + table.trumpSuit) : '—'}</div><div><div className="text-sm font-bold">{t('table.trump_word')} {table?.trumpSuit ? t('suit.' + table.trumpSuit) : '—'}</div><div className="mt-1 text-[10px] text-[hsl(var(--sidebar-foreground)/.55)]">{t('table.hakem_colon')} {hakemSeat?.name ?? '—'}</div></div></div>
       )}
-    </div>
+    </Panel>
   );
 
   return (
     <Shell onFeedback={(kind, text) => setFeedback({ kind, message: text })}>
-      <div className="reveal mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      {sseClosed && (
+        <div data-testid="banner-sse-lost" role="status" className="fixed inset-x-0 top-0 z-40 flex items-center justify-center gap-2 bg-amber-500/95 px-4 py-1.5 text-[11px] font-extrabold text-amber-950 shadow-lg">
+          <RefreshCw size={13} className="animate-spin" /> {t('table.sse_reconnecting')}
+        </div>
+      )}
+      <PageHeader
+        className="reveal mb-4 flex-wrap items-center"
+        eyebrow={t('table.eyebrow')}
+        title={<span data-testid="text-table-name">{table?.roomName ?? t('table.default_name')}</span>}
+        subtitle={<div className="inline-flex items-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-2 text-xs font-bold text-[hsl(var(--foreground))]">
+          <span className={`pulse-dot h-2 w-2 rounded-full ${finished ? 'bg-amber-500' : 'bg-emerald-500'}`} /> {t('table.hand_of_match', { n: formatNumber(table?.handNumber ?? 1), blue: formatNumber(table?.handsWon?.blue ?? 0), red: formatNumber(table?.handsWon?.red ?? 0) })} <span className="text-[hsl(var(--muted-foreground))]">·</span> {t('table.room_code', { code: table?.code ?? '—' })}
+        </div>}
+        action={<div className="flex flex-wrap items-center gap-2">
           <Link href="/rooms" data-testid="link-back-rooms" className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-2"><ChevronRight size={18} /></Link>
           {!finished && !isSpectator && mySeatRow ? <button data-testid="button-leave-table" onClick={leaveTable} disabled={leaving} title={t('table.leave')} className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-2 disabled:opacity-50" aria-label={t('table.leave')}><LogOut size={18} /></button> : null}
-          <div><div className="text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]">{t('table.eyebrow')}</div><h1 data-testid="text-table-name" className="font-display text-2xl">{table?.roomName ?? t('table.default_name')}</h1></div>
-        </div>
-        <div className="flex items-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-2 text-xs font-bold">
-          <span className={`pulse-dot h-2 w-2 rounded-full ${finished ? 'bg-amber-500' : 'bg-emerald-500'}`} /> {t('table.hand_of_match', { n: formatNumber(table?.handNumber ?? 1), blue: formatNumber(table?.handsWon?.blue ?? 0), red: formatNumber(table?.handsWon?.red ?? 0) })} <span className="text-[hsl(var(--muted-foreground))]">·</span> {t('table.room_code', { code: table?.code ?? '—' })}
-        </div>
-        {isSpectator && <div data-testid="badge-spectator" className="flex items-center gap-1.5 rounded-xl border border-[hsl(var(--accent)/.4)] bg-[hsl(var(--card))] px-3 py-2 text-xs font-extrabold text-[hsl(var(--accent))]"><Eye size={14} />{t('table.spectator_badge')}</div>}
-        {table?.ranked === 1 && <div data-testid="badge-ranked" className="flex items-center gap-1.5 rounded-xl border border-[hsl(var(--primary)/.5)] bg-[hsl(var(--primary)/.1)] px-3 py-2 text-xs font-extrabold text-[hsl(var(--primary))]"><Swords size={14} />{t('qm.ranked')}</div>}
-        {(table?.stake ?? 0) > 0 && <div data-testid="badge-stake" className="flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-50 px-3 py-2 text-xs font-extrabold text-amber-700 dark:bg-amber-950 dark:text-amber-300"><Coins size={14} /> {t('table.stake_badge', { coins: formatNumber(table?.stake ?? 0) })}</div>}
-      </div>
+          {isSpectator && <div data-testid="badge-spectator" className="flex items-center gap-1.5 rounded-xl border border-[hsl(var(--accent)/.4)] bg-[hsl(var(--card))] px-3 py-2 text-xs font-extrabold text-[hsl(var(--accent))]"><Eye size={14} />{t('table.spectator_badge')}</div>}
+          {table?.ranked === 1 && <div data-testid="badge-ranked" className="flex items-center gap-1.5 rounded-xl border border-[hsl(var(--primary)/.5)] bg-[hsl(var(--primary)/.1)] px-3 py-2 text-xs font-extrabold text-[hsl(var(--primary))]"><Swords size={14} />{t('qm.ranked')}</div>}
+          {(table?.stake ?? 0) > 0 && <div data-testid="badge-stake" className="flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-50 px-3 py-2 text-xs font-extrabold text-amber-700 dark:bg-amber-950 dark:text-amber-300"><Coins size={14} /> {t('table.stake_badge', { coins: formatNumber(table?.stake ?? 0) })}</div>}
+        </div>}
+      />
       {matchOver && (
         <div data-testid="banner-match-result" className="reveal mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[hsl(var(--primary)/.5)] bg-[hsl(var(--primary)/.08)] p-5">
           <div className="flex items-center gap-3">
@@ -531,7 +584,7 @@ export function Table() {
         <aside className="space-y-4">
           {biddingPanel}
           {trumpPanel}
-          <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4">
+          <Panel variant="surface" padding="p-4">
             <div className="mb-3 flex items-center justify-between"><div className="flex items-center gap-2 text-sm font-extrabold"><MessageCircle size={16} className="text-[hsl(var(--accent))]" />{t('table.chat_title')}</div><span className="text-[10px] text-[hsl(var(--muted-foreground))]">{t('table.live_badge')}</span></div>
             <div className="scrollbar-thin mb-3 max-h-48 space-y-2 overflow-y-auto">{chat.length === 0 && <div className="px-1 py-2 text-[10px] text-[hsl(var(--muted-foreground))]">{t('table.chat_empty')}</div>}{chat.map((item: any, index) => <div key={`${item.playerId}-${item.at}`} data-testid={`chat-message-${index}`} data-bubble-skin={item.playerId === myId ? equipped?.chatBubble : undefined} className="rounded-xl bg-[hsl(var(--muted))] px-3 py-2 text-xs"><span className="font-bold">{item.playerName}: </span>{item.text}</div>)}</div>
             {quickPhrases.length > 0 && !isSpectator && (
@@ -542,8 +595,8 @@ export function Table() {
               </div>
             )}
             {!isSpectator && <div className="flex gap-2"><input data-testid="input-chat-message" value={message} onChange={(event) => setMessage(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && send()} placeholder={t('table.chat_placeholder')} className="min-w-0 flex-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-xs outline-none" /><button data-testid="button-send-chat" onClick={send} disabled={sendChat.isPending} className="rounded-xl bg-[hsl(var(--secondary))] px-3 text-[hsl(var(--secondary-foreground))] disabled:opacity-50"><ArrowLeft size={15} /></button></div>}
-          </div>
-          <div className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4">
+          </Panel>
+          <Panel variant="surface" padding="p-4">
             <div className="mb-3 flex items-center gap-2 text-sm font-extrabold"><Users size={16} className="text-[hsl(var(--primary))]" />{t('table.presence')}</div>
             <div className="space-y-2">
               {seats.map((seat) => (
@@ -555,7 +608,7 @@ export function Table() {
                 </div>
               ))}
             </div>
-          </div>
+          </Panel>
         </aside>
       </div>
       {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
