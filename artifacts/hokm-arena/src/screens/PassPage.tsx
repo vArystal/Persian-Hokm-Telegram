@@ -10,6 +10,16 @@ import { Feedback } from '../components/Feedback';
 import { Shell } from '../components/Shell';
 import { errorText, formatNumber } from '../lib/format';
 import { ReferralCard } from '../components/ReferralCard';
+import { PageHeader, Panel, PrimaryButton } from '@/components/ui-system';
+
+/*
+ * UI-4 panel decision: PassPage = dark variant, fully unified (every panel
+ * is carpet dark, matching the token-exact Panel dark classes). The earlier
+ * two-tier question is moot — the hub shipped all-dark in UI-3. The
+ * season-pass hero header stays bespoke (foil-text identity); panel-level
+ * gold CTAs use PrimaryButton, row-level mini claims (tier cells, mission
+ * rows) stay compact bespoke buttons so the gold CTA doesn't repeat per row.
+ */
 
 
 function WheelCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {
@@ -43,18 +53,17 @@ function WheelCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', mes
     });
   };
   return (
-    <section data-testid="panel-wheel" className="reveal-3 carpet-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)]">
-      <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
+    <Panel testid="panel-wheel" variant="dark" crest khatam className="reveal-3">
       <div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Dices size={110} strokeWidth={1} /></div>
       <div className="relative">
-        <div className="mb-4 flex items-start justify-between">
-          <div>
-            <div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(42_82%_58%)]">{t('wheel.eyebrow')}</div>
-            <h2 className="font-display text-2xl">{t('wheel.title')}</h2>
-          </div>
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_82%_58%/.15)] text-[hsl(42_88%_62%)]"><Dices size={21} /></div>
-        </div>
+        <PageHeader
+          size="section"
+          dark
+          className="mb-4"
+          eyebrow={t('wheel.eyebrow')}
+          title={t('wheel.title')}
+          action={<div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_82%_58%/.15)] text-[hsl(42_88%_62%)]"><Dices size={21} /></div>}
+        />
         {wheelQuery.isLoading ? <Skeleton className="h-44" /> : (
           <div className="flex flex-col items-center gap-4">
             <div className="relative h-36 w-36">
@@ -73,7 +82,7 @@ function WheelCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', mes
           </div>
         )}
       </div>
-    </section>
+    </Panel>
   );
 }
 
@@ -136,7 +145,7 @@ function SeasonPassPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'error
   const progressPct = pass && nextTier ? Math.min(100, (pass.points / nextTier.threshold) * 100) : pass ? 100 : 0;
   return (
     <div>
-      <section data-testid="panel-season-pass" className="reveal carpet-night relative overflow-hidden rounded-[26px] border border-[hsl(42_82%_58%/.35)] p-5 text-[hsl(42_45%_93%)] sm:p-7">
+      <Panel testid="panel-season-pass" variant="dark" crest khatam padding="p-5" className="reveal sm:p-7">
         <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
         <div className="float-soft pointer-events-none absolute -left-10 -top-12 text-[hsl(42_82%_58%/.12)]"><Crown size={150} strokeWidth={1} /></div>
         {passQuery.isLoading || !pass ? <Skeleton className="h-72" /> : (
@@ -168,11 +177,11 @@ function SeasonPassPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'error
                 {nextTier && <span data-testid="pass-next-reward" className="text-[hsl(42_82%_58%)]">{t('pass.next_reward', { n: formatNumber(nextTier.tier) })}</span>}
               </div>
             </div>
-            <button data-testid="button-pass-view-full" onClick={() => setFullOpen(true)} className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-3 py-2.5 text-[11px] font-extrabold text-[hsl(350_55%_12%)] shadow-[0_10px_24px_-10px_hsl(42_80%_50%/.8)] transition-transform hover:-translate-y-0.5 active:scale-95"><Eye size={13} /> {t('pass.view_full')}</button>
+            <PrimaryButton testid="button-pass-view-full" onClick={() => setFullOpen(true)} className="w-full text-[11px]"><Eye size={13} /> {t('pass.view_full')}</PrimaryButton>
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[hsl(42_45%_93%/.12)] bg-[hsl(351_60%_8%/.45)] p-3">
               <div className="flex items-center gap-2 text-xs font-extrabold"><Crown size={15} className="text-[hsl(42_88%_62%)]" />{pass.vipActive ? t('pass.vip_active', { date: pass.vipUntil ? new Date(pass.vipUntil).toLocaleDateString() : '—' }) : t('pass.vip_pitch')}</div>
               {!pass.vipActive && (
-                <button data-testid="button-vip-subscribe" onClick={() => openInvoice(vipSubscribe as never)} disabled={vipSubscribe.isPending} className="flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-3 py-2 text-[11px] font-extrabold text-[hsl(350_55%_12%)] shadow hover:opacity-90 disabled:opacity-60"><Star size={12} /> {t('pass.vip_cta', { price: formatNumber(pass.vipStarsPrice) })}</button>
+                <PrimaryButton testid="button-vip-subscribe" onClick={() => openInvoice(vipSubscribe as never)} disabled={vipSubscribe.isPending} className="text-[11px]"><Star size={12} /> {t('pass.vip_cta', { price: formatNumber(pass.vipStarsPrice) })}</PrimaryButton>
               )}
             </div>
             {!pass.premiumUnlocked ? (
@@ -182,17 +191,19 @@ function SeasonPassPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'error
             )}
           </div>
         )}
-      </section>
-      <section data-testid="panel-pass-track" className="reveal-2 carpet-night relative mt-5 overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)]">
-        <div className="relative mb-4 flex flex-wrap items-end justify-between gap-3">
-          <div><div className="mb-1 text-[10px] font-extrabold tracking-[.2em] text-[hsl(42_82%_58%)]">{t('pass.eyebrow')}</div><h2 className="font-display text-2xl">{t('pass.track_title')}</h2></div>
-          <div className="flex items-center gap-1.5 text-[10px] font-extrabold">
+      </Panel>
+      <Panel testid="panel-pass-track" variant="dark" crest khatam className="reveal-2 mt-5">
+        <PageHeader
+          size="section"
+          dark
+          className="relative mb-4 flex-wrap"
+          eyebrow={t('pass.eyebrow')}
+          title={t('pass.track_title')}
+          action={<div className="flex items-center gap-1.5 text-[10px] font-extrabold">
             <span className="rounded-lg border border-[hsl(150_60%_50%/.45)] bg-[hsl(150_60%_50%/.12)] px-2 py-1 text-[hsl(150_60%_65%)]">{t('pass.free_track')}</span>
             <span className="rounded-lg border border-[hsl(42_82%_58%/.45)] bg-[hsl(42_82%_58%/.12)] px-2 py-1 text-[hsl(42_88%_62%)]">{t('pass.premium_track')}</span>
-          </div>
-        </div>
-        <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
+          </div>}
+        />
           <div className="float-soft pointer-events-none absolute -left-8 -top-8 text-[hsl(42_82%_58%/.1)]"><Trophy size={140} strokeWidth={1} /></div>
         {passQuery.isLoading || !pass ? <Skeleton className="h-44" /> : (
           <div data-testid="pass-tier-track" className="relative -mx-1 overflow-x-auto px-1 pb-2">
@@ -214,7 +225,7 @@ function SeasonPassPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'error
             </div>
           </div>
         )}
-      </section>
+      </Panel>
       {fullOpen && pass && (
         <PassFullView pass={pass} onClose={() => setFullOpen(false)} onClaim={doClaim} pending={claim.isPending} />
       )}
@@ -295,18 +306,17 @@ function DailyRewardPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'erro
     onError: (error) => onFeedback('error', errorText(error)),
   });
   return (
-    <section data-testid="panel-daily-rewards" className="reveal-3 carpet-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)]">
-      <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
+    <Panel testid="panel-daily-rewards" variant="dark" crest khatam className="reveal-3">
       <div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Gift size={110} strokeWidth={1} /></div>
       <div className="relative">
-        <div className="mb-4 flex items-start justify-between">
-          <div>
-            <div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(42_82%_58%)]">{t('home.reward_eyebrow')}</div>
-            <h2 className="font-display text-2xl">{t('home.reward_title')}</h2>
-          </div>
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_82%_58%/.15)] text-[hsl(42_88%_62%)]"><Gift size={21} /></div>
-        </div>
+        <PageHeader
+          size="section"
+          dark
+          className="mb-4"
+          eyebrow={t('home.reward_eyebrow')}
+          title={t('home.reward_title')}
+          action={<div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_82%_58%/.15)] text-[hsl(42_88%_62%)]"><Gift size={21} /></div>}
+        />
         {rewardQuery.isLoading ? <Skeleton className="h-32" /> : (
           <>
             <div className="mb-4 grid grid-cols-7 gap-1.5">
@@ -327,13 +337,13 @@ function DailyRewardPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'erro
                 <div className="mt-1 flex items-center gap-1 text-base font-extrabold"><Coins size={15} className="text-[hsl(42_88%_62%)]" /> {formatNumber(reward?.rewardCoins)} <span className="text-[10px] font-bold text-[hsl(42_45%_93%/.55)]">{t('common.coins')}</span></div>
                 {reward?.nextReward ? <div className="mt-1 text-[10px] text-[hsl(42_45%_93%/.55)]">{t('rewards.tomorrow', { coins: formatNumber(reward.nextReward) })}</div> : null}
               </div>
-              <button data-testid="button-claim-reward" disabled={reward?.claimed || claimReward.isPending} onClick={() => { sfx.play('coin'); claim(); }} className="rounded-xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-4 py-2.5 text-xs font-extrabold text-[hsl(350_55%_12%)] shadow-[0_10px_24px_-10px_hsl(42_80%_50%/.8)] disabled:cursor-not-allowed disabled:opacity-45">{reward?.claimed ? t('home.reward_received') : claimReward.isPending ? t('home.reward_claiming') : t('home.reward_claim')}</button>
+              <PrimaryButton testid="button-claim-reward" disabled={reward?.claimed || claimReward.isPending} onClick={() => { sfx.play('coin'); claim(); }}>{reward?.claimed ? t('home.reward_received') : claimReward.isPending ? t('home.reward_claiming') : t('home.reward_claim')}</PrimaryButton>
             </div>
             <p className="mt-3 text-center text-[10px] text-[hsl(42_45%_93%/.55)]">{t('rewards.earned_hint')}</p>
           </>
         )}
       </div>
-    </section>
+    </Panel>
   );
 }
 
@@ -357,18 +367,17 @@ function MissionsPanel({ kind, onFeedback }: { kind: 'daily' | 'weekly'; onFeedb
     },
   );
   return (
-    <section data-testid={`panel-${kind}-missions`} className="carpet-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)]">
-      <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
+    <Panel testid={`panel-${kind}-missions`} variant="dark" crest khatam>
       <div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]">{kind === 'daily' ? <CalendarDays size={110} strokeWidth={1} /> : <Sparkles size={110} strokeWidth={1} />}</div>
       <div className="relative">
-        <div className="mb-4 flex items-start justify-between">
-          <div>
-            <div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(42_82%_58%)]">{kind === 'daily' ? t('rewards.today_eyebrow') : t('rewards.week_eyebrow')}</div>
-            <h2 className="font-display text-2xl">{kind === 'daily' ? t('rewards.daily_missions') : t('rewards.weekly_missions')}</h2>
-          </div>
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_82%_58%/.15)] text-[hsl(42_88%_62%)]"><CalendarDays size={20} /></div>
-        </div>
+        <PageHeader
+          size="section"
+          dark
+          className="mb-4"
+          eyebrow={kind === 'daily' ? t('rewards.today_eyebrow') : t('rewards.week_eyebrow')}
+          title={kind === 'daily' ? t('rewards.daily_missions') : t('rewards.weekly_missions')}
+          action={<div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_82%_58%/.15)] text-[hsl(42_88%_62%)]"><CalendarDays size={20} /></div>}
+        />
         <div className="space-y-2.5">
           {missionsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-20" />)}
           {missions.map((mission) => (
@@ -383,6 +392,6 @@ function MissionsPanel({ kind, onFeedback }: { kind: 'daily' | 'weekly'; onFeedb
           ))}
         </div>
       </div>
-    </section>
+    </Panel>
   );
 }
