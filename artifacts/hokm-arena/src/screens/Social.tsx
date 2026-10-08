@@ -11,6 +11,13 @@ import { Shell } from '../components/Shell';
 import { errorText, formatNumber } from '../lib/format';
 import { PartnerCard } from '../components/PartnerCard';
 import { ReferralCard } from '../components/ReferralCard';
+import { PageHeader, Panel, PrimaryButton, EmptyBlock } from '@/components/ui-system';
+
+/*
+ * UI-4 panel decision: Social = dark variant. The tab is a full-bleed
+ * carpet-night hub (the carpet-vignette wrapper is the page identity, kept
+ * bespoke like Home's hero); every panel inside is carpet dark.
+ */
 
 
 /** Friends list + add/remove — moved from Profile into the rofagha hub. */
@@ -45,25 +52,26 @@ function FriendsPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'error', 
     },
   );
   return (
-    <section data-testid="panel-friends" className="reveal carpet-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)]">
+    <Panel testid="panel-friends" variant="dark" crest khatam className="reveal">
       <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
       <div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Users size={110} strokeWidth={1} /></div>
       <div className="relative">
-        <div className="mb-4 flex items-start justify-between">
-          <div>
-            <div className="mb-1 text-[10px] font-extrabold tracking-[.18em] text-[hsl(42_82%_58%)]">{t('social.friends_eyebrow')}</div>
-            <h2 className="font-display text-2xl">{t('social.friends_title')}</h2>
-          </div>
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_82%_58%/.15)] text-[hsl(42_88%_62%)]"><UserPlus size={21} /></div>
-        </div>
+        <PageHeader
+          size="section"
+          dark
+          className="mb-4"
+          eyebrow={t('social.friends_eyebrow')}
+          title={t('social.friends_title')}
+          action={<div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_82%_58%/.15)] text-[hsl(42_88%_62%)]"><UserPlus size={21} /></div>}
+        />
         <div className="mb-3 flex gap-2">
           <input data-testid="input-add-friend" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && doAddFriend()} placeholder={t('social.add_placeholder')} className="h-11 flex-1 rounded-xl border border-[hsl(42_45%_93%/.15)] bg-[hsl(351_60%_8%/.6)] px-3 text-sm text-[hsl(42_45%_93%)] outline-none focus:ring-2 focus:ring-[hsl(42_88%_62%)]" />
-          <button data-testid="button-add-friend" onClick={doAddFriend} disabled={addFriend.isPending || !query.trim()} className="flex items-center gap-2 rounded-xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-4 text-xs font-extrabold text-[hsl(350_55%_12%)] disabled:opacity-50"><UserPlus size={15} /> {t('social.add_button')}</button>
+          <PrimaryButton testid="button-add-friend" onClick={doAddFriend} disabled={addFriend.isPending || !query.trim()} className="flex-none"><UserPlus size={15} /> {t('social.add_button')}</PrimaryButton>
         </div>
         <div className="space-y-2">
           {friendsQuery.isLoading && <Skeleton className="h-14" />}
-          {!friendsQuery.isLoading && friends.length === 0 && <div className="rounded-2xl border border-dashed border-[hsl(42_45%_93%/.2)] p-6 text-center text-xs text-[hsl(42_45%_93%/.55)]">{t('social.friends_empty')}</div>}
+          {!friendsQuery.isLoading && friends.length === 0 && <EmptyBlock dark className="p-6 text-xs text-[hsl(42_45%_93%/.55)]">{t('social.friends_empty')}</EmptyBlock>}
           {friends.map((friend) => (
             <div key={friend.playerId} data-testid={`friend-${friend.playerId}`} className="flex items-center gap-3 rounded-2xl border border-[hsl(42_45%_93%/.12)] bg-[hsl(351_60%_8%/.55)] p-3.5">
               <Avatar name={friend.displayName} size="sm" online={friend.online} />
@@ -74,7 +82,7 @@ function FriendsPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'error', 
           ))}
         </div>
       </div>
-    </section>
+    </Panel>
   );
 }
 
@@ -89,17 +97,18 @@ export function Social() {
   return (
     <Shell onFeedback={onFeedback}>
       <div data-testid="social-page" className="carpet-night carpet-vignette relative -mx-5 -mt-7 -mb-24 px-5 pb-24 pt-7 text-[hsl(42_45%_93%)] sm:-mx-8 lg:-mx-10 sm:px-8 lg:px-10">
-        <section data-testid="social-hero" className="reveal relative mb-8 overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-6">
+        <Panel testid="social-hero" variant="dark" crest khatam padding="p-6" className="reveal relative mb-8">
           <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
           <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
           <div className="float-soft pointer-events-none absolute -left-8 -top-10 text-[hsl(42_82%_58%/.1)]"><Users size={150} strokeWidth={1} /></div>
-          <div className="relative flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <div className="mb-1.5 text-[10px] font-extrabold tracking-[.22em] text-[hsl(42_82%_58%)]">{t('social.kicker')}</div>
-              <h1 className="font-display text-4xl text-[hsl(42_88%_62%)]">{t('social.title')}</h1>
-              <p className="mt-2 max-w-md text-sm text-[hsl(42_45%_93%/.65)]">{t('social.subtitle')}</p>
-            </div>
-            <div className="flex gap-2.5">
+          <PageHeader
+            dark
+            className="flex-wrap"
+            eyebrow={t('social.kicker')}
+            title={t('social.title')}
+            titleClassName="text-[hsl(42_88%_62%)]"
+            subtitle={t('social.subtitle')}
+            action={<div className="flex gap-2.5">
               <div className="min-w-16 rounded-2xl border border-[hsl(42_45%_93%/.14)] bg-[hsl(42_45%_93%/.06)] px-4 py-2.5 text-center">
                 <div className="text-lg font-extrabold text-[hsl(42_88%_62%)]">{friendsQuery.isLoading ? '…' : formatNumber(friends.length)}</div>
                 <div className="text-[9px] font-bold text-[hsl(42_45%_93%/.55)]">{t('social.stat_friends')}</div>
@@ -108,9 +117,9 @@ export function Social() {
                 <div className="text-lg font-extrabold text-[hsl(150_60%_65%)]">{friendsQuery.isLoading ? '…' : formatNumber(onlineCount)}</div>
                 <div className="text-[9px] font-bold text-[hsl(150_60%_65%)]">{t('social.stat_online')}</div>
               </div>
-            </div>
-          </div>
-        </section>
+            </div>}
+          />
+        </Panel>
         <FriendsPanel onFeedback={onFeedback} />
         {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
         <div className="reveal-2 mt-7">
@@ -135,6 +144,8 @@ export function Social() {
             </div>
           </>
         )}
+        {/* UI-4: kept bespoke — the rounded-full gold fold toggle is the owner-approved
+            identity pattern (74579a3); PrimaryButton is rounded-xl and reserved for primary CTAs. */}
         <button data-testid="button-social-more" onClick={() => setShowMore(!showMore)} className="reveal-3 mx-auto mt-7 flex items-center gap-2 rounded-full bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-7 py-2.5 text-xs font-extrabold text-[hsl(350_55%_12%)] shadow-[0_10px_24px_-10px_hsl(42_80%_50%/.8)] transition-transform hover:-translate-y-0.5 active:scale-95">
           {showMore ? <ChevronUp size={14} /> : <ChevronDown size={14} />} {showMore ? t('social.less') : t('social.more')}
         </button>
