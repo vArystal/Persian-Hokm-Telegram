@@ -29,6 +29,17 @@ import { Feedback } from '../components/Feedback';
 import { Shell } from '../components/Shell';
 import { EmptyState } from '../components/EmptyState';
 import { QuickMatch } from './Home';
+import { PageHeader, Panel, PrimaryButton, GhostButton } from '@/components/ui-system';
+
+/*
+ * UI-4 panel decision: Rooms = surface variant (data-dense room browser).
+ * RoomRow renders through Panel (surface here, dark on Home via the dark
+ * prop). The compact xs-scale list labels in roomSection() stay bespoke —
+ * they are count chips, not panel headers (PageHeader section is 2xl-scale).
+ * Row-level action buttons (join/ready/start/leave) stay compact theme-token
+ * buttons so gold CTAs don't multiply across dense rows; the screen-level
+ * primary CTA (create room) is PrimaryButton.
+ */
 
 export function RoomRow({ room, onFeedback, dark = false }: { room: any; onFeedback: (kind: 'success' | 'error', message: string) => void; dark?: boolean }) {
   const t = useT();
@@ -68,8 +79,7 @@ export function RoomRow({ room, onFeedback, dark = false }: { room: any; onFeedb
   const meta = dark ? 'text-[hsl(42_45%_93%/.6)]' : 'text-[hsl(var(--muted-foreground))]';
   const ghost = dark ? 'border border-[hsl(42_82%_58%/.35)]' : 'border border-[hsl(var(--border))]';
   return (
-    <div data-testid={`card-room-${room.id}`} className={`flex flex-col gap-3 rounded-2xl border p-3.5 transition-transform hover:-translate-y-0.5 ${dark ? 'carpet-night relative overflow-hidden border-[hsl(42_82%_58%/.25)] text-[hsl(42_45%_93%)]' : 'border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-sm'}`}>
-      {dark && <><div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" /><div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.55)] to-transparent" /></>}
+    <Panel testid={`card-room-${room.id}`} variant={dark ? 'dark' : 'surface'} crest={dark} khatam={dark} padding="p-3.5" className={`flex flex-col gap-3 transition-transform hover:-translate-y-0.5 ${dark ? '' : 'shadow-sm'}`}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${dark ? 'bg-[hsl(42_88%_62%/.12)] text-[hsl(42_88%_62%)]' : 'bg-[hsl(var(--muted))] text-[hsl(var(--accent))]'}`}><Spade size={17} /></div>
@@ -127,7 +137,7 @@ export function RoomRow({ room, onFeedback, dark = false }: { room: any; onFeedb
         </div>
       </div>
       {shareOpen && <PrivateRoomInviteModal roomId={room.id} roomName={room.name} onClose={() => setShareOpen(false)} onFeedback={onFeedback} />}
-    </div>
+    </Panel>
   );
 }
 
@@ -149,30 +159,30 @@ export function PrivateRoomInviteModal({ roomId, roomName, onClose, onFeedback }
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[hsl(var(--sidebar)/.55)] p-5 backdrop-blur-sm">
       <div className="w-full max-w-sm rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 shadow-2xl">
-        <div className="mb-5 flex items-start justify-between">
-          <div>
-            <div className="mb-1 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">INVITE</div>
-            <h2 className="font-display text-2xl">{t('rooms.invite_title')}</h2>
-          </div>
-          <button data-testid="button-close-share" onClick={onClose}><X size={19} /></button>
-        </div>
+        <PageHeader
+          size="section"
+          className="mb-5"
+          eyebrow="INVITE"
+          title={t('rooms.invite_title')}
+          action={<button data-testid="button-close-share" onClick={onClose}><X size={19} /></button>}
+        />
         <p className="mb-4 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">{roomName} · {t('rooms.invite_hint')}</p>
         <div className="mb-3">
           <div className="mb-1.5 text-[10px] font-bold text-[hsl(var(--muted-foreground))]">{t('rooms.room_code')}</div>
           <div data-testid="text-private-room-code" className="mb-2 rounded-xl border border-dashed border-[hsl(var(--primary)/.5)] bg-[hsl(var(--primary)/.07)] px-3 py-2.5 text-center font-mono text-xl font-extrabold tracking-[.25em] text-[hsl(var(--primary))]">{invite?.code ?? '...'}</div>
-          <button data-testid="button-copy-code" onClick={() => invite && copyValue(invite.code, 'code')} className="w-full rounded-xl border border-[hsl(var(--border))] px-3 py-2 text-xs font-bold">{copied === 'code' ? t('rooms.copied') : t('rooms.copy_code')}</button>
+          <GhostButton testid="button-copy-code" onClick={() => invite && copyValue(invite.code, 'code')} className="w-full">{copied === 'code' ? t('rooms.copied') : t('rooms.copy_code')}</GhostButton>
         </div>
         {invite?.link && (
           <div className="mb-3">
             <div className="mb-1.5 text-[10px] font-bold text-[hsl(var(--muted-foreground))]">{t('rooms.invite_link')}</div>
             <div className="mb-2 truncate rounded-xl bg-[hsl(var(--muted)/.6)] px-3 py-2 text-[10px] text-[hsl(var(--muted-foreground))]">{invite.link}</div>
             <div className="grid grid-cols-2 gap-2">
-              <button data-testid="button-copy-link" onClick={() => copyValue(invite.link, 'link')} className="rounded-xl border border-[hsl(var(--border))] px-3 py-2 text-xs font-bold">{copied === 'link' ? t('rooms.copied') : t('rooms.copy_link')}</button>
-              <button data-testid="button-share-telegram" onClick={doShare} className="rounded-xl bg-[hsl(var(--primary))] px-3 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))]">{t('rooms.share_telegram')}</button>
+              <GhostButton testid="button-copy-link" onClick={() => copyValue(invite.link, 'link')}>{copied === 'link' ? t('rooms.copied') : t('rooms.copy_link')}</GhostButton>
+              <PrimaryButton testid="button-share-telegram" onClick={doShare}>{t('rooms.share_telegram')}</PrimaryButton>
             </div>
           </div>
         )}
-        <button data-testid="button-enter-room" onClick={onClose} className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] text-sm font-extrabold text-[hsl(var(--primary-foreground))]"><Play size={16} />{t('rooms.enter_room')}</button>
+        <PrimaryButton testid="button-enter-room" onClick={onClose} className="mt-2 h-11 w-full text-sm"><Play size={16} />{t('rooms.enter_room')}</PrimaryButton>
       </div>
     </div>
   );
@@ -197,13 +207,13 @@ function JoinByCodeModal({ onClose, onFeedback }: { onClose: () => void; onFeedb
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[hsl(var(--sidebar)/.55)] p-5 backdrop-blur-sm">
       <div className="w-full max-w-sm rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 shadow-2xl">
-        <div className="mb-5 flex items-start justify-between">
-          <div>
-            <div className="mb-1 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">ACCESS</div>
-            <h2 className="font-display text-2xl">{t('rooms.join_by_code_title')}</h2>
-          </div>
-          <button data-testid="button-close-join-code" onClick={onClose}><X size={19} /></button>
-        </div>
+        <PageHeader
+          size="section"
+          className="mb-5"
+          eyebrow="ACCESS"
+          title={t('rooms.join_by_code_title')}
+          action={<button data-testid="button-close-join-code" onClick={onClose}><X size={19} /></button>}
+        />
         <p className="mb-4 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">{t('rooms.join_by_code_hint')}</p>
         <input
           data-testid="input-join-code"
@@ -214,9 +224,9 @@ function JoinByCodeModal({ onClose, onFeedback }: { onClose: () => void; onFeedb
           placeholder={t('rooms.code_placeholder')}
           className="mb-4 h-12 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-center font-mono text-lg font-extrabold tracking-[.25em] outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]"
         />
-        <button data-testid="button-join-by-code" disabled={join.isPending || !code.trim()} onClick={submit} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] text-sm font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-45">
+        <PrimaryButton testid="button-join-by-code" disabled={join.isPending || !code.trim()} onClick={submit} className="h-11 w-full text-sm">
           <KeyRound size={16} />{join.isPending ? '...' : t('rooms.join_by_code')}
-        </button>
+        </PrimaryButton>
       </div>
     </div>
   );
@@ -309,17 +319,16 @@ export function Rooms() {
   );
   return (
     <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}>
-      <div className="reveal mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <div className="mb-2 text-[10px] font-extrabold tracking-[.2em] text-[hsl(var(--accent))]">{t('rooms.browser_kicker')}</div>
-          <h1 className="font-display text-4xl">{t('rooms.title')}</h1>
-          <p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">{t('rooms.subtitle')}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button data-testid="button-join-by-code-open" onClick={() => setJoinCodeOpen(true)} className="flex items-center justify-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-3 text-sm font-extrabold text-[hsl(var(--foreground))]"><KeyRound size={16} />{t('rooms.join_by_code')}</button>
-          <button data-testid="button-open-create-room" onClick={() => setOpenCreate(true)} className="flex items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 text-sm font-extrabold text-[hsl(var(--primary-foreground))]"><Plus size={18} /> {t('rooms.create_new')}</button>
-        </div>
-      </div>
+      <PageHeader
+        className="reveal mb-8 flex-col sm:flex-row sm:items-end"
+        eyebrow={t('rooms.browser_kicker')}
+        title={t('rooms.title')}
+        subtitle={t('rooms.subtitle')}
+        action={<div className="flex flex-wrap gap-2">
+          <GhostButton testid="button-join-by-code-open" onClick={() => setJoinCodeOpen(true)}><KeyRound size={16} />{t('rooms.join_by_code')}</GhostButton>
+          <PrimaryButton testid="button-open-create-room" onClick={() => setOpenCreate(true)}><Plus size={18} /> {t('rooms.create_new')}</PrimaryButton>
+        </div>}
+      />
       <div className="mb-6"><QuickMatch onFeedback={(kind, message) => setFeedback({ kind, message })} /></div>
       <div className="mb-6 flex flex-wrap items-center gap-2">
         <div className="relative flex-1 sm:max-w-xs">
@@ -341,13 +350,13 @@ export function Rooms() {
       {openCreate && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-[hsl(var(--sidebar)/.55)] p-5 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-3xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 shadow-2xl">
-            <div className="mb-6 flex items-start justify-between">
-              <div>
-                <div className="mb-1 text-[10px] font-bold tracking-[.18em] text-[hsl(var(--accent))]">{t('rooms.new_table_eyebrow')}</div>
-                <h2 className="font-display text-2xl">{t('rooms.new_table_title')}</h2>
-              </div>
-              <button data-testid="button-close-create-room" onClick={() => setOpenCreate(false)}><X size={19} /></button>
-            </div>
+            <PageHeader
+              size="section"
+              className="mb-6"
+              eyebrow={t('rooms.new_table_eyebrow')}
+              title={t('rooms.new_table_title')}
+              action={<button data-testid="button-close-create-room" onClick={() => setOpenCreate(false)}><X size={19} /></button>}
+            />
             <label className="mb-4 block text-xs font-bold">{t('rooms.name_label')}<input data-testid="input-room-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={t('rooms.name_placeholder')} className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" /></label>
             <div className="mb-4 grid grid-cols-2 gap-3">
               <label className="text-xs font-bold">{t('rooms.mode_label')}<select data-testid="select-room-mode" value={mode} onChange={(event) => setMode(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm"><option value="classic">{t('room.mode_classic')}</option><option value="quick">{t('rooms.mode_quick')}</option><option value="shelem">{t('room.mode_shelem')}</option></select></label>
@@ -366,7 +375,7 @@ export function Rooms() {
             </div>
             <label className="mb-4 block text-xs font-bold">{t('rooms.description_label')}<input data-testid="input-room-description" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={120} placeholder={t('rooms.description_placeholder')} className="mt-2 h-11 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-sm font-normal outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]" /></label>
             {mode === 'shelem' && <div data-testid="section-shelem-rules" className="mb-4 rounded-xl border border-[hsl(var(--accent)/.35)] bg-[hsl(var(--accent)/.07)] p-3.5"><div className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold text-[hsl(var(--accent))]"><Sparkles size={13} />{t('shelem.rules_title')}</div><ul className="space-y-1.5 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">{[t('shelem.rules_bid'), t('shelem.rules_beat'), t('shelem.rules_hakem'), t('shelem.rules_contract')].map((line) => <li key={line} className="flex gap-2"><span className="text-[hsl(var(--accent))]">•</span><span>{line}</span></li>)}</ul></div>}
-            <button data-testid="button-submit-create-room" disabled={create.isPending} onClick={createRoom} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] text-sm font-extrabold text-[hsl(var(--primary-foreground))]">{create.isPending ? t('rooms.creating') : <><Plus size={17} /> {t('rooms.create_room')}</>}</button>
+            <PrimaryButton testid="button-submit-create-room" disabled={create.isPending} onClick={createRoom} className="mt-3 h-11 w-full text-sm">{create.isPending ? t('rooms.creating') : <><Plus size={17} /> {t('rooms.create_room')}</>}</PrimaryButton>
           </div>
         </div>
       )}
