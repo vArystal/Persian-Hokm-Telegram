@@ -24,7 +24,7 @@ REPO = "/app/conversations/6aa26dcb5d5b4135ae6b636e/hokm-project/Persian-Hokm-Te
 HOKM = f"{REPO}/artifacts/api-server/src/routes/hokm.ts"
 SHARED = f"{REPO}/artifacts/api-server/src/routes/hokm/shared.ts"
 GROUP = sys.argv[1]
-PATHS = set(sys.argv[2:])
+PATHS = list(sys.argv[2:])
 assert PATHS, "no paths given"
 
 
@@ -108,18 +108,21 @@ if cur:
     segments.append(cur)
 
 
-def seg_path(seg):
+def seg_route(seg):
     # NOTE: match on RAW lines — the lexer strips quote characters, so
-    # stripped[] has no path strings left.
+    # stripped[] has no path strings left. Returns (METHOD, path).
     text = lines[seg["start"]]
-    m = re.match(r'router\.(?:get|post|put|patch|delete)\(\s*"([^"]+)"', text)
+    m = re.match(r'router\.(get|post|put|patch|delete)\(\s*"([^"]+)"', text)
     if m:
-        return m.group(1)
+        return (m.group(1).upper(), m.group(2))
+    mm = re.match(r"router\.(get|post|put|patch|delete)\(", text)
+    method = mm.group(1).upper() if mm else None
     for l in seg["lines"][:6]:
         m = re.match(r'\s*"([^"]+)"', lines[l])
-        if m:
-            return m.group(1)
-    return None
+        if m and not m.group(1).startswith("router."):
+            if "/" in m.group(1) or ":" in m.group(1):
+                return (method, m.group(1))
+    return (method, None)
 
 
 # attach leading comment groups
@@ -135,15 +138,37 @@ for seg in segments:
         else:
             break
 
+# CLI args are "METHOD path" pairs (e.g. "get /rooms"); bare arg = any method.
+wanted = defaultdict(set)
+for arg in PATHS:
+    parts = arg.split(" ", 1)
+    if len(parts) == 2 and parts[0].lower() in ("get", "post", "put", "patch", "delete"):
+        wanted[parts[1]].add(parts[0].upper())
+    else:
+        wanted[arg] = {"ANY"}
+
 found = {}
 for seg in segments:
-    p = seg_path(seg)
-    if p in PATHS:
-        assert p not in found, f"duplicate path {p}"
-        found[p] = seg
+    method, p = seg_route(seg)
+    if p in wanted and (wanted[p] == {"ANY"} or method in wanted[p]):
+        key = (method, p)
+        assert key not in found, f"duplicate {key}"
+        found[key] = seg
 
-missing = PATHS - set(found)
-assert not missing, f"paths not found in hokm.ts: {missing}"
+if GROUP == "list":
+    for seg in segments:
+        m, p = seg_route(seg)
+        print(f"{m or '?':6s} {p}")
+    print(len(segments), "routes")
+    sys.exit(0)
+
+missing = []
+for p, methods in wanted.items():
+    for meth in (methods if methods != {"ANY"} else {"ANY"}):
+        if (meth, p) not in found and (meth if meth != "ANY" else None, p) not in found:
+            if not any(k[1] == p for k in found):
+                missing.append((meth, p))
+assert not missing, f"routes not found in hokm.ts: {missing}"
 
 # --- shared exports + external import map from hokm.ts ---
 shared_src = open(SHARED).read()
@@ -232,5 +257,5 @@ text = text.replace(
     '} from "./hokm/shared";\nimport { ' + fn_name + ' } from "./hokm/' + GROUP + '";', 1)
 open(HOKM, "w").write(text)
 print(f"{GROUP}: moved {len(found)} routes, {len(body_lines)} lines; module {fn_name}")
-for p in sorted(found):
-    print("  ", p)
+for k in sorted(found):
+    print("  ", k[0], k[1])
