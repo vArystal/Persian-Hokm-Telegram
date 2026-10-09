@@ -28,6 +28,7 @@ import {
   saveNotification,
   type MatchRecordSnapshot,
 } from "./persistence";
+import { HydratedMap } from "./hydrated-map";
 
 export type { MatchRecordSnapshot };
 
@@ -234,16 +235,16 @@ if (new Set(ACHIEVEMENTS.map((def) => def.id)).size !== ACHIEVEMENTS.length) {
   throw new Error(`duplicate achievement ids: ${dupes.join(", ")}`);
 }
 
-const unlockedCache = new Map<string, Map<string, string>>();
+const unlockedCache = new HydratedMap<Map<string, string>>();
 
 async function achievementCache(playerId: string): Promise<Map<string, string>> {
-  let cache = unlockedCache.get(playerId);
-  if (cache) return cache;
-  cache = new Map();
-  const persisted = await listAchievements(playerId);
-  for (const row of persisted) cache.set(row.achievementId, row.unlockedAt);
-  unlockedCache.set(playerId, cache);
-  return cache;
+  const cache = await unlockedCache.getOrHydrate(playerId, async () => {
+    const hydrated = new Map<string, string>();
+    const persisted = await listAchievements(playerId);
+    for (const row of persisted) hydrated.set(row.achievementId, row.unlockedAt);
+    return hydrated;
+  });
+  return cache ?? new Map();
 }
 
 export async function achievementsFor(player: Player): Promise<Array<AchievementDef & { unlocked: boolean; unlockedAt: string | null; progress: number }>> {

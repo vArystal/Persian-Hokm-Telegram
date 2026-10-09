@@ -23,6 +23,7 @@ import {
   type TournamentEntrySnapshot,
   type TransactionSnapshot,
 } from "./persistence";
+import { HydratedMap } from "./hydrated-map";
 import { notify } from "./progression";
 import { festivalCalendar, festivalsForYear } from "./iran-calendar";
 
@@ -30,8 +31,7 @@ import { festivalCalendar, festivalsForYear } from "./iran-calendar";
 // Transaction ledger
 // ---------------------------------------------------------------------------
 
-const ledgerCache = new Map<string, TransactionSnapshot[]>();
-const ledgerHydrated = new Set<string>();
+const ledgerCache = new HydratedMap<TransactionSnapshot[]>();
 
 /** Record a coin/gem delta and keep the newest 100 entries per player. */
 export async function recordTransaction(
@@ -58,17 +58,14 @@ export async function recordTransaction(
 
 /** Newest-first ledger for a player (memory first, DB hydration fallback). */
 export async function transactionsFor(playerId: string): Promise<TransactionSnapshot[]> {
-  if (!ledgerHydrated.has(playerId)) {
+  const merged = await ledgerCache.getOrHydrate(playerId, async (_key, current) => {
     const persisted = await listTransactions(playerId, 100);
     const seen = new Set<string>();
-    const merged = [...(ledgerCache.get(playerId) ?? []), ...persisted].filter(
+    return [...(current ?? []), ...persisted].filter(
       (entry) => (seen.has(entry.id) ? false : (seen.add(entry.id), true)),
     );
-    merged.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-    ledgerCache.set(playerId, merged);
-    ledgerHydrated.add(playerId);
-  }
-  return ledgerCache.get(playerId) ?? [];
+  });
+  return merged ?? [];
 }
 
 // ---------------------------------------------------------------------------
@@ -159,7 +156,7 @@ type TournamentState = {
   entries: Map<string, number>; // playerId -> points
 };
 
-const tournamentCache = new Map<string, TournamentState>();
+const tournamentCache = new HydratedMap<TournamentState>();
 let tournamentHydratedSeason: string | null = null;
 
 export type TournamentView = {
@@ -401,7 +398,7 @@ export const REFERRAL_MILESTONES: Array<{ count: number; bonusCoins: number }> =
 
 type ReferralRow = { id: string; referrerId: string; inviteeId: string; createdAt: string };
 
-const referralsCache = new Map<string, ReferralRow>(); // inviteeId -> row
+const referralsCache = new HydratedMap<ReferralRow>(); // inviteeId -> row
 const inFlightReferrals = new Set<string>(); // inviteeId -> redemption in progress
 
 export type ReferralView = {

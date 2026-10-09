@@ -14,6 +14,7 @@ import {
   saveClanMember,
   type ClanSnapshot,
 } from "./persistence";
+import { HydratedMap } from "./hydrated-map";
 
 export type ClanEntry = {
   id: string;
@@ -40,16 +41,18 @@ export type ClanView = ClanEntry & {
 
 type ClanRecord = ClanSnapshot & { points: number };
 
-const clanCache = new Map<string, ClanRecord>();
-const memberCache = new Map<string, string>(); // playerId -> clanId
-let hydrated = false;
+const clanCache = new HydratedMap<ClanRecord>();
+const memberCache = new HydratedMap<string>(); // playerId -> clanId
 
 async function ensureHydrated(): Promise<void> {
-  if (hydrated) return;
-  hydrated = true;
-  const [persistedClans, persistedMembers] = await Promise.all([listPersistedClans(), listClanMembers()]);
-  for (const clan of persistedClans) clanCache.set(clan.id, { ...clan, points: 0 });
-  for (const member of persistedMembers) memberCache.set(member.playerId, member.clanId);
+  await Promise.all([
+    clanCache.hydrateAll(async () =>
+      (await listPersistedClans()).map((clan): [string, ClanRecord] => [clan.id, { ...clan, points: 0 }]),
+    ),
+    memberCache.hydrateAll(async () =>
+      (await listClanMembers()).map((member): [string, string] => [member.playerId, member.clanId]),
+    ),
+  ]);
 }
 
 export function clanIdFor(playerId: string): string | null {
