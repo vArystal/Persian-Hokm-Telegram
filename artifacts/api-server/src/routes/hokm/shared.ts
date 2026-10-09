@@ -1071,16 +1071,10 @@ export function initBotMaintenance() {
 /** Ladder payout settlement throttle — the ledger makes re-runs harmless. */
 export let lastLadderPayoutCheck = 0;
 
-export async function botMaintenanceTick() {
-  const now = Date.now();
-  // Weekly/monthly Top-5 ladder payouts fire once per period rollover
-  // (spec §3) — checked at most every 5 minutes, idempotent via ledger.
-  if (now - lastLadderPayoutCheck > 5 * 60_000) {
-    lastLadderPayoutCheck = now;
-    void settleLadderPayouts().catch((error) => {
-      logger.warn({ err: error }, "Ladder payout sweep failed");
-    });
-  }
+
+
+/** Sweep task 1: propose bot fill for stale, still-unfilled rooms. */
+export async function proposeBotFillForStaleRooms(now: number): Promise<void> {
   // (1) propose bot fill for stale, still-unfilled rooms
   for (const room of rooms) {
     if (room.status !== "در انتظار" && room.status !== "آماده‌ی شروع") continue;
@@ -1098,7 +1092,11 @@ export async function botMaintenanceTick() {
     room.botFill = { proposedAt: new Date().toISOString(), votes: {} };
     await persistRoom(room);
     broadcastRoom(room.id, () => roomSnapshot(room));
-  }
+}
+}
+
+/** Sweep task 2: reconnect grace on unranked matches — hold + auto-play, then bot-replace. */
+export async function sweepReconnectGrace(now: number): Promise<void> {
   // (2) reconnect grace on unranked matches: hold + auto-play, then replace
   for (const match of allMatches()) {
     if (match.ranked === 1 || match.status === "پایان بازی") continue;
@@ -1133,7 +1131,11 @@ export async function botMaintenanceTick() {
         }
       }
     }
-  }
+}
+}
+
+/** Sweep task 3: collect finished rooms nobody is watching anymore. */
+export async function collectFinishedRooms(): Promise<void> {
   // (3) collect finished rooms nobody is watching anymore, so the lobby
   // never fills with dead "پایان بازی" husks nobody can rejoin
   for (const room of [...rooms]) {
@@ -1145,7 +1147,11 @@ export async function botMaintenanceTick() {
     clearMatchedRoom(room.id); // REM-011
     await deleteRoom(room.id);
     logger.info({ roomId: room.id, name: room.name }, "Collected finished room nobody is watching");
-  }
+}
+}
+
+/** Sweep task 4: friends-room lifecycle — host handover, inactivity expiry, finished hard close (spec §22). */
+export async function sweepFriendsRoomLifecycle(now: number): Promise<void> {
   // (4) friends-room lifecycle (2026-09-21 rewrite): host-disconnect
   // handover, waiting/empty inactivity expiry, and the finished-room hard
   // close. Configurable via ROOM_* env; same sweep process, no duplicate
@@ -1202,7 +1208,23 @@ export async function botMaintenanceTick() {
     if (now - new Date(room.lastActivityAt).getTime() >= ROOM_WAITING_EXPIRY_MS) {
       await closeAndRemoveRoom(room, "INACTIVITY_TIMEOUT");
     }
+}
+}
+
+export async function botMaintenanceTick() {
+  const now = Date.now();
+  // Weekly/monthly Top-5 ladder payouts fire once per period rollover
+  // (spec §3) — checked at most every 5 minutes, idempotent via ledger.
+  if (now - lastLadderPayoutCheck > 5 * 60_000) {
+    lastLadderPayoutCheck = now;
+    void settleLadderPayouts().catch((error) => {
+      logger.warn({ err: error }, "Ladder payout sweep failed");
+    });
   }
+  await proposeBotFillForStaleRooms(now);
+  await sweepReconnectGrace(now);
+  await collectFinishedRooms();
+  await sweepFriendsRoomLifecycle(now);
 }
 
 // REM-006 (API-005/REL-003): every SSE /events route shares one dedicated
