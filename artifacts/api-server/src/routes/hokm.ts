@@ -84,6 +84,7 @@ import {
   tryQuickMatch,
   withinChatRate,
 } from "./hokm/shared";
+import { registerAdminRoutes } from "./hokm/admin";
 import { registerGdprRoutes } from "./hokm/gdpr";
 
 // Re-export: index.ts hydrates persisted state through this module.
@@ -1418,21 +1419,7 @@ router.use(
     message: "درخواست‌های مدیریتی زیاد سریع است؛ کمی صبر کنید.",
   }),
 );
-
-// --- Admin gift/support grants (Phase 24) --------------------------------------
-
-router.post("/admin/players/:playerId/vip-grant", requireAuth, requireAdmin, async (req, res) => {
-  const params = GrantVipParams.parse(req.params);
-  const body = GrantVipBody.parse(req.body);
-  const target = await playerStore.get(params.playerId);
-  if (!target) {
-    res.status(404).json({ error: "Player not found" });
-    return;
-  }
-  const vipUntil = await grantVip(target, body.days);
-  await playerStore.persist(target);
-  res.json(GrantVipResponse.parse({ vipActive: isVipActive(target), vipUntil }));
-});
+registerAdminRoutes(router);
 
 router.post(
   "/admin/players/:playerId/pass-premium-grant",
@@ -1820,32 +1807,6 @@ router.post("/purchases/my/:requestCode/cancel", requireAuth, async (req, res) =
     return;
   }
   res.json(CancelMyPurchaseRequestResponse.parse({ ok: result.ok, message: result.message }));
-});
-
-// Admin web-app views / transitions (same state machine the bot commands use).
-// --- REM-002 test hook: simulate a dead database (TEST-004) ------------------
-// Admin-gated. When enabled, saveProfile/saveMatch throw BEFORE touching
-// Postgres, so the smoke suite can prove a failed write is visible (503,
-// Persian) instead of silently swallowed. Never enabled in production.
-router.post("/admin/test-tools/db-failure", requireAuth, requireAdmin, async (req, res) => {
-  const body = (req.body ?? {}) as { enabled?: boolean };
-  const enabled = Boolean(body.enabled);
-  setDbFailureInjection(enabled);
-  res.json({ ok: true, dbFailureInjection: isDbFailureInjectionEnabled() });
-});
-
-// --- REM-004 test hook: fail the GDPR delete mid-transaction (TEST-008) ------
-// Admin-gated. Arms a table key at which the deletion loop throws inside the
-// open transaction (earlier tables already deleted), so the smoke suite can
-// prove the ROLLBACK leaves the account fully intact. Never enabled in prod.
-router.post("/admin/test-tools/gdpr-delete-injection", requireAuth, requireAdmin, async (req, res) => {
-  const body = (req.body ?? {}) as { table?: string | null };
-  setGdprDeleteFailureInjection(typeof body.table === "string" ? body.table : null);
-  res.json({ ok: true, injectAt: isGdprDeleteFailureInjection() });
-});
-
-router.get("/admin/purchase-requests", requireAuth, requireAdmin, async (_req, res) => {
-  res.json(ListAllPurchaseRequestsResponse.parse(await listPurchaseRequestsAdmin()));
 });
 
 router.post(
@@ -2659,122 +2620,6 @@ router.post("/reports", requireAuth, rateLimit({ name: "reports.create", message
   if (abuseReportsStore.length > 500) abuseReportsStore.length = 500;
   await saveReport(entry);
   res.json(ReportAbuseResponse.parse(entry));
-});
-
-// Phase 25: retention/funnel counters computed from existing persistence data.
-/** Why recent Telegram initData validations failed (latest first) — admin only. */
-router.get("/admin/telegram-auth-diagnostics", requireAuth, requireAdmin, async (_req, res) => {
-  res.json({ failures: recentTelegramValidationFailures() });
-});
-
-router.get("/admin/analytics", requireAuth, requireAdmin, async (_req, res) => {
-  const pool = persistencePool();
-  if (!pool) {
-    res.status(503).json({ error: "این سرویس نیازمند پایگاه داده است." });
-    return;
-  }
-  res.json(GetAdminAnalyticsResponse.parse(await computeAdminAnalytics(pool)));
-});
-
-router.get("/admin/reports", requireAuth, requireAdmin, async (_req, res) => {
-  res.json(ListAbuseReportsResponse.parse(abuseReportsStore.slice(0, 100)));
-});
-
-router.post("/admin/reports/:reportId/resolve", requireAuth, requireAdmin, async (req, res) => {
-  const request = req as AuthedRequest;
-  const reportId = String(req.params["reportId"] ?? "");
-  const body = ResolveAbuseReportBody.parse(req.body);
-  const entry = abuseReportsStore.find((item) => item.id === reportId);
-  if (!entry) {
-    res.status(404).json({ error: "گزارش پیدا نشد." });
-    return;
-  }
-  entry.status = "resolved";
-  entry.resolution = body.resolution;
-  entry.resolvedBy = request.player!.id;
-  entry.resolvedAt = new Date().toISOString();
-  await updateReport(entry);
-  await audit(request.player!.id, "report.resolve", "report", entry.id, { resolution: body.resolution });
-  res.json(ResolveAbuseReportResponse.parse(entry));
-});
-
-router.post("/admin/rooms/:roomId/close", requireAuth, requireAdmin, async (req, res) => {
-  const request = req as AuthedRequest;
-  const parsed = CloseRoomAsAdminParams.parse(req.params);
-  const room = rooms.find((item) => item.id === parsed.roomId);
-  if (!room) {
-    res.status(404).json({ error: "میز پیدا نشد." });
-    return;
-  }
-  const memberIds = room.members.map((member) => member.playerId);
-  removeMatch(room.id);
-  cancelAllTimers(room.id);
-  removeRoomById(room.id);
-  clearMatchedRoom(room.id); // REM-011
-  await deleteRoom(room.id);
-  for (const memberId of memberIds) {
-    await notify(memberId, "room.closed", `میز «${room.name}» توسط مدیریت بسته شد`, "در صورت مشکل، با پشتیبانی تماس بگیرید.");
-  }
-  await audit(request.player!.id, "room.close", "room", room.id, { code: room.code, name: room.name });
-  res.json({ closed: true });
-});
-
-router.post("/admin/players/:playerId/ban", requireAuth, requireAdmin, async (req, res) => {
-  const request = req as AuthedRequest;
-  const parsed = BanPlayerParams.parse(req.params);
-  const body = BanPlayerBody.parse(req.body ?? {});
-  const player = await playerStore.setBanned(parsed.playerId, true);
-  if (!player) {
-    res.status(404).json({ error: "بازیکن پیدا نشد." });
-    return;
-  }
-  await notify(player.id, "account.banned", "حساب شما مسدود شد", body.reason ?? "");
-  await audit(request.player!.id, "player.ban", "player", player.id, { reason: body.reason ?? "" });
-  res.json({ banned: true });
-});
-
-router.post("/admin/players/:playerId/unban", requireAuth, requireAdmin, async (req, res) => {
-  const request = req as AuthedRequest;
-  const parsed = UnbanPlayerParams.parse(req.params);
-  const player = await playerStore.setBanned(parsed.playerId, false);
-  if (!player) {
-    res.status(404).json({ error: "بازیکن پیدا نشد." });
-    return;
-  }
-  await notify(player.id, "account.unbanned", "حساب شما بازگردانده شد", "خوش آمدی!");
-  await audit(request.player!.id, "player.unban", "player", player.id);
-  res.json({ banned: false });
-});
-
-router.post("/admin/players/:playerId/grant", requireAuth, requireAdmin, async (req, res) => {
-  const request = req as AuthedRequest;
-  const parsed = GrantCurrencyParams.parse(req.params);
-  const body = GrantCurrencyBody.parse(req.body ?? {});
-  let player: Player;
-  try {
-    player = await playerStore.touch(parsed.playerId);
-  } catch {
-    res.status(404).json({ error: "بازیکن پیدا نشد." });
-    return;
-  }
-  const coins = body.coins ?? 0;
-  const gems = body.gems ?? 0;
-  if (coins > 0) {
-    player.coins += coins;
-    await recordTransaction(player, "coins", coins, body.reason ?? "هدیه مدیریت");
-  }
-  if (gems > 0) {
-    player.gems += gems;
-    await recordTransaction(player, "gems", gems, body.reason ?? "هدیه مدیریت");
-  }
-  await playerStore.persist(player);
-  await notify(player.id, "admin.grant", "هدیه‌ای از طرف مدیریت دریافت کردی", `${coins} سکه و ${gems} الماس.`);
-  await audit(request.player!.id, "player.grant", "player", player.id, { coins, gems, reason: body.reason ?? "" });
-  res.json(GrantCurrencyResponse.parse({ coins: player.coins, gems: player.gems }));
-});
-
-router.get("/admin/audit", requireAuth, requireAdmin, async (_req, res) => {
-  res.json(ListAuditLogsResponse.parse(auditTrail.slice(0, 100)));
 });
 
 router.get("/health/stats", (_req, res) => {
