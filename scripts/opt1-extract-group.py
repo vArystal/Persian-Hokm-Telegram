@@ -35,6 +35,7 @@ def analyze(lines):
         stripped = []
         i = 0
         state = "code"
+        interp_depth = 0
         while i < len(line):
             c = line[i]
             nxt = line[i + 1] if i + 1 < len(line) else ""
@@ -67,14 +68,42 @@ def analyze(lines):
                 stripped.append(c)
                 i += 1
                 continue
+            if state == "bt":
+                # keep ${...} interpolation bodies so identifiers inside
+                # template literals count as used imports; literal text is
+                # dropped (it must not affect the depth counters)
+                if c == "$" and nxt == "{":
+                    state = "interp"
+                    interp_depth = 0
+                    stripped.append("${")
+                    i += 2
+                    continue
+                if c == "`":
+                    state = "code"
+                i += 1
+                continue
+            if state == "interp":
+                if c == "{":
+                    interp_depth += 1
+                elif c == "}":
+                    if interp_depth == 0:
+                        stripped.append(c)
+                        state = "bt"
+                        i += 1
+                        continue
+                    interp_depth -= 1
+                elif c == "`":
+                    # interpolation cannot span a closing backtick; safety
+                    state = "code"
+                stripped.append(c)
+                i += 1
+                continue
             if c == "\\":
                 i += 2
                 continue
             if state == "dq" and c == '"':
                 state = "code"
             if state == "sq" and c == "'":
-                state = "code"
-            if state == "bt" and c == "`":
                 state = "code"
             i += 1
         out.append("".join(stripped))
