@@ -51,3 +51,4 @@ Thumbs.db
 # local test artifacts
 backups/
 *.zip
+.route-registry/
