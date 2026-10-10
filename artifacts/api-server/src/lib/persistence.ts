@@ -2320,3 +2320,76 @@ export async function sweepOrphanAbuseReports(liveRoomIds: Set<string>): Promise
     return removed;
   }
 }
+
+// ---------------------------------------------------------------------------
+// OPT-4 (PERF-002): batched achievement-metrics inputs.
+//
+// currentMetrics used to run listInventory + listFriendIds +
+// countReferralsByReferrer + listPassClaims for EVERY player at EVERY
+// hand/match settlement — up to 4 queries × 4 seats = 16 round-trips per
+// settled hand. loadAchievementMetricsInputs loads all four counts for all
+// seats of a settlement in ONE round-trip with a single UNION ALL over
+// player_id = ANY($1). (A 4-parallel-drizzle-query variant was benchmarked
+// against this in scripts/test-opt4-batch-metrics.mjs: at P3 scale — a
+// 4-seat settlement — the UNION wins on latency and uses one pooled
+// connection instead of four; numbers in the test output.)
+//
+// Error semantics: settlements need trustworthy counts — listInventory
+// already threw on DB failure, so the combined query throws too. The old
+// friend/referral/pass-claim error-swallowing was only reachable when the
+// inventory query had already failed (which threw anyway), so net
+// settlement semantics are unchanged.
+// ---------------------------------------------------------------------------
+export type AchievementMetricsInputs = {
+  inventoryCount: number;
+  friendCount: number;
+  referralCount: number;
+  passClaimCount: number;
+};
+
+const METRICS_BATCH_SQL = `/* opt4-metrics-batch */
+  SELECT x.player_id AS "playerId", x.kind, COUNT(*)::int AS n FROM (
+    SELECT player_id, 'inv' AS kind FROM shop_inventory WHERE player_id = ANY($1)
+    UNION ALL
+    SELECT referrer_id, 'ref' FROM referrals WHERE referrer_id = ANY($1)
+    UNION ALL
+    SELECT player_id, 'friend' FROM player_friends WHERE player_id = ANY($1)
+    UNION ALL
+    SELECT player_id, 'pass' FROM season_pass_claims WHERE player_id = ANY($1) AND season_id = $2
+  ) x
+  GROUP BY x.player_id, x.kind`;
+
+/** One round-trip for the four achievement-metric counts of every seat of a
+ *  settlement. Ids absent from all four tables still get a zeroed entry, so
+ *  callers can rely on `map.get(id)` being defined for every requested id. */
+export async function loadAchievementMetricsInputs(
+  playerIds: string[],
+  seasonId: string,
+): Promise<Map<string, AchievementMetricsInputs>> {
+  const byId = new Map<string, AchievementMetricsInputs>();
+  if (!database) return byId;
+  const ids = [...new Set(playerIds.filter((id) => typeof id === "string" && id.length > 0))];
+  if (ids.length === 0) return byId;
+  for (const id of ids) {
+    byId.set(id, { inventoryCount: 0, friendCount: 0, referralCount: 0, passClaimCount: 0 });
+  }
+  try {
+    const result = await database.pool.query<{
+      playerId: string;
+      kind: "inv" | "ref" | "friend" | "pass";
+      n: number;
+    }>(METRICS_BATCH_SQL, [ids, seasonId]);
+    for (const row of result.rows) {
+      const entry = byId.get(row.playerId);
+      if (!entry) continue;
+      if (row.kind === "inv") entry.inventoryCount = row.n;
+      else if (row.kind === "ref") entry.referralCount = row.n;
+      else if (row.kind === "friend") entry.friendCount = row.n;
+      else entry.passClaimCount = row.n;
+    }
+    return byId;
+  } catch (error) {
+    logger.warn({ err: error }, "Achievement metrics batch load failed");
+    throw error;
+  }
+}

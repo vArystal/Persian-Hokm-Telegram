@@ -52,3 +52,4 @@ Thumbs.db
 backups/
 *.zip
 .route-registry/
+.opt4-probe/

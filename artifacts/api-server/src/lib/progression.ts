@@ -27,6 +27,8 @@ import {
   saveMissionProgress,
   saveNotification,
   loadMatchPlayLog,
+  loadAchievementMetricsInputs,
+  type AchievementMetricsInputs,
   type MatchRecordSnapshot,
   type ReplayPlaySnapshot,
 } from "./persistence";
@@ -304,10 +306,18 @@ export function isNowruzWeek(now = tehranNow()): boolean {
 async function currentMetrics(
   player: Player,
   flags: { matchWon?: boolean; quickJoined?: boolean; inventoryCount?: number } = {},
+  preloaded?: AchievementMetricsInputs,
 ): Promise<Record<string, number>> {
-  const inventory = await listInventory(player.id);
-  const owned = flags.inventoryCount ?? inventory.length;
-  const friendIds = await listFriendIds(player.id);
+  // OPT-4 (PERF-002): settlement paths (settleHand/settleMatch) pass counts
+  // pre-loaded for all seats in one batched round-trip; every other caller
+  // still loads the same four counts per player here. The values are
+  // identical either way (verified in scripts/test-opt4-batch-metrics.mjs).
+  const owned =
+    flags.inventoryCount ?? preloaded?.inventoryCount ?? (await listInventory(player.id)).length;
+  const friendCount = preloaded?.friendCount ?? (await listFriendIds(player.id)).length;
+  const referralCount = preloaded?.referralCount ?? (await countReferralsByReferrer(player.id));
+  const passClaimCount =
+    preloaded?.passClaimCount ?? (await listPassClaims(player.id, currentSeason().id)).length;
   const partnerWins = Object.values(player.partnerHandWins ?? {});
   const clock = tehranNow();
   return {
@@ -329,7 +339,7 @@ async function currentMetrics(
     kootLosses: player.kootLosses ?? 0,
     chatMessages: player.chatMessages ?? 0,
     quickJoins: player.quickJoins ?? 0,
-    friends: friendIds.length,
+    friends: friendCount,
     nightHands: player.nightHands ?? 0,
     morningHands: player.morningHands ?? 0,
     roomsCreated: player.roomsCreated ?? 0,
@@ -354,8 +364,8 @@ async function currentMetrics(
     trumpWinKhesht: player.trumpHandWins?.["خشت"] ?? 0,
     trumpWinPik: player.trumpHandWins?.["پیک"] ?? 0,
     trumpWinGishniz: player.trumpHandWins?.["گشنیز"] ?? 0,
-    referrals: await countReferralsByReferrer(player.id),
-    passClaims: (await listPassClaims(player.id, currentSeason().id)).length,
+    referrals: referralCount,
+    passClaims: passClaimCount,
     seasonalSpring: clock.month >= 3 && clock.month <= 5 ? 1 : 0,
     seasonalSummer: clock.month >= 6 && clock.month <= 8 ? 1 : 0,
     seasonalAutumn: clock.month >= 9 && clock.month <= 11 ? 1 : 0,
@@ -363,13 +373,19 @@ async function currentMetrics(
   };
 }
 
-/** Unlock every achievement the player now qualifies for; returns newly unlocked defs. */
+/**
+ * Unlock every achievement the player now qualifies for; returns newly
+ * unlocked defs. `preloaded` (OPT-4/PERF-002) carries the four DB counts
+ * batch-loaded for a whole settlement in one round-trip; without it the
+ * per-player fallback path loads them individually (non-settlement callers).
+ */
 export async function evaluateAchievements(
   player: Player,
   flags: { matchWon?: boolean; quickJoined?: boolean } = {},
+  preloaded?: AchievementMetricsInputs,
 ): Promise<AchievementDef[]> {
   const cache = await achievementCache(player.id);
-  const metrics = await currentMetrics(player, flags);
+  const metrics = await currentMetrics(player, flags, preloaded);
   const newly: AchievementDef[] = [];
   for (const def of ACHIEVEMENTS) {
     if (cache.has(def.id)) continue;

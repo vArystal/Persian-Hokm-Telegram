@@ -42,6 +42,7 @@ import {
   sweepOrphanMatchRecords,
   sweepOrphanClanMembers,
   sweepOrphanAbuseReports,
+  loadAchievementMetricsInputs,
 } from "../../lib/persistence";
 import { respondWithCaughtError, isPersistenceWriteError } from "../../lib/persistence-error";
 import { computeAdminAnalytics } from "../../lib/analytics";
@@ -1341,6 +1342,14 @@ export async function settleHand(match: MatchState) {
   const loserTeam = winnerTeam === "blue" ? "red" : "blue";
   const perfectHand = match.teamScores[loserTeam] === 0;
   const clock = tehranNow();
+  // OPT-4 (PERF-002): one batched round-trip for every seat's achievement
+  // metric counts — was 4 DB queries per human per hand inside
+  // currentMetrics. The credit-id list mirrors the loop below (bots are
+  // filtered in-loop; extra ids in the batch are inert).
+  const metricInputs = await loadAchievementMetricsInputs(
+    match.players.map((seat) => seat.handStartPlayerId ?? seat.playerId),
+    currentSeason().id,
+  );
   for (const seat of match.players) {
     // Bot replacement swaps seat.playerId mid-hand; per-hand credit goes to
     // the human who occupied the seat when the hand was dealt. (The
@@ -1392,7 +1401,7 @@ export async function settleHand(match: MatchState) {
     }
     // Phase 24: season-pass points for every settled hand.
     await awardPassPoints(player, PASS_POINTS_PER_HAND);
-    await evaluateAchievements(player);
+    await evaluateAchievements(player, {}, metricInputs.get(player.id));
   }
   pushActivity(
     `دست ${match.handNumber} از بازی «${match.roomName}» به تیم ${winnerTeam === "blue" ? "آبی" : "قرمز"} رسید`,
@@ -1413,6 +1422,12 @@ export async function settleMatch(match: MatchState) {
   // per seat (plus one per Elo opponent inside the ranked branch): a DB
   // N+1 on every settled match.
   const playersById = await playerStore.getMany(match.players.map((seat) => seat.playerId));
+  // OPT-4 (PERF-002): one batched round-trip for every seat's achievement
+  // metric counts — was 4 DB queries per seat in the fan-out below.
+  const metricInputs = await loadAchievementMetricsInputs(
+    match.players.map((seat) => seat.playerId),
+    season.id,
+  );
   type SettlementTask = {
     player: Player;
     won: boolean;
@@ -1486,7 +1501,7 @@ export async function settleMatch(match: MatchState) {
       if (stakeShare > 0) await recordTransaction(player, "coins", stakeShare, "برنده‌ی شرط بازی");
       if (passPoints > 0) await awardPassPoints(player, passPoints);
       if (won) await trackMission(player.id, "matchWon");
-      await evaluateAchievements(player, { matchWon: won });
+      await evaluateAchievements(player, { matchWon: won }, metricInputs.get(player.id));
       await notify(
         player.id,
         "match",
