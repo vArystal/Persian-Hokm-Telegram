@@ -38,6 +38,10 @@ import {
   listBotProfileIds,
   setDbFailureInjection,
   isDbFailureInjectionEnabled,
+  sweepOrphanRoomMembers,
+  sweepOrphanMatchRecords,
+  sweepOrphanClanMembers,
+  sweepOrphanAbuseReports,
 } from "../../lib/persistence";
 import { respondWithCaughtError, isPersistenceWriteError } from "../../lib/persistence-error";
 import { computeAdminAnalytics } from "../../lib/analytics";
@@ -810,6 +814,13 @@ export async function hydratePersistentState() {
     const match = matchOfPlayer(playerId);
     if (match) broadcastMatch(match);
   });
+
+  // OPT-2: one orphan sweep right after hydration, before traffic. The
+  // throttle is seeded so the first tick does not immediately re-run it.
+  lastOrphanSweepAt = Date.now();
+  await sweepOrphanRows("boot").catch((error) => {
+    logger.warn({ err: error }, "Boot orphan sweep failed");
+  });
 }
 
 export function matchOfPlayer(playerId: string): MatchState | undefined {
@@ -1211,6 +1222,31 @@ export async function sweepFriendsRoomLifecycle(now: number): Promise<void> {
 }
 }
 
+// --- OPT-2 orphan sweeps (docs/database-policy.md §2) ----------------------
+// No FKs by design: these sweeps are the reconciliation layer. Boot runs
+// once after hydration; periodic runs hang off botMaintenanceTick but are
+// throttled to env.orphanSweepIntervalMs (default 1h) — the tick cadence is
+// game-state work (2s), while these queries are DB-wide and idempotent.
+let lastOrphanSweepAt = 0;
+
+export async function sweepOrphanRows(reason: "boot" | "hourly"): Promise<void> {
+  const liveRoomIds = new Set(rooms.map((room) => room.id));
+  const liveMatchIds = new Set(allMatches().map((match) => match.id));
+  const removed = {
+    roomMembers: await sweepOrphanRoomMembers(liveRoomIds),
+    matchRecords: await sweepOrphanMatchRecords(env.matchLogRetentionDays, liveMatchIds),
+    clanMembers: await sweepOrphanClanMembers(),
+    abuseReports: await sweepOrphanAbuseReports(liveRoomIds),
+  };
+  const total =
+    removed.roomMembers + removed.matchRecords + removed.clanMembers + removed.abuseReports;
+  // Boot always logs one WARN as evidence the layer ran; hourly runs stay
+  // quiet unless something was actually removed (count is in the record).
+  if (reason === "boot" || total > 0) {
+    logger.warn({ reason, ...removed }, "Orphan sweep removed rows");
+  }
+}
+
 export async function botMaintenanceTick() {
   const now = Date.now();
   // Weekly/monthly Top-5 ladder payouts fire once per period rollover
@@ -1219,6 +1255,13 @@ export async function botMaintenanceTick() {
     lastLadderPayoutCheck = now;
     void settleLadderPayouts().catch((error) => {
       logger.warn({ err: error }, "Ladder payout sweep failed");
+    });
+  }
+  // OPT-2: DB-wide orphan sweeps, throttled inside the tick (see above).
+  if (now - lastOrphanSweepAt > env.orphanSweepIntervalMs) {
+    lastOrphanSweepAt = now;
+    void sweepOrphanRows("hourly").catch((error) => {
+      logger.warn({ err: error }, "Orphan sweep failed");
     });
   }
   await proposeBotFillForStaleRooms(now);

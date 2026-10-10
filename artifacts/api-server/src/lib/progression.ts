@@ -26,9 +26,13 @@ import {
   saveMatchRecord,
   saveMissionProgress,
   saveNotification,
+  loadMatchPlayLog,
   type MatchRecordSnapshot,
+  type ReplayPlaySnapshot,
 } from "./persistence";
 import { HydratedMap } from "./hydrated-map";
+import { env } from "./env";
+import { logger } from "./logger";
 
 export type { MatchRecordSnapshot };
 
@@ -687,6 +691,32 @@ export async function findMatchRecord(matchId: string): Promise<MatchRecordSnaps
   );
 }
 
+// OPT-2 / DB-004: the list path no longer carries play_log (DB-005), so
+// replay fetches it per record. The read-time cap keeps pathological logs
+// bounded: one WARN per match id, truncated to the LAST cap plays (the
+// endgame matters more than the opening). Write time is untouched.
+const playLogCapWarned = new Set<string>();
+
+export function capPlayLog(matchRecordId: string, plays: ReplayPlaySnapshot[]): ReplayPlaySnapshot[] {
+  const cap = env.playLogCap;
+  if (plays.length <= cap) return plays;
+  if (!playLogCapWarned.has(matchRecordId)) {
+    playLogCapWarned.add(matchRecordId);
+    logger.warn(
+      { matchRecordId, entries: plays.length, cap },
+      "play_log exceeds read-time cap — truncating to the last cap plays",
+    );
+  }
+  return plays.slice(-cap);
+}
+
+/** Replay play_log: the persisted copy by PK, falling back to the live
+ * in-memory snapshot when the DB is off or the record has no row yet. */
+export async function matchPlayLogFor(record: MatchRecordSnapshot): Promise<ReplayPlaySnapshot[]> {
+  const persisted = await loadMatchPlayLog(record.id);
+  return capPlayLog(record.id, persisted ?? record.playLog ?? []);
+}
+
 async function matchHistory(): Promise<MatchRecordSnapshot[]> {
   if (!matchRecordsHydrated) {
     const persisted = await listMatchRecords(200);
@@ -723,7 +753,22 @@ export type MatchHistoryEntry = {
   opponents: string[];
 };
 
+/** OPT-2 / DB-005: history page size (unchanged client default) and the
+ * server-side offset bound that keeps pagination from being a table dump. */
+export const HISTORY_PAGE_SIZE = 20;
+export const MAX_HISTORY_OFFSET = 1_000;
+
 export async function matchHistoryFor(playerId: string): Promise<MatchHistoryEntry[]> {
+  return (await matchHistoryPage(playerId, 0)).entries;
+}
+
+/** OPT-2 / DB-005: paginated per-player history. hasMore is computed over
+ * the player's FULL filtered record list, so clients can page with
+ * ?offset= until hasMore turns false. */
+export async function matchHistoryPage(
+  playerId: string,
+  offset = 0,
+): Promise<{ entries: MatchHistoryEntry[]; hasMore: boolean; offset: number }> {
   if (!matchRecordsHydrated) {
     const persisted = await listMatchRecords(200);
     for (const row of persisted) {
@@ -731,12 +776,13 @@ export async function matchHistoryFor(playerId: string): Promise<MatchHistoryEnt
     }
     matchRecordsHydrated = true;
   }
-  return matchRecordCache
-    .filter(
-      (record) =>
-        record.bluePlayerIds.includes(playerId) || record.redPlayerIds.includes(playerId),
-    )
-    .slice(0, 20)
+  const clamped = Math.max(0, Math.min(Math.trunc(offset) || 0, MAX_HISTORY_OFFSET));
+  const mine = matchRecordCache.filter(
+    (record) =>
+      record.bluePlayerIds.includes(playerId) || record.redPlayerIds.includes(playerId),
+  );
+  const entries = mine
+    .slice(clamped, clamped + HISTORY_PAGE_SIZE)
     .map((record) => {
       const onBlue = record.bluePlayerIds.includes(playerId);
       const namesById = new Map(record.playerNames.map((item) => [item.playerId, item.displayName]));
@@ -754,6 +800,7 @@ export async function matchHistoryFor(playerId: string): Promise<MatchHistoryEnt
         opponents: otherTeamIds.map((id) => namesById.get(id) ?? id),
       };
     });
+  return { entries, hasMore: mine.length > clamped + HISTORY_PAGE_SIZE, offset: clamped };
 }
 
 export async function matchSummaryFor(playerId: string): Promise<{ wins: number; losses: number; handsWon: number; handsLost: number }> {

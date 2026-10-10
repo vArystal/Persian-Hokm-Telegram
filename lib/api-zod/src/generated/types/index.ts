@@ -57,6 +57,7 @@ export * from './kickRoomMemberBody';
 export * from './ladderRewards';
 export * from './ladderRewardTier';
 export * from './leaveClan200';
+export * from './listMyMatchHistoryParams';
 export * from './listRankingsParams';
 export * from './listRankingsPeriod';
 export * from './listRoomsParams';

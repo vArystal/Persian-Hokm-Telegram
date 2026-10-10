@@ -1,3 +1,17 @@
+/**
+ * NO FOREIGN KEYS — BY DESIGN.
+ *
+ * Not an oversight: GDPR player deletes must not cascade-destroy match
+ * history, room membership, or abuse reports (historical rows carry
+ * denormalized snapshots precisely so they survive profile deletion),
+ * and DB-level cascades firing under the in-memory game-state layer
+ * would produce ghost rooms and half-deleted matches.
+ *
+ * The cost is orphaned rows. They are swept explicitly, never by the
+ * database: see docs/database-policy.md (§2) for the four orphan
+ * categories, their guards, and the boot + hourly sweep cadence.
+ */
+
 import { uniqueIndex, index, jsonb, integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 
 export const playerProfiles = pgTable("player_profiles", {

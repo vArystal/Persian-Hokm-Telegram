@@ -7,7 +7,7 @@ import { TOURNAMENT_ENTRY_COINS, currentSeason, currentTournamentSeason, joinTou
 import { computeLadder, ladderRewardConfig, parseLadderPeriod } from "../../lib/ladder";
 import { saveProfile } from "../../lib/persistence";
 import { respondWithCaughtError } from "../../lib/persistence-error";
-import { achievementsFor, claimMission, claimWeeklyMission, dailyMissions, matchHistoryFor, matchSummaryFor, weeklyMissions } from "../../lib/progression";
+import { achievementsFor, claimMission, claimWeeklyMission, dailyMissions, matchHistoryPage, matchSummaryFor, HISTORY_PAGE_SIZE, MAX_HISTORY_OFFSET, weeklyMissions } from "../../lib/progression";
 import { PASS_PREMIUM_STARS_PRICE, VIP_DURATION_DAYS, VIP_STARS_PRICE, claimPassTier, passStateFor, unlockPassPremium } from "../../lib/seasonpass";
 import { AuthedRequest, requireAdmin, requireAuth } from "../../middlewares/auth";
 import { rateLimit } from "../../middlewares/rate-limit";
@@ -193,9 +193,22 @@ router.post(
 
 router.get("/matches/history", requireAuth, async (req, res) => {
   const request = req as AuthedRequest;
-  const matches = await matchHistoryFor(request.player!.id);
+  // OPT-2 / DB-005: pagination is additive — first page is byte-identical to
+  // the old response, plus hasMore/offset/limit fields old clients ignore.
+  // offset is bounded server-side to MAX_HISTORY_OFFSET.
+  const requested = Math.trunc(Number(req.query.offset));
+  const offset = Math.max(0, Math.min(Number.isFinite(requested) ? requested : 0, MAX_HISTORY_OFFSET));
+  const page = await matchHistoryPage(request.player!.id, offset);
   const summary = await matchSummaryFor(request.player!.id);
-  res.json(ListMyMatchHistoryResponse.parse({ matches, summary }));
+  res.json(
+    ListMyMatchHistoryResponse.parse({
+      matches: page.entries,
+      summary,
+      hasMore: page.hasMore,
+      offset: page.offset,
+      limit: HISTORY_PAGE_SIZE,
+    }),
+  );
 });
 
 router.get("/profile/achievements", requireAuth, async (req, res) => {

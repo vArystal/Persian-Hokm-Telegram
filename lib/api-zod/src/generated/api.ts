@@ -335,6 +335,16 @@ export const LeaveQuickMatchResponse = zod.object({
 /**
  * @summary List the caller's recent finished matches with a win/loss summary
  */
+export const listMyMatchHistoryQueryOffsetDefault = 0;
+export const listMyMatchHistoryQueryOffsetMin = 0;
+export const listMyMatchHistoryQueryOffsetMax = 1000;
+
+
+
+export const ListMyMatchHistoryQueryParams = zod.object({
+  "offset": zod.coerce.number().int().min(listMyMatchHistoryQueryOffsetMin).max(listMyMatchHistoryQueryOffsetMax).default(listMyMatchHistoryQueryOffsetDefault).describe('Page offset into the caller\'s match history (page size 20, server-side bound of 1000). Defaults to 0 — the first page is the same 20 most-recent entries as before pagination existed.\n')
+})
+
 export const ListMyMatchHistoryResponse = zod.object({
   "matches": zod.array(zod.object({
   "id": zod.string(),
@@ -352,7 +362,10 @@ export const ListMyMatchHistoryResponse = zod.object({
   "losses": zod.number().int(),
   "handsWon": zod.number().int(),
   "handsLost": zod.number().int()
-})
+}),
+  "hasMore": zod.boolean().describe('True when the caller has more matches beyond this page.'),
+  "offset": zod.number().int().describe('The effective (server-clamped) offset of this page.'),
+  "limit": zod.number().int().describe('Page size (20).')
 })
 
 

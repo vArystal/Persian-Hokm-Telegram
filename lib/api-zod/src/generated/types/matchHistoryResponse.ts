@@ -11,4 +11,10 @@ import type { MatchHistorySummary } from './matchHistorySummary';
 export interface MatchHistoryResponse {
   matches: MatchHistoryEntry[];
   summary: MatchHistorySummary;
+  /** True when the caller has more matches beyond this page. */
+  hasMore: boolean;
+  /** The effective (server-clamped) offset of this page. */
+  offset: number;
+  /** Page size (20). */
+  limit: number;
 }

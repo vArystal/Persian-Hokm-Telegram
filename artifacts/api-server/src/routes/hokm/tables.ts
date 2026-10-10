@@ -8,7 +8,7 @@ import { PlayError, chooseTrump, getMatch, isSeated, playCard, pushChat, putMatc
 import { placeBid } from "../../game/shelem";
 import { armTurnTimer, cancelAllTimers, cancelTurnTimer, scheduleNextHand } from "../../game/timers";
 import { moderateText } from "../../lib/moderation";
-import { evaluateAchievements, findMatchRecord, trackMission } from "../../lib/progression";
+import { evaluateAchievements, findMatchRecord, matchPlayLogFor, trackMission } from "../../lib/progression";
 import { resolveQuickPhrase } from "../../lib/quickphrases";
 import { AuthedRequest, requireAuth } from "../../middlewares/auth";
 import { isOnline } from "../../presence";
@@ -322,13 +322,15 @@ router.get("/matches/:matchId/replay", requireAuth, async (req, res) => {
     res.status(404).json({ error: "Match not found" });
     return;
   }
+  // OPT-2 / DB-004+005: the meta-only record is located first; the play_log
+  // is loaded here per record (read-time capped, full log below the cap).
   res.json(GetMatchReplayResponse.parse({
     matchId: record.tableId,
     code: record.code,
     matchWinner: record.winner as "blue" | "red",
     handsBlue: record.handsBlue,
     handsRed: record.handsRed,
-    plays: record.playLog ?? [],
+    plays: await matchPlayLogFor(record),
   }));
 });
 }

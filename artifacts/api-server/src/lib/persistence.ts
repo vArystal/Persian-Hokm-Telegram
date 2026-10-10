@@ -20,7 +20,7 @@ const refuseWrite = (action: string, subjectId: string | undefined): Persistence
   logger.error({ action, subjectId, code: "INJECTED" }, "Write refused by failure injection");
   return new PersistenceWriteError(action, subjectId, "INJECTED");
 };
-import { and, desc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { logger } from "./logger";
 
 type DbModule = typeof import("@workspace/db");
@@ -1018,14 +1018,37 @@ export async function saveMatchRecord(record: MatchRecordSnapshot) {
   }
 }
 
-export async function listMatchRecords(limit = 50): Promise<MatchRecordSnapshot[]> {
+/**
+ * Paginated match-record listing (OPT-2 / DB-005). Meta columns only — the
+ * play_log jsonb (~30 KB/match) is deliberately NOT selected here; the
+ * replay endpoint loads it per-record via loadMatchPlayLog. Callers that
+ * need the log (replay) must fetch it separately.
+ */
+export async function listMatchRecords(limit = 50, offset = 0): Promise<MatchRecordSnapshot[]> {
   if (!database) return [];
   try {
     const rows = await database.db
-      .select()
+      .select({
+        id: database.matchRecords.id,
+        tableId: database.matchRecords.tableId,
+        roomName: database.matchRecords.roomName,
+        mode: database.matchRecords.mode,
+        code: database.matchRecords.code,
+        bluePlayerIds: database.matchRecords.bluePlayerIds,
+        redPlayerIds: database.matchRecords.redPlayerIds,
+        playerNames: database.matchRecords.playerNames,
+        handsBlue: database.matchRecords.handsBlue,
+        handsRed: database.matchRecords.handsRed,
+        winner: database.matchRecords.winner,
+        seasonId: database.matchRecords.seasonId,
+        ranked: database.matchRecords.ranked,
+        stakeCoins: database.matchRecords.stakeCoins,
+        playedAt: database.matchRecords.playedAt,
+      })
       .from(database.matchRecords)
       .orderBy(desc(database.matchRecords.playedAt))
-      .limit(limit);
+      .limit(limit)
+      .offset(offset);
     return rows.map((row) => ({
       id: row.id,
       tableId: row.tableId,
@@ -1042,11 +1065,32 @@ export async function listMatchRecords(limit = 50): Promise<MatchRecordSnapshot[
       seasonId: row.seasonId,
       ranked: row.ranked,
       stakeCoins: row.stakeCoins,
-      playLog: (row.playLog as ReplayPlaySnapshot[]) ?? [],
     }));
   } catch (error) {
     logger.warn({ err: error }, "Match record listing failed");
     return [];
+  }
+}
+
+/**
+ * Single-row play_log fetch for the replay endpoint (OPT-2 / DB-005).
+ * Returns null when the database is off or the record has no row at all,
+ * so callers can fall back to an in-memory snapshot; an existing row with
+ * a null/empty log comes back as an empty array.
+ */
+export async function loadMatchPlayLog(matchRecordId: string): Promise<ReplayPlaySnapshot[] | null> {
+  if (!database) return null;
+  try {
+    const rows = await database.db
+      .select({ playLog: database.matchRecords.playLog })
+      .from(database.matchRecords)
+      .where(eq(database.matchRecords.id, matchRecordId))
+      .limit(1);
+    if (rows.length === 0) return null;
+    return (rows[0].playLog as ReplayPlaySnapshot[] | null) ?? [];
+  } catch (error) {
+    logger.warn({ err: error, matchRecordId }, "Match play log load failed");
+    return null;
   }
 }
 
@@ -2143,5 +2187,136 @@ export async function saveLadderPayout(payout: LadderPayoutSnapshot): Promise<vo
     });
   } catch (error) {
     logger.warn({ err: error }, "Ladder payout save failed");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Orphan sweeps (OPT-2 / DB-001) — docs/database-policy.md §2.
+// No FKs by design: these hand-rolled sweeps are the reconciliation layer.
+// Each returns the number of rows removed and never deletes an id present in
+// the live in-memory registries passed in by the orchestrator.
+// ---------------------------------------------------------------------------
+
+export async function sweepOrphanRoomMembers(liveRoomIds: Set<string>): Promise<number> {
+  if (!database) return 0;
+  try {
+    const orphans = await database.db
+      .select({ roomId: database.roomMembers.roomId, playerId: database.roomMembers.playerId })
+      .from(database.roomMembers)
+      .leftJoin(database.gameRooms, eq(database.roomMembers.roomId, database.gameRooms.id))
+      .where(isNull(database.gameRooms.id));
+    const targets = [...new Set(orphans.map((row) => row.roomId))].filter((roomId) => !liveRoomIds.has(roomId));
+    if (targets.length === 0) return 0;
+    // delete member rows of the dead rooms only — a live-room member row can
+    // never match the join above, but the guard is defense in depth.
+    const dead = orphans.filter((row) => targets.includes(row.roomId));
+    if (dead.length === 0) return 0;
+    await database.db.delete(database.roomMembers).where(inArray(database.roomMembers.roomId, targets));
+    return dead.length;
+  } catch (error) {
+    logger.warn({ err: error }, "Orphan room_members sweep failed");
+    return 0;
+  }
+}
+
+export async function sweepOrphanMatchRecords(
+  retentionDays: number,
+  liveMatchIds: Set<string>,
+): Promise<number> {
+  if (!database) return 0;
+  try {
+    const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60_000);
+    const rows = await database.db
+      .select({ id: database.matchRecords.id, tableId: database.matchRecords.tableId })
+      .from(database.matchRecords)
+      .where(
+        and(
+          lt(database.matchRecords.playedAt, cutoff),
+          // "no play_log reference": null or empty jsonb array — such a record
+          // has no replay and is outside the top-200 serving window.
+          sql`(${database.matchRecords.playLog} IS NULL OR ${database.matchRecords.playLog} = '[]'::jsonb)`,
+        ),
+      );
+    const targets = rows.filter((row) => !liveMatchIds.has(row.tableId)).map((row) => row.id);
+    if (targets.length === 0) return 0;
+    await database.db.delete(database.matchRecords).where(inArray(database.matchRecords.id, targets));
+    return targets.length;
+  } catch (error) {
+    logger.warn({ err: error }, "Orphan match_records sweep failed");
+    return 0;
+  }
+}
+
+export async function sweepOrphanClanMembers(): Promise<number> {
+  if (!database) return 0;
+  try {
+    const rows = await database.db
+      .select({ clanId: database.clanMembers.clanId, playerId: database.clanMembers.playerId })
+      .from(database.clanMembers)
+      .leftJoin(
+        database.playerProfiles,
+        eq(database.clanMembers.playerId, database.playerProfiles.id),
+      )
+      .where(
+        and(
+          isNull(database.playerProfiles.id),
+          // bots are intentionally unpersisted (bot-* ids) — keep them.
+          sql`${database.clanMembers.playerId} NOT LIKE 'bot-%'`,
+        ),
+      );
+    if (rows.length === 0) return 0;
+    await database.db
+      .delete(database.clanMembers)
+      .where(
+        inArray(
+          database.clanMembers.playerId,
+          [...new Set(rows.map((row) => row.playerId))],
+        ),
+      );
+    return rows.length;
+  } catch (error) {
+    logger.warn({ err: error }, "Orphan clan_members sweep failed");
+    return 0;
+  }
+}
+
+export async function sweepOrphanAbuseReports(liveRoomIds: Set<string>): Promise<number> {
+  if (!database) return 0;
+  let removed = 0;
+  try {
+    // player-targeted reports whose player is gone (GDPR delete) and was
+    // never a bot — the report's moderation surface no longer exists.
+    const playerRows = await database.db
+      .select({ id: database.abuseReports.id })
+      .from(database.abuseReports)
+      .leftJoin(
+        database.playerProfiles,
+        eq(database.abuseReports.targetId, database.playerProfiles.id),
+      )
+      .where(
+        and(
+          eq(database.abuseReports.targetType, "player"),
+          isNull(database.playerProfiles.id),
+          sql`${database.abuseReports.targetId} NOT LIKE 'bot-%'`,
+        ),
+      );
+    // room-targeted reports whose room row is gone and is not live in
+    // memory (in-memory mode keeps rooms only in the registry).
+    const roomRows = await database.db
+      .select({ id: database.abuseReports.id, targetId: database.abuseReports.targetId })
+      .from(database.abuseReports)
+      .leftJoin(database.gameRooms, eq(database.abuseReports.targetId, database.gameRooms.id))
+      .where(and(eq(database.abuseReports.targetType, "room"), isNull(database.gameRooms.id)));
+    const ids = [
+      ...playerRows.map((row) => row.id),
+      ...roomRows.filter((row) => !liveRoomIds.has(row.targetId)).map((row) => row.id),
+    ];
+    if (ids.length === 0) return 0;
+    await database.db.delete(database.abuseReports).where(inArray(database.abuseReports.id, ids));
+    removed = ids.length;
+    return removed;
+  } catch (error) {
+    logger.warn({ err: error }, "Orphan abuse_reports sweep failed");
+    return removed;
   }
 }

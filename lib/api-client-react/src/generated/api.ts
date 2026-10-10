@@ -58,6 +58,7 @@ import type {
   KickRoomMemberBody,
   LadderRewards,
   LeaveClan200,
+  ListMyMatchHistoryParams,
   ListRankingsParams,
   ListRoomsParams,
   LobbySummary,
@@ -871,20 +872,27 @@ export const useLeaveQuickMatch = <TError = ErrorType<unknown>,
       return useMutation(getLeaveQuickMatchMutationOptions(options));
     }
 
-export const getListMyMatchHistoryUrl = () => {
+export const getListMyMatchHistoryUrl = (params?: ListMyMatchHistoryParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/matches/history`
+  return stringifiedParams.length > 0 ? `/api/matches/history?${stringifiedParams}` : `/api/matches/history`
 }
 
 /**
  * @summary List the caller's recent finished matches with a win/loss summary
  */
-export const listMyMatchHistory = async ( options?: Parameters<typeof customFetch>[1]): Promise<MatchHistoryResponse> => {
+export const listMyMatchHistory = async (params?: ListMyMatchHistoryParams, options?: Parameters<typeof customFetch>[1]): Promise<MatchHistoryResponse> => {
 
-  return customFetch<MatchHistoryResponse>(getListMyMatchHistoryUrl(),
+  return customFetch<MatchHistoryResponse>(getListMyMatchHistoryUrl(params),
   {
     ...options,
     method: 'GET'
@@ -897,23 +905,23 @@ export const listMyMatchHistory = async ( options?: Parameters<typeof customFetc
 
 
 
-export const getListMyMatchHistoryQueryKey = () => {
+export const getListMyMatchHistoryQueryKey = (params?: ListMyMatchHistoryParams,) => {
     return [
-    `/api/matches/history`
+    `/api/matches/history`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListMyMatchHistoryQueryOptions = <TData = Awaited<ReturnType<typeof listMyMatchHistory>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyMatchHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListMyMatchHistoryQueryOptions = <TData = Awaited<ReturnType<typeof listMyMatchHistory>>, TError = ErrorType<unknown>>(params?: ListMyMatchHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyMatchHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListMyMatchHistoryQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getListMyMatchHistoryQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyMatchHistory>>> = ({ signal }) => listMyMatchHistory({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyMatchHistory>>> = ({ signal }) => listMyMatchHistory(params, { signal, ...requestOptions });
 
 
 
@@ -931,11 +939,11 @@ export type ListMyMatchHistoryQueryError = ErrorType<unknown>
  */
 
 export function useListMyMatchHistory<TData = Awaited<ReturnType<typeof listMyMatchHistory>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyMatchHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+ params?: ListMyMatchHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMyMatchHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getListMyMatchHistoryQueryOptions(options)
+  const queryOptions = getListMyMatchHistoryQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

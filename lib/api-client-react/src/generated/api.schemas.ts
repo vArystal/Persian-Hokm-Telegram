@@ -637,6 +637,12 @@ export interface MatchHistorySummary {
 export interface MatchHistoryResponse {
   matches: MatchHistoryEntry[];
   summary: MatchHistorySummary;
+  /** True when the caller has more matches beyond this page. */
+  hasMore: boolean;
+  /** The effective (server-clamped) offset of this page. */
+  offset: number;
+  /** Page size (20). */
+  limit: number;
 }
 
 export interface AchievementEntry {
@@ -1269,6 +1275,15 @@ export interface InventoryResponse {
   items: ShopItem[];
   equipped: InventoryResponseEquipped;
 }
+
+export type ListMyMatchHistoryParams = {
+/**
+ * Page offset into the caller's match history (page size 20, server-side bound of 1000). Defaults to 0 — the first page is the same 20 most-recent entries as before pagination existed.
+ * @minimum 0
+ * @maximum 1000
+ */
+offset?: number;
+};
 
 export type MarkAllNotificationsRead200 = {
   ok: boolean;

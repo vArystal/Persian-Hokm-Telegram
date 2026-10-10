@@ -168,6 +168,15 @@ export const env = {
   reconnectGraceSeconds: NUMBER("RECONNECT_GRACE_SECONDS", 120),
   presenceTtlMs: NUMBER("PRESENCE_TTL_MS", 45_000),
   botSweepIntervalMs: NUMBER("BOT_SWEEP_INTERVAL_MS", 2_000),
+  /** OPT-2 / DB-004: read-time cap on replay play_log entries (WARN once per
+   * match, truncate to the LAST N — endgame matters more than the opening). */
+  playLogCap: NUMBER("PLAY_LOG_CAP", 1_000),
+  /** OPT-2 / DB-001: match_records older than this with no play_log are
+   * swept as unreachable (history serves the top-200 window by played_at). */
+  matchLogRetentionDays: NUMBER("MATCH_LOG_RETENTION_DAYS", 90),
+  /** OPT-2: orphan DB sweeps run inside botMaintenanceTick, throttled to
+   * once per this many ms (the tick itself is 2s game-state work). */
+  orphanSweepIntervalMs: NUMBER("ORPHAN_SWEEP_INTERVAL_MS", 60 * 60_000),
   /** ALLOW_GUEST_AUTH is only disabled by the exact string "false". */
   allowGuestAuth: raw.ALLOW_GUEST_AUTH !== "false",
   kavenegarApiKey: STRING("KAVENEGAR_API_KEY"),

@@ -242,6 +242,19 @@ paths:
       operationId: listMyMatchHistory
       tags: [profile]
       summary: List the caller's recent finished matches with a win/loss summary
+      parameters:
+        - name: offset
+          in: query
+          required: false
+          description: >
+            Page offset into the caller's match history (page size 20,
+            server-side bound of 1000). Defaults to 0 — the first page is
+            the same 20 most-recent entries as before pagination existed.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 1000
+            default: 0
       responses:
         "200":
           description: Match history with summary
@@ -2632,7 +2645,7 @@ components:
         handsLost: { type: integer }
     MatchHistoryResponse:
       type: object
-      required: [matches, summary]
+      required: [matches, summary, hasMore, offset, limit]
       properties:
         matches:
           type: array
@@ -2640,6 +2653,15 @@ components:
             $ref: "#/components/schemas/MatchHistoryEntry"
         summary:
           $ref: "#/components/schemas/MatchHistorySummary"
+        hasMore:
+          type: boolean
+          description: True when the caller has more matches beyond this page.
+        offset:
+          type: integer
+          description: The effective (server-clamped) offset of this page.
+        limit:
+          type: integer
+          description: Page size (20).
     AchievementEntry:
       type: object
       required:
