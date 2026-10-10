@@ -2181,7 +2181,8 @@ export const ListRankingsQueryParams = zod.object({
   "period": zod.enum(['daily', 'weekly', 'monthly', 'all']).optional().describe('Ladder period (default all)')
 })
 
-export const ListRankingsResponseItem = zod.object({
+export const ListRankingsResponse = zod.object({
+  "board": zod.array(zod.object({
   "rank": zod.number().int(),
   "player": zod.string(),
   "title": zod.string(),
@@ -2191,8 +2192,19 @@ export const ListRankingsResponseItem = zod.object({
   "playerId": zod.string().optional(),
   "periodWins": zod.number().int().optional().describe('Wins inside the selected ladder period'),
   "handsWon": zod.number().int().optional().describe('Hands won inside the selected ladder period')
-})
-export const ListRankingsResponse = zod.array(ListRankingsResponseItem)
+})).describe('Top 12 ladder entries, ranks 1..N'),
+  "me": zod.union([zod.object({
+  "rank": zod.number().int(),
+  "player": zod.string(),
+  "title": zod.string(),
+  "rating": zod.number().int(),
+  "wins": zod.number().int(),
+  "trend": zod.string(),
+  "playerId": zod.string().optional(),
+  "periodWins": zod.number().int().optional().describe('Wins inside the selected ladder period'),
+  "handsWon": zod.number().int().optional().describe('Hands won inside the selected ladder period')
+}),zod.null()]).describe('The caller\'s own row (null when the board is empty)')
+}).describe('OPT-3\/API-001: the board is the clean top 12 (\"top N\"), `me` is the caller\'s own row — never a synthetic entry appended to the board. `me` mirrors the caller\'s board entry when they are inside the top 12, falls back to their real full-ladder row when ranked below it, is a synthetic profile row when unranked on a non-empty board, and is null when the board is empty.')
 
 
 /**

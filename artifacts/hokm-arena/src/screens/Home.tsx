@@ -224,7 +224,9 @@ export function Home() {
   const profile = profileQuery.data;
   const lobby = lobbyQuery.data;
   const rooms = roomsQuery.data ?? [];
-  const rankings = rankingsQuery.data ?? [];
+  // OPT-3/API-001: /rankings now returns { board, me } — Home only shows the
+  // clean top 4 of the board (my own row lives on the Rankings screen).
+  const rankings = rankingsQuery.data?.board ?? [];
   const liveTables = liveTablesQuery.data ?? [];
   // UI-3: Home keeps its dark carpet identity — every grouped block renders
   // through the ui-system Panel (variant="dark") / TOKENS.panel.dark so panel

@@ -13,7 +13,7 @@ import { friendIdsFor, notify } from "../../lib/progression";
 import { AuthedRequest, requireAuth } from "../../middlewares/auth";
 import { rateLimit } from "../../middlewares/rate-limit";
 import { attachLobbyStream, attachRoomStream, broadcastRoom } from "../../realtime";
-import { CloseRoomParams, CloseRoomResponse, CreateRoomBody, CreateRoomResponse, GetRoomInviteParams, GetRoomInviteResponse, GetRoomParams, GetRoomResponse, InviteFriendToRoomBody, InviteFriendToRoomParams, JoinRoomByCodeBody, JoinRoomByCodeResponse, JoinRoomByTokenParams, JoinRoomByTokenResponse, JoinRoomParams, JoinRoomResponse, KickRoomMemberBody, KickRoomMemberParams, KickRoomMemberResponse, LeaveRoomParams, ListRoomsResponse, SetRoomReadyBody, SetRoomReadyParams, StartRoomParams, TransferRoomHostBody, TransferRoomHostParams, TransferRoomHostResponse, VoteRoomBotFillBody } from "@workspace/api-zod";
+import { CloseRoomParams, CloseRoomResponse, CreateRoomBody, CreateRoomResponse, GetRoomInviteParams, GetRoomInviteResponse, GetRoomParams, GetRoomResponse, InviteFriendToRoomBody, InviteFriendToRoomParams, JoinRoomByCodeBody, JoinRoomByCodeResponse, JoinRoomByTokenParams, JoinRoomByTokenResponse, JoinRoomParams, JoinRoomResponse, KickRoomMemberBody, KickRoomMemberParams, KickRoomMemberResponse, LeaveRoomParams, ListRoomsResponse, SetRoomReadyBody, SetRoomReadyParams, StartRoomParams, TransferRoomHostBody, TransferRoomHostParams, TransferRoomHostResponse, VoteRoomBotFillBody, VoteRoomBotFillParams } from "@workspace/api-zod";
 import {
   BOT_FILL_WAIT_SECONDS,
   ROOM_MAX_ACTIVE_PER_HOST,
@@ -594,7 +594,9 @@ router.post(
   rateLimit({ name: "rooms.create", message: "زیاد سریع رأی نده؛ کمی صبر کن." }),
   async (req, res) => {
     const request = req as AuthedRequest;
-    const params = JoinRoomParams.parse(req.params);
+    // OPT-3/API-002: this is the bot-fill vote, not a room join — parse the
+    // dedicated VoteRoomBotFillParams instead of reusing JoinRoomParams.
+    const params = VoteRoomBotFillParams.parse(req.params);
     const body = VoteRoomBotFillBody.parse(req.body);
     const room = rooms.find((item) => item.id === params.roomId);
     if (!room) {

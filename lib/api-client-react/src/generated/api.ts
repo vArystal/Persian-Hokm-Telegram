@@ -60,6 +60,7 @@ import type {
   LeaveClan200,
   ListMyMatchHistoryParams,
   ListRankingsParams,
+  ListRankingsResponse,
   ListRoomsParams,
   LobbySummary,
   ManualPurchaseInput,
@@ -80,7 +81,6 @@ import type {
   PurchaseRequest,
   PurchaseTransitionBody,
   QuickMatchStatus,
-  RankingEntry,
   ReferralRedeemBody,
   ReferralRedemption,
   ReferralState,
@@ -5483,9 +5483,9 @@ export const getListRankingsUrl = (params?: ListRankingsParams,) => {
 /**
  * @summary List top players
  */
-export const listRankings = async (params?: ListRankingsParams, options?: Parameters<typeof customFetch>[1]): Promise<RankingEntry[]> => {
+export const listRankings = async (params?: ListRankingsParams, options?: Parameters<typeof customFetch>[1]): Promise<ListRankingsResponse> => {
 
-  return customFetch<RankingEntry[]>(getListRankingsUrl(params),
+  return customFetch<ListRankingsResponse>(getListRankingsUrl(params),
   {
     ...options,
     method: 'GET'

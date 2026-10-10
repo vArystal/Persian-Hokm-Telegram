@@ -9,4 +9,5 @@ export {
   JoinRoomByCodeBody,
   TransferRoomHostBody,
   KickRoomMemberBody,
+  ListRankingsResponse,
 } from "./generated/api";

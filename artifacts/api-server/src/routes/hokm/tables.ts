@@ -13,7 +13,7 @@ import { resolveQuickPhrase } from "../../lib/quickphrases";
 import { AuthedRequest, requireAuth } from "../../middlewares/auth";
 import { isOnline } from "../../presence";
 import { attachTableStream, broadcastRoom } from "../../realtime";
-import { ChooseTrumpBody, ChooseTrumpParams, GetMatchReplayParams, GetMatchReplayResponse, GetTableStateParams, GetTableStateResponse, ListLiveTablesResponse, PlaceBidBody, PlayCardBody, PlayCardParams, SendTableChatBody, SendTableChatResponse } from "@workspace/api-zod";
+import { ChooseTrumpBody, ChooseTrumpParams, GetMatchReplayParams, GetMatchReplayResponse, GetTableStateParams, GetTableStateResponse, ListLiveTablesResponse, PlaceBidBody, PlaceBidParams, PlayCardBody, PlayCardParams, SendTableChatBody, SendTableChatResponse } from "@workspace/api-zod";
 import {
   BOT_NAMES,
   CHAT_MAX_LENGTH,
@@ -181,7 +181,9 @@ router.post("/tables/:tableId/trump", requireAuth, async (req, res) => {
 
 router.post("/tables/:tableId/bid", requireAuth, async (req, res) => {
   const request = req as AuthedRequest;
-  const params = GetTableStateParams.parse(req.params);
+  // OPT-3/API-003: the auction endpoint owns its params schema — parsing
+  // GetTableStateParams here worked but misdescribed the route.
+  const params = PlaceBidParams.parse(req.params);
   const body = PlaceBidBody.parse(req.body);
   const match = getMatch(params.tableId);
   if (!match) {

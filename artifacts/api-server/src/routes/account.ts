@@ -17,8 +17,28 @@ import {
   sendOtpSms,
   maskPhone,
 } from "../lib/account-identity";
+import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
+
+/**
+ * OPT-3/API-004: every OTP send outcome leaves exactly one structured log
+ * line — { purpose, outcome, maskedPhone, reason? } — with outcome one of
+ * sent | not_configured | send_failed (plus not_linked on the anonymous
+ * recovery route, where no code is ever created for unknown phones). The
+ * OTP code itself and the full phone number never appear here; the phone
+ * is masked via maskPhone.
+ */
+function logOtpSend(purpose: string, phone: string, outcome: string, reason?: string) {
+  const fields: Record<string, unknown> = {
+    purpose,
+    outcome,
+    maskedPhone: maskPhone(phone),
+  };
+  if (reason) fields.reason = reason;
+  if (outcome === "sent") logger.info?.(fields, "OTP send");
+  else logger.warn?.(fields, "OTP send");
+}
 
 /** Private account-identity views. Never returns raw provider keys. */
 router.get("/account/identities", requireAuth, async (req, res) => {
@@ -68,12 +88,18 @@ router.post(
       return;
     }
     const code = await createPhoneOtp("phone_link", phone, (req as AuthedRequest).player!.id);
-    if (!code) { res.status(503).json({ error: "سرویس حساب در دسترس نیست." }); return; }
+    if (!code) {
+      logOtpSend("phone_link", phone, "send_failed", "otp_challenge_unavailable");
+      res.status(503).json({ error: "سرویس حساب در دسترس نیست." });
+      return;
+    }
     const sent = await sendOtpSms(phone, code);
     if (!sent.ok) {
+      logOtpSend("phone_link", phone, sent.reason === "not_configured" ? "not_configured" : "send_failed", sent.reason);
       res.status(503).json({ error: "سرویس پیامک فعال نیست؛ بعداً تلاش کن." });
       return;
     }
+    logOtpSend("phone_link", phone, "sent");
     res.json({ ok: true, expiresInSec: 300, masked: maskPhone(phone) });
   },
 );
@@ -124,7 +150,16 @@ router.post(
     // Anti-enumeration: identical response whether or not the phone is linked.
     if (owner) {
       const code = await createPhoneOtp("phone_recovery", phone, owner);
-      if (code) await sendOtpSms(phone, code);
+      if (!code) {
+        logOtpSend("phone_recovery", phone, "send_failed", "otp_challenge_unavailable");
+      } else {
+        const sent = await sendOtpSms(phone, code);
+        logOtpSend("phone_recovery", phone, sent.ok ? "sent" : sent.reason === "not_configured" ? "not_configured" : "send_failed", sent.reason);
+      }
+    } else {
+      // Server-side observability only — the HTTP response is identical to
+      // the linked-phone path, so nothing is enumerable from the outside.
+      logOtpSend("phone_recovery", phone, "not_linked");
     }
     res.json({ ok: true, expiresInSec: 300 });
   },

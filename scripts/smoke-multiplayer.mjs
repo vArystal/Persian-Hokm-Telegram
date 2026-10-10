@@ -559,9 +559,12 @@ let matchChampion = null;
   else fail("loser history", JSON.stringify(loserHistory.data?.matches?.[0]));
 
   const rankings = await api("/rankings", { token: host.token });
-  const seen = (rankings.data ?? []).find((row) => row.player === champion.player.displayName);
+  // OPT-3: { board, me } shape — the board is the clean top-12, the caller's
+  // own row is separate.
+  if (!Array.isArray(rankings.data?.board)) fail("rankings shape", "data.board is not an array");
+  const seen = (rankings.data?.board ?? []).find((row) => row.player === champion.player.displayName);
   if (seen) ok(`rankings now include the real champion (${champion.player.displayName}, rank ${seen.rank})`);
-  else fail("rankings should list real players", JSON.stringify(rankings.data?.slice(0, 5)));
+  else fail("rankings should list real players", JSON.stringify(rankings.data?.board?.slice(0, 5)));
 
   const achievements = await api("/profile/achievements", { token: champion.token });
   const firstWin = (achievements.data ?? []).find((item) => item.id === "first-win");
@@ -2885,7 +2888,7 @@ checkpoint("friends-room lobby: private rooms, codes, deep links, host controls,
         const board = await api(`/rankings?period=${period}`, { token: p34a.token });
         if (board.status !== 200) continue;
         leaked = leaked.concat(
-          (board.data ?? []).filter(
+          (board.data?.board ?? []).filter(
             (entry) => String(entry.playerId ?? "").startsWith("bot-") || String(entry.player ?? "").startsWith("ربات"),
           ),
         );
@@ -2897,8 +2900,17 @@ checkpoint("friends-room lobby: private rooms, codes, deep links, host controls,
     for (const period of ["all", "daily", "weekly", "monthly"]) {
       const board = await api(`/rankings?period=${period}`, { token: p34a.token });
       if (board.status !== 200) { fail(`GET /rankings?period=${period}`, String(board.status)); continue; }
-      const entries = board.data ?? [];
-      if (!Array.isArray(entries)) fail(`ladder ${period} shape`, "not an array");
+      // OPT-3/API-001: response is { board, me } — `me` must be present
+      // (null on an empty ladder) and must mirror my board row when I am
+      // inside the top 12.
+      if (board.data?.me === undefined) fail(`ladder ${period} shape`, "me field missing");
+      const entries = board.data?.board ?? [];
+      if (board.data?.me && entries.some((entry) => entry.playerId === board.data.me.playerId)) {
+        const boardRow = entries.find((entry) => entry.playerId === board.data.me.playerId);
+        if (boardRow.rank === board.data.me.rank && boardRow.wins === board.data.me.wins) ok(`ladder ${period}: me mirrors my board row`);
+        else fail(`ladder ${period} me/board mismatch`, JSON.stringify({ boardRow, me: board.data.me }));
+      }
+      if (!Array.isArray(entries)) fail(`ladder ${period} shape`, "board is not an array");
       else if (entries.length > 0) {
         const wellFormed = entries.every((entry) => typeof entry.rank === "number" && entry.player && typeof entry.wins === "number" && typeof entry.rating === "number" && typeof entry.title === "string");
         if (wellFormed) ok(`ladder ${period}: ${entries.length} entries well-formed`);

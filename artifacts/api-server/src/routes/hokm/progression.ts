@@ -33,6 +33,10 @@ router.get("/rankings", requireAuth, async (req, res) => {
   // REAL data only: period boards aggregate the existing match_records; the
   // all-time board is the existing profile ranking. Fixtures are gone.
   const board = await computeLadder(period);
+  // OPT-3/API-001: the board stays the clean top 12; the caller's own row
+  // travels separately in `me` instead of being appended as a synthetic
+  // board entry (which blurred "top N" with "my row" and could show a
+  // rank-1 ghost row on an empty ladder).
   const entries = board.slice(0, 12).map((entry, index) => ({
     rank: index + 1,
     player: entry.displayName,
@@ -44,21 +48,40 @@ router.get("/rankings", requireAuth, async (req, res) => {
     periodWins: entry.periodWins,
     handsWon: entry.handsWon,
   }));
-  if (!board.some((entry) => entry.playerId === me.id)) {
-    const mine = board.find((entry) => entry.playerId === me.id);
-    entries.push({
-      rank: board.findIndex((entry) => entry.playerId === me.id) + 1 || board.length + 1,
-      player: me.displayName,
-      title: me.levelTitle,
-      rating: me.rating,
-      wins: me.wins,
-      trend: "",
-      playerId: me.id,
-      periodWins: mine?.periodWins ?? 0,
-      handsWon: mine?.handsWon ?? 0,
-    });
+  const myIndex = board.findIndex((entry) => entry.playerId === me.id);
+  let mine: (typeof entries)[number] | null = null;
+  if (entries.length > 0) {
+    if (myIndex >= 0) {
+      // Ranked inside the (full) ladder: my real row, at my real rank —
+      // whether or not that row is inside the top-12 board.
+      const entry = board[myIndex];
+      mine = {
+        rank: myIndex + 1,
+        player: entry.displayName,
+        title: entry.levelTitle,
+        rating: entry.rating,
+        wins: entry.wins,
+        trend: entry.trend,
+        playerId: entry.playerId,
+        periodWins: entry.periodWins,
+        handsWon: entry.handsWon,
+      };
+    } else {
+      // Unranked but the ladder exists: a synthetic profile row.
+      mine = {
+        rank: board.length + 1,
+        player: me.displayName,
+        title: me.levelTitle,
+        rating: me.rating,
+        wins: me.wins,
+        trend: "",
+        playerId: me.id,
+        periodWins: 0,
+        handsWon: 0,
+      };
+    }
   }
-  res.json(ListRankingsResponse.parse(entries));
+  res.json(ListRankingsResponse.parse({ board: entries, me: mine }));
 });
 
 // Top-5 weekly/monthly reward tiers (spec §3) — server-side config, never

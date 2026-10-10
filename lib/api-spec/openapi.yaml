@@ -1453,13 +1453,11 @@ paths:
           description: Ladder period (default all)
       responses:
         "200":
-          description: Top ranked players
+          description: The clean top-12 board plus the caller's own row
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/RankingEntry"
+                $ref: "#/components/schemas/ListRankingsResponse"
   /rewards/daily:
     get:
       operationId: getDailyReward
@@ -2446,6 +2444,27 @@ components:
         playerId: { type: string }
         periodWins: { type: integer, description: Wins inside the selected ladder period }
         handsWon: { type: integer, description: Hands won inside the selected ladder period }
+    ListRankingsResponse:
+      type: object
+      description: >-
+        OPT-3/API-001: the board is the clean top 12 ("top N"), `me` is the
+        caller's own row — never a synthetic entry appended to the board.
+        `me` mirrors the caller's board entry when they are inside the top
+        12, falls back to their real full-ladder row when ranked below it,
+        is a synthetic profile row when unranked on a non-empty board, and
+        is null when the board is empty.
+      required: [board, me]
+      properties:
+        board:
+          type: array
+          description: Top 12 ladder entries, ranks 1..N
+          items:
+            $ref: "#/components/schemas/RankingEntry"
+        me:
+          description: The caller's own row (null when the board is empty)
+          anyOf:
+            - $ref: "#/components/schemas/RankingEntry"
+            - type: "null"
     LadderRewardTier:
       type: object
       required: [rank, coins, gems]

@@ -470,6 +470,16 @@ export interface RankingEntry {
   handsWon?: number;
 }
 
+/**
+ * OPT-3/API-001: the board is the clean top 12 ("top N"), `me` is the caller's own row — never a synthetic entry appended to the board. `me` mirrors the caller's board entry when they are inside the top 12, falls back to their real full-ladder row when ranked below it, is a synthetic profile row when unranked on a non-empty board, and is null when the board is empty.
+ */
+export interface ListRankingsResponse {
+  /** Top 12 ladder entries, ranks 1..N */
+  board: RankingEntry[];
+  /** The caller's own row (null when the board is empty) */
+  me: RankingEntry | null;
+}
+
 export interface LadderRewardTier {
   rank: number;
   coins: number;

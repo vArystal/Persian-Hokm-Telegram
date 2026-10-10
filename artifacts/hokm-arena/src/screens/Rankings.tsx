@@ -71,10 +71,18 @@ export function Rankings() {
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
   const [clanName, setClanName] = useState('');
   const qc = useQueryClient();
-  const entries = query.data ?? [];
+  // OPT-3/API-001: the API now returns { board, me } — the board is the clean
+  // top 12 and `me` is the caller's own row. Rendered rows stay identical to
+  // the old shape: my row is appended to the list (after the board) whenever
+  // it is not already on the board, so the layout is unchanged.
+  const board = query.data?.board ?? [];
+  const mine = query.data?.me ?? null;
+  const entries = mine && !board.some((entry: any) => entry.playerId === mine.playerId)
+    ? [...board, mine]
+    : board;
   const tournament = tournamentQuery.data;
   const clans = clansQuery.data ?? [];
-  const myEntry = entries.find((entry: any) => entry.playerId && entry.playerId === profileQuery.data?.id);
+  const myEntry = mine;
   const periodLabel = t(LADDER_PERIODS.find((item) => item.key === period)?.label ?? '');
   const doJoinTournament = () => joinTournament.mutate(undefined, {
     onSuccess: () => {

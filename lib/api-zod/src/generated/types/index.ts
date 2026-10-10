@@ -60,6 +60,7 @@ export * from './leaveClan200';
 export * from './listMyMatchHistoryParams';
 export * from './listRankingsParams';
 export * from './listRankingsPeriod';
+export * from './listRankingsResponse';
 export * from './listRoomsParams';
 export * from './lobbySummary';
 export * from './lobbySummaryFeaturedEvent';
