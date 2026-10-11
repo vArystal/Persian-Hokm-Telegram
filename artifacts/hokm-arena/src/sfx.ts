@@ -41,7 +41,7 @@ export const sfx = {
     } catch { /* storage unavailable — keep session-only */ }
     return next;
   },
-  play(name: 'card' | 'collect' | 'coin' | 'deal'): void {
+  play(name: 'card' | 'collect' | 'coin' | 'deal' | 'achievement'): void {
     if (!stored()) return;
     try {
       if (!ctx) {
@@ -62,6 +62,11 @@ export const sfx = {
         tone(t + 0.07, 1319, 0.13, 'square', 0.03);
       } else if (name === 'deal') {
         for (let i = 0; i < 4; i++) tone(t + i * 0.055, 440 + i * 70, 0.045, 'triangle', 0.028);
+      } else if (name === 'achievement') {
+        // OPT-7 (UX-004): triumphant rising arpeggio C5-E5-G5-C6 + shimmer.
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, i) => tone(t + i * 0.09, freq, i === 3 ? 0.24 : 0.1, 'triangle', 0.045));
+        tone(t + 0.28, 1318.5, 0.3, 'sine', 0.035);
       }
     } catch { /* audio unavailable — silent */ }
   },

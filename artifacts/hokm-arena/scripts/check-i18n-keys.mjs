@@ -125,6 +125,11 @@ const WIRE_ALLOWLIST = new Set([
   'پشت کارت', 'میز', 'قاب آواتار', 'حباب گفتگو', 'جشن کوت', 'لوازم میز', 'بسته\u200cی جمله\u200cها', 'بنر پروفایل',
   'کیر', 'کص', 'کس', 'جنده', 'حرومزاده', 'عوضی', 'هرزه', 'پیس', 'ننه\u200cتو',
   'ي', 'ك',
+  // OPT-7 (UX-004): wire-format parsing of server achievement
+  // notifications (progression.ts notify): title prefix «دستاورد باز شد:»
+  // — data, not UI copy. (The reward is parsed from the «·» separator,
+  // which needs no Persian literal.)
+  'دستاورد باز شد:',
 ]);
 
 const UI_SCAN_FILES = [

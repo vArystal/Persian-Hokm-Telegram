@@ -504,6 +504,14 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 }
 
 
+/* --- OPT-7 (UX-004): achievement toast entrance --- */
+.toast-drop { animation: toast-drop 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes toast-drop {
+  from { opacity: 0; transform: translateY(-10px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .toast-drop { animation: none; } }
+
 /* --- Equipped cosmetics (data-attribute driven, Phase 13) --- */
 /* Opponent card backs: fanned minis rendered from table state. */
 .mini-card-back { background: linear-gradient(135deg, #7a2d3e 0%, #4e1c29 100%); }

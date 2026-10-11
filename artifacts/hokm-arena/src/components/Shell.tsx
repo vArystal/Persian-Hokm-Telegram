@@ -6,6 +6,7 @@ import { formatNumber } from '../lib/format';
 import { Avatar } from './Avatar';
 import { BottomNav } from './BottomNav';
 import { Feedback } from './Feedback';
+import { AchievementToastHost } from './AchievementToast';
 import { LocaleContext, useT } from '../i18n';
 
 export function Shell({ children, onFeedback }: { children: React.ReactNode; onFeedback?: (kind: 'success' | 'error', message: string) => void }) {
@@ -52,6 +53,7 @@ export function Shell({ children, onFeedback }: { children: React.ReactNode; onF
         <div className="mx-auto max-w-[1420px] px-5 py-7 sm:px-8 lg:px-10"><div className="pb-24">{children}</div><BottomNav /></div>
       </main>
       {localFeedback && <Feedback kind={localFeedback.kind} message={localFeedback.message} onClose={() => setLocalFeedback(null)} />}
+      <AchievementToastHost notifications={notifications} />
     </div>
   );
 }
