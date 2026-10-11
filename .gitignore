@@ -53,3 +53,4 @@ backups/
 *.zip
 .route-registry/
 .opt4-probe/
+.opt5-probe/
