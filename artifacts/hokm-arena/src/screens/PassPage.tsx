@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { sfx } from '../sfx';
 import { useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, Check, Clock3, Coins, Dices, Gift, Crown, Eye, Gem, Lock, Sparkles, Star, Target, Trophy, X } from 'lucide-react';
@@ -24,6 +24,7 @@ import { ErrorBanner } from '../components/ErrorBanner';
 
 
 function WheelCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {
+  const reduced = useReducedMotion();
   const t = useT();
   const qc = useQueryClient();
   const wheelQuery = useGetWheelState();
@@ -69,7 +70,7 @@ function WheelCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', mes
           <div className="flex flex-col items-center gap-4">
             <div className="relative h-36 w-36">
               <div className="absolute left-1/2 top-0 z-20 -translate-x-1/2 -translate-y-1/2"><div className="h-0 w-0 border-x-[7px] border-t-[12px] border-x-transparent border-t-[hsl(42_88%_62%)]" /></div>
-              <motion.div animate={{ rotate: spinning ? 1080 : 0 }} transition={{ duration: 1, ease: 'easeOut' }} className="h-full w-full rounded-full border-4 border-[hsl(42_82%_58%/.5)]" style={{ background: gradient }} />
+              <motion.div animate={{ rotate: spinning ? (reduced ? 360 : 1080) : 0 }} transition={reduced ? { duration: 0 } : { duration: 1, ease: 'easeOut' }} className="h-full w-full rounded-full border-4 border-[hsl(42_82%_58%/.5)]" style={{ background: gradient }} />
               <button data-testid="button-spin-wheel" onClick={doSpin} disabled={!canSpin} className="absolute left-1/2 top-1/2 z-10 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-4 border-[hsl(351_44%_12%)] bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] text-[10px] font-extrabold text-[hsl(350_55%_12%)] shadow-lg disabled:cursor-not-allowed disabled:opacity-60">{busy ? '…' : t('wheel.spin')}</button>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-1.5">{prizes.map((prize) => <span key={prize.coins} className="flex items-center gap-1 rounded-lg bg-[hsl(42_45%_93%/.12)] px-2 py-1 text-[10px] font-bold"><Coins size={11} className="text-[hsl(42_88%_62%)]" /> {formatNumber(prize.coins)}</span>)}</div>

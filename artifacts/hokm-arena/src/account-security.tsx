@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { ShieldCheck, Link2, Phone, Send, Check, Unlink, Loader2, AlertTriangle, KeyRound } from 'lucide-react';
 import { useT } from '@/i18n';
 
@@ -37,6 +37,7 @@ const input = 'w-full rounded-xl bg-[hsl(350_45%_12%)] px-4 py-3 text-sm text-[h
 const goldBtn = 'flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-4 py-2.5 text-sm font-extrabold text-[hsl(350_55%_12%)] disabled:opacity-50';
 
 export function AccountLinkPanel({ mode }: { mode: 'entry' | 'settings' }) {
+  const reduced = useReducedMotion();
   const t = useT();
   const [identities, setIdentities] = useState<Identity[] | null>(null);
   const [phone, setPhone] = useState('');
@@ -122,7 +123,7 @@ export function AccountLinkPanel({ mode }: { mode: 'entry' | 'settings' }) {
             )}
           </div>
         ) : confirmTg ? (
-          <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-2 rounded-xl bg-[hsl(351_55%_8%)] p-3">
+          <motion.div initial={reduced ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-2 rounded-xl bg-[hsl(351_55%_8%)] p-3">
             <div className="text-xs font-bold text-[hsl(42_45%_93%)]">{t('account.tg_confirm_title')}</div>
             <div className="mt-1 text-[11px] leading-5 text-[hsl(42_45%_93%/.65)]">{t('account.tg_confirm_desc')}</div>
             <div className="mt-1 text-xs font-bold text-[hsl(42_82%_58%)]">{tgName}</div>
@@ -185,7 +186,7 @@ export function AccountLinkPanel({ mode }: { mode: 'entry' | 'settings' }) {
       {error && <div className="flex items-center gap-1.5 rounded-xl bg-[hsl(4_50%_16%)] px-3 py-2 text-[11px] text-[hsl(10_80%_75%)]"><AlertTriangle size={13} />{error}</div>}
 
       {tg && ph && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-center gap-2 rounded-xl bg-[hsl(151_25%_14%)] px-3 py-2.5 text-[11px] font-bold text-[hsl(120_45%_80%)]">
+        <motion.div initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} className="flex items-center gap-2 rounded-xl bg-[hsl(151_25%_14%)] px-3 py-2.5 text-[11px] font-bold text-[hsl(120_45%_80%)]">
           <ShieldCheck size={15} />
           {t('account.protected')}
         </motion.div>
