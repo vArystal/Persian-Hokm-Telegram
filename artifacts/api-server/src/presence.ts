@@ -6,6 +6,15 @@ import { env } from "./lib/env";
  * connection (room or table stream) or a heartbeat within the last 45 seconds.
  * The client sends a lightweight heartbeat every 15 seconds, so brief network
  * hiccups do not immediately flip the presence indicator.
+ *
+ * MEMORY-ONLY, CLEARED ON RESTART, BY DESIGN (docs/runtime-state.md §1): the
+ * `entries` map lives only in this process. After a restart everyone shows
+ * offline until their client's next ~15s heartbeat — the user-visible
+ * consequence is a brief (<= presence TTL) gap in friends lists and "who is
+ * online" indicators. Presence is derived from SSE connections, which cannot
+ * survive a restart, so a durable presence table would only smooth this gap;
+ * if ever required, persist lastSeenAt on heartbeat with a TTL sweep and
+ * treat it as advisory (see docs/runtime-state.md §4).
  */
 
 const PRESENCE_TTL_MS = env.presenceTtlMs;

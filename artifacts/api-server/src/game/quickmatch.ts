@@ -6,6 +6,16 @@
  * casual entrant may instead opt in to three bots after five seconds. Each
  * matched player keeps a `matchedRoom` marker so their queue status can point
  * them at the new table even after the queue slot is released.
+ *
+ * MEMORY-ONLY, CLEARED ON RESTART, BY DESIGN (docs/runtime-state.md §1): the
+ * `queue` array and `matchedRooms` markers live only in this process. After a
+ * restart every waiting player is silently dropped from the queue — the
+ * user-visible consequence is a status of "not in queue" on their next poll;
+ * nothing is charged, so nothing is lost but time. If a durable queue is
+ * ever required, persist one row per queued player (e.g. a
+ * `quickmatch_queue` table written in joinQueue/leaveQueue and drained by the
+ * 4-player pop) and hydrate it on boot — the pop logic below operates on the
+ * in-memory array either way.
  */
 
 export type QuickMatchEntry = {
