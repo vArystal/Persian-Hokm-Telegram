@@ -299,7 +299,7 @@ export function Home() {
             ))}</div> : <EmptyBlock dark className="text-xs">{t('home.live_empty')}</EmptyBlock>}
           </section>
           <section className="reveal-3">
-            <SectionHeader dark eyebrow={t('home.rooms_eyebrow')} title={t('home.rooms_title')} action={<Link href="/rooms" data-testid="link-view-all-rooms" className="flex items-center gap-1 text-xs font-bold text-[hsl(42_88%_62%)]">{t('home.all_rooms')}<ArrowLeft size={14} /></Link>} />
+            <SectionHeader dark eyebrow={t('home.rooms_eyebrow')} title={t('home.rooms_title')} action={<Link href="/rooms" data-testid="link-view-all-rooms" className="flex min-h-[24px] items-center gap-1 text-xs font-bold text-[hsl(42_88%_62%)]">{t('home.all_rooms')}<ArrowLeft size={14} /></Link>} />
             <div className="space-y-3">{rooms.slice(0, 3).map((room) => <RoomRow dark key={room.id} room={room} onFeedback={(kind, message) => setFeedback({ kind, message })} />)}{!roomsQuery.isLoading && rooms.length === 0 && <EmptyState dark icon={LayoutGrid} title={t('home.rooms_empty_title')} detail={t('home.rooms_empty_detail')} href="/rooms" action={t('home.create_room')} />}{roomsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-[74px]" />)}</div>
           </section>
         </div>
@@ -311,7 +311,7 @@ export function Home() {
           </Link>
           <Panel variant="dark" crest khatam className="reveal-4">
             {watermark(Trophy)}
-            <div className="relative"><SectionHeader dark eyebrow={t('common.this_week')} title={t('home.rank_title')} action={<Link href="/rankings" data-testid="link-view-rankings" className="text-xs font-bold text-[hsl(42_88%_62%)]">{t('home.view_all')}</Link>} /><div className="space-y-1">{rankings.slice(0, 4).map((entry, i) => <RankingRow dark key={`${entry.rank}-${entry.player}`} entry={entry} highlight={i === 0} />)}{rankingsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-12" />)}</div></div>
+            <div className="relative"><SectionHeader dark eyebrow={t('common.this_week')} title={t('home.rank_title')} action={<Link href="/rankings" data-testid="link-view-rankings" className="inline-flex min-h-[24px] items-center text-xs font-bold text-[hsl(42_88%_62%)]">{t('home.view_all')}</Link>} /><div className="space-y-1">{rankings.slice(0, 4).map((entry, i) => <RankingRow dark key={`${entry.rank}-${entry.player}`} entry={entry} highlight={i === 0} />)}{rankingsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-12" />)}</div></div>
           </Panel>
         </div>
       </div>

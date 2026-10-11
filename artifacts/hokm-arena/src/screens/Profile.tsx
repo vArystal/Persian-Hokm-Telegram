@@ -106,7 +106,7 @@ function PrivacyCard({ onFeedback }: { onFeedback: (kind: 'success' | 'error', m
             <button data-testid="button-delete-cancel" onClick={() => setConfirming(false)} className="rounded-xl border border-[hsl(var(--border))] px-3 py-2 text-[11px] font-bold">{t('privacy.cancel')}</button>
           </>
         ) : (
-          <button data-testid="button-delete-start" onClick={() => setConfirming(true)} className="text-[11px] font-bold text-destructive underline decoration-dotted underline-offset-4">{t('privacy.delete')}</button>
+          <button data-testid="button-delete-start" onClick={() => setConfirming(true)} className="py-1 text-[11px] font-bold text-destructive underline decoration-dotted underline-offset-4">{t('privacy.delete')}</button>
         )}
       </div>
     </Panel>
@@ -162,7 +162,7 @@ export function Profile() {
           </div>
         </section>
         <section>
-          <SectionHeader eyebrow={summary ? t('profile.history_eyebrow', { wins: formatNumber(summary.wins), losses: formatNumber(summary.losses) }) : undefined} title={t('profile.history_title')} action={<Link href="/rooms" data-testid="link-profile-play" className="text-xs font-bold text-[hsl(var(--accent))]">{t('profile.play_new')}</Link>} />
+          <SectionHeader eyebrow={summary ? t('profile.history_eyebrow', { wins: formatNumber(summary.wins), losses: formatNumber(summary.losses) }) : undefined} title={t('profile.history_title')} action={<Link href="/rooms" data-testid="link-profile-play" className="inline-flex min-h-[24px] items-center text-xs font-bold text-[hsl(var(--accent))]">{t('profile.play_new')}</Link>} />
           <div className="space-y-2">
             {historyQuery.isError && <ErrorBanner message={t('error.load')} onRetry={() => historyQuery.refetch()} />}
             {historyQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-16 rounded-2xl" />)}
