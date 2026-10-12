@@ -4,6 +4,7 @@ import { requireAuth, type AuthedRequest } from "../middlewares/auth";
 import { rateLimit } from "../middlewares/rate-limit";
 import { validateTelegramInitDataDetailed } from "../auth/telegram";
 import { createSessionToken } from "../auth/tokens";
+import { playerStore } from "../auth/players";
 import {
   ensureTelegramIdentity,
   linkPhoneIdentity,
@@ -181,7 +182,16 @@ router.post(
       res.status(400).json({ error: "کد واردشده درست نیست یا منقضی شده است." });
       return;
     }
-    const { token } = createSessionToken(owner, false);
+    const player = await playerStore.get(owner);
+    if (!player) {
+      res.status(400).json({ error: "کد واردشده درست نیست یا منقضی شده است." });
+      return;
+    }
+    // #6: recovery proves the phone owner controls the account — revoke every
+    // previously issued session, then mint a fresh one at the new version.
+    player.sessionVersion = (player.sessionVersion ?? 0) + 1;
+    await playerStore.persist(player);
+    const { token } = createSessionToken(owner, false, player.sessionVersion);
     res.json({ ok: true, token });
   },
 );

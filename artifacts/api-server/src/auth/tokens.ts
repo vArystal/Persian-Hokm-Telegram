@@ -13,6 +13,10 @@ export type SessionPayload = {
   jti: string;
   /** true when the session came from a guest (non-Telegram) login */
   gst?: boolean;
+  /** Player's sessionVersion at mint (#6). Tokens minted before this change
+   *  carry no ver and are treated as 0, so pre-migration sessions survive
+   *  until the first bump. */
+  ver?: number;
 };
 
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
@@ -65,7 +69,7 @@ function sign(data: string): string {
 }
 
 /** Issue a signed session token for a player. */
-export function createSessionToken(playerId: string, isGuest: boolean): {
+export function createSessionToken(playerId: string, isGuest: boolean, sessionVersion = 0): {
   token: string;
   payload: SessionPayload;
 } {
@@ -76,6 +80,7 @@ export function createSessionToken(playerId: string, isGuest: boolean): {
     exp: now + SESSION_TTL_SECONDS,
     jti: randomBytes(12).toString("hex"),
     ...(isGuest ? { gst: true } : {}),
+    ver: sessionVersion,
   };
   const encoded = b64url(JSON.stringify(payload));
   const token = `${encoded}.${sign(encoded)}`;

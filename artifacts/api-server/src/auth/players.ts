@@ -60,6 +60,7 @@ function freshProfile(id: string, displayName: string, handle: string): Player {
     koots: 0,
     streak: 0,
     banned: false,
+    sessionVersion: 0,
     isGuest: false,
     createdAt: new Date().toISOString(),
     // Phase 18 achievement counters
@@ -272,6 +273,10 @@ export class PlayerStore {
     const player = await this.get(playerId);
     if (!player) return null;
     player.banned = banned;
+    if (banned) {
+      // #6: a ban is an account-level event — revoke every live session.
+      player.sessionVersion = (player.sessionVersion ?? 0) + 1;
+    }
     this.players.set(playerId, player);
     await saveProfile(player);
     return player;

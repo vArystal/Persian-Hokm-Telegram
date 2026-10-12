@@ -60,6 +60,11 @@
   "requireAuth|requireAdmin|<handler>"
  ],
  [
+  "POST",
+  "/admin/stars/refund",
+  "requireAuth|requireAdmin|<handler>"
+ ],
+ [
   "GET",
   "/admin/telegram-auth-diagnostics",
   "requireAuth|requireAdmin|<handler>"
@@ -82,6 +87,11 @@
  [
   "POST",
   "/auth/heartbeat",
+  "requireAuth|<handler>"
+ ],
+ [
+  "POST",
+  "/auth/logout",
   "requireAuth|<handler>"
  ],
  [

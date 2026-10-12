@@ -116,6 +116,14 @@
       "tag": "0015_star_payments",
       "checksum": "",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1791804317915,
+      "tag": "0016_session_version",
+      "checksum": "",
+      "breakpoints": true
     }
   ]
 }

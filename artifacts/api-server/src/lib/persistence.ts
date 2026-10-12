@@ -39,6 +39,8 @@ export type ProfileSnapshot = {
   koots: number;
   streak: number;
   banned: boolean;
+  /** Session revocation version (#6): tokens embed the value at mint; a bump rejects all devices. */
+  sessionVersion?: number;
   /** Equipped cosmetic ids (null = default skin). Mirrored to Postgres. */
   equippedCardBack?: string | null;
   equippedTable?: string | null;
@@ -336,6 +338,7 @@ export async function findProfile(playerId: string): Promise<ProfileSnapshot | n
       koots: row.koots,
       streak: row.streak,
       banned: Boolean(row.banned),
+      sessionVersion: row.sessionVersion ?? 0,
       equippedCardBack: row.equippedCardBack ?? null,
       equippedTable: row.equippedTable ?? null,
       equippedFrame: row.equippedFrame ?? null,
@@ -449,6 +452,7 @@ export async function saveProfile(profile: ProfileSnapshot) {
           koots: profile.koots,
           streak: profile.streak,
           banned: profile.banned ? 1 : 0,
+          sessionVersion: profile.sessionVersion ?? 0,
           equippedCardBack: profile.equippedCardBack ?? null,
           equippedTable: profile.equippedTable ?? null,
           equippedFrame: profile.equippedFrame ?? null,

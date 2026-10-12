@@ -30,6 +30,8 @@ export const playerProfiles = pgTable("player_profiles", {
   koots: integer("koots").notNull().default(0),
   streak: integer("streak").notNull().default(0),
   banned: integer("banned").notNull().default(0),
+  /** Bumped on logout/ban/recovery; tokens with a stale ver are rejected (finding #6). */
+  sessionVersion: integer("session_version").notNull().default(0),
   equippedCardBack: text("equipped_card_back"),
   equippedTable: text("equipped_table"),
   equippedFrame: text("equipped_frame"),

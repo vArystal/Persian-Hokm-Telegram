@@ -906,7 +906,7 @@ export async function openSession(
   isGuest: boolean,
   extras?: { nameGenerated?: boolean; suggestedName?: string | null },
 ) {
-  const { token, payload } = createSessionToken(player.id, isGuest);
+  const { token, payload } = createSessionToken(player.id, isGuest, player.sessionVersion ?? 0);
   await saveSession({
     id: payload.jti,
     playerId: player.id,

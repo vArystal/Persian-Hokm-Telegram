@@ -499,6 +499,16 @@ router.get("/auth/me", requireAuth, async (req, res) => {
   res.json(GetMySessionResponse.parse(await profileResponse(request.player!)));
 });
 
+router.post("/auth/logout", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  // #6: logout is account-level — bumping sessionVersion revokes this
+  // player's tokens on every device, not just the one logging out.
+  const player = request.player!;
+  player.sessionVersion = (player.sessionVersion ?? 0) + 1;
+  await playerStore.persist(player);
+  res.json({ ok: true });
+});
+
 router.post("/auth/heartbeat", requireAuth, async (req, res) => {
   const request = req as AuthedRequest;
   markSeen(request.player!.id);

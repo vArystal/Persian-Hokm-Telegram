@@ -54,6 +54,12 @@ export async function requireAuth(
       res.status(403).json({ error: "حساب شما توسط مدیریت مسدود شده است." });
       return;
     }
+    // #6 session revocation: a mismatched ver means the token predates a
+    // logout/ban/recovery bump — reject on the next request, all devices.
+    if ((payload.ver ?? 0) !== (player.sessionVersion ?? 0)) {
+      res.status(401).json({ error: "Missing or expired session. Please sign in again." });
+      return;
+    }
     req.player = player;
     req.session = payload;
     next();

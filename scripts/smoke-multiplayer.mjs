@@ -1297,7 +1297,9 @@ const adminToken = adminRes.data?.token;
   else fail("banned player should 403", `got ${blocked.status}`);
   const unban = await api(`/admin/players/${modGuests[0].player.id}/unban`, { method: "POST", token: adminToken, body: {} });
   const revived = await api("/profile/me", { token: modGuests[0].token });
-  if (unban.status === 200 && revived.status === 200) ok("ban lifted; player can play again");
+  // Finding #6: the ban bumped sessionVersion, so the pre-ban token stays
+  // revoked even after the unban — the player signs in again instead.
+  if (unban.status === 200 && revived.status === 401) ok("ban lifted; pre-ban token stays revoked (#6), fresh login required");
   else fail("unban flow", `unban ${unban.status}, revive ${revived.status}`);
 }
 
