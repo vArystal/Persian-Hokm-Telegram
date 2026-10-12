@@ -141,7 +141,7 @@ router.delete("/account/identities/:identityId", requireAuth, async (req, res) =
 
 router.post(
   "/auth/phone/request-otp",
-  rateLimit({ name: "auth.phone_otp", message: "درخواست کد زیاد فرستادی؛ کمی صبر کن." }),
+  rateLimit({ name: "auth.phone_otp", key: (req) => req.ip ?? "unknown", message: "درخواست کد زیاد فرستادی؛ کمی صبر کن." }),
   async (req, res) => {
     const raw = (req.body as { phone?: unknown })?.phone;
     const phone = typeof raw === "string" ? normalizeIranPhone(raw) : null;
@@ -167,7 +167,7 @@ router.post(
 
 router.post(
   "/auth/phone/verify",
-  rateLimit({ name: "auth.phone_verify", message: "کمی صبر کن و دوباره امتحان کن." }),
+  rateLimit({ name: "auth.phone_verify", key: (req) => req.ip ?? "unknown", message: "کمی صبر کن و دوباره امتحان کن." }),
   async (req, res) => {
     const raw = (req.body as { phone?: unknown })?.phone;
     const code = (req.body as { code?: unknown })?.code;
