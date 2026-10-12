@@ -1,6 +1,6 @@
 import { env } from "./env";
 import { and, desc, eq, isNull } from "drizzle-orm";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { logger } from "./logger";
 
 type DbModule = typeof import("@workspace/db");
@@ -179,7 +179,8 @@ export async function createPhoneOtp(purpose: "phone_link" | "phone_recovery", p
     "UPDATE otp_challenges SET consumed_at = now() WHERE purpose = $1 AND phone = $2 AND consumed_at IS NULL",
     [purpose, phone],
   );
-  const code = String(100000 + Math.floor(Math.random() * 900000));
+  // Security: Math.random is not CSPRNG — recovery codes gate full session tokens.
+  const code = String(100000 + randomInt(900000));
   await d.pool.query(
     "INSERT INTO otp_challenges (id, player_id, purpose, phone, code_hash, expires_at) VALUES ($1, $2, $3, $4, $5, $6)",
     [`otp-${Date.now()}-${randomBytes(4).toString("hex")}`, playerId, purpose, phone, hashOf(phone, code), new Date(Date.now() + OTP_TTL_MS)],
