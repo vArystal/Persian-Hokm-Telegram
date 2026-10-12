@@ -25,10 +25,12 @@ const catalog = await api('/shop/catalog', buyer.token);
 const backed = catalog.filter((item) => ['میز','پشت کارت'].includes(item.category));
 assert.equal(backed.length, 8); // the ninth table is VIP-only and hidden from guests
 for (const item of backed) {
-  assert.equal(item.image, `/shop/${item.id}.png`);
+  // 28ca69d switched shop art to original SVGs — assert against the
+  // catalog's own image path instead of a hardcoded extension.
+  assert.match(item.image, new RegExp(`^/shop/${item.id}\\.(svg|png)$`));
   const image = await fetch(`${base}${item.image}`);
   assert.equal(image.status, 200, `asset ${item.id}`);
-  assert.match(image.headers.get('content-type') ?? '', /image\/png/);
+  assert.match(image.headers.get('content-type') ?? '', /image\/(png|svg\+xml)/);
 }
 const vipImage = await fetch(`${base}/shop/table-persian-garden.png`);
 assert.equal(vipImage.status, 200);
