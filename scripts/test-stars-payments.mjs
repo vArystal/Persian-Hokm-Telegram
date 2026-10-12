@@ -35,9 +35,11 @@ import {
   findStarPayment,
   markStarPaymentGranted,
   markStarPaymentRefunded,
+  markStarPaymentRefundFailed,
   recordStarPayment,
   settleStarPaymentRefund,
 } from "../src/lib/star-payments";
+import { linkTelegramIdentity, playerIdForTelegramId } from "../src/lib/account-identity";
 import { grantVip, hasPassPremium, unlockPassPremium, VIP_DURATION_DAYS } from "../src/lib/seasonpass";
 import { initPersistence, persistencePool } from "../src/lib/persistence";
 import { playerStore } from "../src/auth/players";
@@ -146,6 +148,40 @@ async function main() {
     status: (await findStarPayment(shopEntry.chargeId))?.status,
   }));
 
+  // ---- 5. payer-ownership resolution (Part B building blocks) ----
+  const owner = await playerStore.createGuest("پیمان تست چهار");
+  await linkTelegramIdentity(owner.id, { id: 70005, first_name: "مالک" });
+  const resolved = await playerIdForTelegramId(70005);
+  const unlinked = await playerIdForTelegramId(99999);
+  const rival = await playerStore.createGuest("پیمان تست پنج");
+  const conflict = await linkTelegramIdentity(rival.id, { id: 70005, first_name: "دیگری" });
+  const stillOwner = await playerIdForTelegramId(70005);
+  console.log("OWNER:" + JSON.stringify({
+    resolved: resolved, ownerOk: resolved === owner.id,
+    unlinked: unlinked, conflict: conflict.ok === false && conflict.conflict === true,
+    stillOwner: stillOwner === owner.id,
+  }));
+
+  // ---- 6. refund_failed rows stay retryable ----
+  const flaky = {
+    chargeId: "chg-flaky-1",
+    payerTelegramId: "70006",
+    targetPlayerId: "p-flaky",
+    payload: "shop:skin-royal:p-flaky",
+    kind: "shop",
+    itemId: "skin-royal",
+  };
+  await recordStarPayment(flaky);
+  await markStarPaymentGranted(flaky.chargeId);
+  await markStarPaymentRefundFailed(flaky.chargeId);
+  let flakyRow = await findStarPayment(flaky.chargeId);
+  const failedStatus = flakyRow?.status;
+  const recoverable = await markStarPaymentRefunded(flaky.chargeId);
+  flakyRow = await findStarPayment(flaky.chargeId);
+  console.log("FLAKY:" + JSON.stringify({
+    failedStatus, recoverable, recovered: flakyRow?.status,
+  }));
+
   process.exit(0);
 }
 main().catch((err) => { console.error(err); process.exit(1); });
@@ -222,6 +258,16 @@ const shop = grab("SHOP:");
 check("shop coins untouched by refund", shop.coinsUntouched === true);
 check("shop row flagged refunded for manual review", shop.status === "refunded");
 
+const owner = grab("OWNER:");
+check("linked tg id resolves to its account", owner.ownerOk === true);
+check("unlinked tg id resolves to null", owner.unlinked === null);
+check("second account linking same tg id conflicts", owner.conflict === true);
+check("original ownership unchanged after conflict", owner.stillOwner === true);
+
+const flaky = grab("FLAKY:");
+check("failed refund recorded as refund_failed", flaky.failedStatus === "refund_failed");
+check("refund_failed row can still settle to refunded", flaky.recoverable === true && flaky.recovered === "refunded");
+
 fs.rmSync(OUT_DIR, { recursive: true, force: true });
-console.log(failed === 0 ? "\nstars-payments: ALL PASS" : `\nstars-payments: ${failed} FAILED`);
+console.log(failed === 0 ? "\nstars-payments: ALL PASS (20 checks)" : `\nstars-payments: ${failed} FAILED`);
 process.exit(failed === 0 ? 0 : 1);

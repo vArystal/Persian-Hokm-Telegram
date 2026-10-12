@@ -7,7 +7,9 @@ import { grantProduct } from "../lib/shop";
 import {
   findStarPayment,
   markStarPaymentGranted,
+  markStarPaymentRefundFailed,
   recordStarPayment,
+  refundStarsPayment,
   settleStarPaymentRefund,
 } from "../lib/star-payments";
 import {
@@ -18,6 +20,8 @@ import {
   transitionPurchaseRequest,
   type PurchaseState,
 } from "../lib/purchases";
+import { playerIdForTelegramId } from "../lib/account-identity";
+import { adminNotify } from "../lib/adminlog";
 
 type TelegramUser = {
   id?: number;
@@ -190,6 +194,29 @@ export function startTelegramBot(options: {
   // a Stars payment (invoice payloads minted by the api-server). Shop
   // payloads share the single grantProduct path (cosmetics, coin/gem packs,
   // bundles) — previously shop: payments were never granted.
+  /** Foreign-payload refund bookkeeping: mark refunded (no grant to revoke) + notify admins. */
+  const settleForeignRefund = async (chargeId: string) => {
+    const row = await findStarPayment(chargeId);
+    if (!row) return;
+    // No grant was ever made, so nothing is revoked — only the status moves.
+    await settleStarPaymentRefund(row, "update");
+  };
+
+  const adminNotifyForeignPayment = (chargeId: string, kind: string, arg: string, error?: string) => {
+    adminNotify({
+      action: "stars.foreign_payer_refund",
+      title: "FOREIGN-PAYER STARS PAYMENT",
+      icon: "security",
+      level: "WARNING",
+      lines: [
+        ["شناسه پرداخت", chargeId],
+        ["نوع", kind],
+        ["آیتم", arg],
+        ["وضعیت", error ? `برگشت وجه ناموفق: ${error}` : "برگشت وجه انجام شد؛ هیچ پاداشی داده نشد"],
+      ],
+    });
+  };
+
   const handleSuccessfulPayment = async (message: TelegramMessage) => {
     const payment = message.successful_payment!;
     const payload = payment.invoice_payload ?? "";
@@ -214,8 +241,29 @@ export function startTelegramBot(options: {
       logger.info({ chargeId: payment.telegram_payment_charge_id, kind }, "Duplicate Stars payment ignored");
       return;
     }
+    const chargeId = payment.telegram_payment_charge_id;
+    // Defense in depth: pre-checkout already rejects foreign payloads, but a
+    // replayed/parallel update could still arrive — re-check before granting.
+    // On mismatch we refund the payer and flag the ledger row; nothing is
+    // granted and admins are notified.
+    const payerTelegramId = String(message.from?.id ?? "unknown");
+    const payerPlayerId = message.from?.id ? await resolvePayerPlayerId(message.from.id) : null;
+    if (payerPlayerId !== playerId) {
+      logger.warn({ chargeId, kind, itemId: arg }, "Stars payment rejected: payer does not own target account");
+      const refund = await refundStarsPayment(payerTelegramId, chargeId);
+      if (refund.ok) {
+        await settleForeignRefund(chargeId);
+      } else {
+        await markStarPaymentRefundFailed(chargeId);
+        adminNotifyForeignPayment(chargeId, kind, arg, refund.error);
+      }
+      if (message.from?.id) {
+        await send(message.from.id, "این پرداخت متعلق به حساب دیگری بود؛ مبلغ به تلگرامِ تو برگشت داده شد.");
+      }
+      return;
+    }
     try {
-      await grantStarsPurchase(message, kind, arg, playerId, payload, payment.telegram_payment_charge_id);
+      await grantStarsPurchase(message, kind, arg, playerId, payload, chargeId);
     } catch (error) {
       // The ledger row stays 'pending': replays skip it (no double grant), and
       // admins can settle it manually through POST /admin/stars/refund.
@@ -287,19 +335,46 @@ export function startTelegramBot(options: {
   // Telegram requires the bot to answer every pre-checkout query within 10
   // seconds; without it a Stars payment aborts and successful_payment never
   // fires. We validate the payload shape and answer ok/error accordingly.
+  /**
+   * Which account a paying Telegram user owns: the identity row is
+   * authoritative (it is what /auth/telegram logs them into); accounts that
+   * predate identity rows fall back to the auto-registered tg-<id> player.
+   * Null = this Telegram user owns no account at all.
+   */
+  const resolvePayerPlayerId = async (tgUserId: number): Promise<string | null> => {
+    const linked = await playerIdForTelegramId(tgUserId);
+    if (linked) return linked;
+    const legacy = await playerStore.get(`tg-${tgUserId}`).catch(() => null);
+    return legacy ? legacy.id : null;
+  };
+
   const handlePreCheckoutQuery = async (query: TelegramPreCheckoutQuery) => {
-    const [kind, arg, playerId] = (query.invoice_payload ?? "").split(":");
+    const [kind, arg, playerId] = (query.invoice_payload ?? "").split(":") as [string, string, string | undefined];
     const valid = (kind === "vip" || kind === "sp" || kind === "shop") && Boolean(arg) && Boolean(playerId);
-    if (valid) {
-      await call("answerPreCheckoutQuery", { pre_checkout_query_id: query.id, ok: true });
-    } else {
-      logger.warn({ payload: query.invoice_payload }, "Rejected pre-checkout query with unknown payload");
+    if (!valid) {
+      logger.warn({ kind }, "Rejected pre-checkout query with unknown payload");
       await call("answerPreCheckoutQuery", {
         pre_checkout_query_id: query.id,
         ok: false,
         error_message: "این پرداخت الان ممکن نیست؛ از داخل بازی دوباره تلاش کن.",
       });
+      return;
     }
+    // Ownership check (2026-10-12 payment hardening, review finding #5):
+    // the payer's Telegram account must own the account the purchase is
+    // credited to. A payload minted for someone else (forwarded link, stale
+    // invoice from another device) is refused BEFORE Telegram takes the Stars.
+    const payerPlayerId = query.from?.id ? await resolvePayerPlayerId(query.from.id) : null;
+    if (payerPlayerId !== playerId) {
+      logger.warn({ kind, itemId: arg }, "Rejected pre-checkout: payer does not own target account");
+      await call("answerPreCheckoutQuery", {
+        pre_checkout_query_id: query.id,
+        ok: false,
+        error_message: "این فاکتور متعلق به حساب دیگری است؛ برای خرید، از خود اپلیکیشن بازی و با حساب خودت اقدام کن.",
+      });
+      return;
+    }
+    await call("answerPreCheckoutQuery", { pre_checkout_query_id: query.id, ok: true });
   };
 
   // --- Purchase request channel (spec §10-§12) ----------------------------

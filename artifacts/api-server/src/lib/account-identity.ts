@@ -149,6 +149,14 @@ export async function listIdentitiesFor(playerId: string): Promise<PublicIdentit
   }));
 }
 
+/** Which account a Telegram user id is linked to, or null. Payment-ownership checks. */
+export async function playerIdForTelegramId(tgUserId: number): Promise<string | null> {
+  const d = await db(); if (!d) return null;
+  const rows = await d.db.select().from(d.playerIdentities)
+    .where(and(eq(d.playerIdentities.provider, "telegram"), eq(d.playerIdentities.providerKey, String(tgUserId)))).limit(1);
+  return rows[0]?.playerId ?? null;
+}
+
 export async function playerIdForPhone(phone: string): Promise<string | null> {
   const d = await db(); if (!d) return null;
   const rows = await d.db.select().from(d.playerIdentities)
