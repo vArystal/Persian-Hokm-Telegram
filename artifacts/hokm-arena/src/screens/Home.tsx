@@ -18,7 +18,7 @@ import { useVisibilityAwareInterval } from '@/hooks/useVisibilityAwareInterval';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { useT } from '@/i18n';
 import { errorText, formatNumber } from '../lib/format';
-import { HERO_MOTES, apiBaseUrl } from '../constants';
+import { apiBaseUrl } from '../constants';
 import { Skeleton } from '../components/Skeleton';
 import { Feedback } from '../components/Feedback';
 import { Shell } from '../components/Shell';
@@ -225,33 +225,42 @@ export function Home() {
   ];
   return (
     <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}>
-      {/* Full-bleed carpet hero (margins exactly cancel the Shell's px-5 py-7 / sm:px-8 / lg:px-10) */}
-      <div className="reveal carpet-night carpet-vignette relative -mx-5 -mt-7 mb-8 overflow-hidden px-6 pb-14 pt-12 text-center sm:-mx-8 lg:-mx-10">
-        <div className="play-aura absolute inset-0" />
-        <div className="medallion absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          {HERO_MOTES.map((m, i) => (
-            <span key={i} className="carpet-mote" style={{ left: m.l, width: m.w, height: m.w, opacity: m.o, animationDuration: `${m.d}s`, animationDelay: `${-i * 1.7}s` }} />
-          ))}
-        </div>
-        <div className="relative">
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[hsl(42_82%_58%/.35)] bg-[hsl(351_60%_8%/.6)] px-3.5 py-1.5 text-[10px] font-extrabold tracking-[.2em] text-[hsl(42_88%_62%)]"><span className="pulse-dot h-2 w-2 rounded-full bg-[hsl(42_88%_62%)]" />{t('home.live_badge')}</div>
-          <h1 data-testid="text-greeting" className="font-display text-4xl leading-[1.25] text-[hsl(42_45%_93%)] sm:text-5xl">{t('home.welcome_prefix')} {profile?.displayName?.split(' ')[0] ?? t('common.friend')}.</h1>
-          <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-[hsl(42_45%_93%/.62)]">{t('home.hero_sub')}</p>
-          <PrimaryButton href="/rooms" testid="link-start-playing" className="mt-7 px-6 py-3 text-sm"><Zap size={17} />{t('home.start_playing')}<ArrowLeft size={16} /></PrimaryButton>
-        </div>
-      </div>
-      <SeasonBanner />
-      {(lobbyQuery.isError) && (
-        <ErrorBanner
-          dark
-          message={t('error.load')}
-          onRetry={() => {
-            if (lobbyQuery.isError) lobbyQuery.refetch();
-          }}
-        />
-      )}
-      <div className="reveal-2 mb-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* Hub identity: Home mirrors the rofagha hub (social-page pattern) —
+          full-bleed carpet-night wrapper, panel hero with live stat chips,
+          gold greeting, every block a carpet-dark Panel with crest + khatam. */}
+      <div data-testid="home-page" className="carpet-night carpet-vignette relative -mx-5 -mt-7 -mb-24 px-5 pb-24 pt-7 text-[hsl(42_45%_93%)] sm:-mx-8 lg:-mx-10 sm:px-8 lg:px-10">
+        <Panel testid="home-hero" variant="dark" crest khatam padding="p-6" className="reveal relative mb-8">
+          <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
+          <div className="float-soft pointer-events-none absolute -left-8 -top-10 text-[hsl(42_82%_58%/.1)]"><Spade size={150} strokeWidth={1} /></div>
+          <div className="relative">
+            <PageHeader
+              dark
+              className="flex-wrap"
+              eyebrow={t('home.live_badge')}
+              title={<span data-testid="text-greeting">{t('home.welcome_prefix')} {profile?.displayName?.split(' ')[0] ?? t('common.friend')}</span>}
+              titleClassName="text-[hsl(42_88%_62%)]"
+              subtitle={t('home.hero_sub')}
+              action={<div className="flex gap-2.5">
+                <div className="min-w-16 rounded-2xl border border-[hsl(150_60%_50%/.3)] bg-[hsl(150_60%_50%/.1)] px-4 py-2.5 text-center">
+                  <div className="text-lg font-extrabold text-[hsl(150_60%_65%)]">{lobbyQuery.isLoading ? '…' : formatNumber(lobby?.onlinePlayers)}</div>
+                  <div className="text-[9px] font-bold text-[hsl(150_60%_65%)]">{t('home.stat_online')}</div>
+                </div>
+                <div className="min-w-16 rounded-2xl border border-[hsl(42_45%_93%/.14)] bg-[hsl(42_45%_93%/.06)] px-4 py-2.5 text-center">
+                  <div className="text-lg font-extrabold text-[hsl(42_88%_62%)]">{lobbyQuery.isLoading ? '…' : formatNumber(lobby?.openRooms)}</div>
+                  <div className="text-[9px] font-bold text-[hsl(42_45%_93%/.55)]">{t('home.stat_open_rooms')}</div>
+                </div>
+              </div>}
+            />
+            <div className="-mb-1 flex flex-wrap items-center gap-3">
+              <PrimaryButton href="/rooms" testid="link-start-playing" className="px-6 py-3 text-sm"><Zap size={16} /> {t('home.start_playing')} <ArrowLeft size={15} /></PrimaryButton>
+              <span className="flex items-center gap-1.5 text-xs text-[hsl(42_45%_93%/.55)]"><span className="pulse-dot h-2 w-2 rounded-full bg-[hsl(42_88%_62%)]" />{lobbyQuery.isLoading ? '' : `${formatNumber(lobby?.liveTables)} ${t('home.stat_live')}`}</span>
+            </div>
+          </div>
+        </Panel>
+        {lobbyQuery.isError && <ErrorBanner dark message={t('error.load')} onRetry={() => lobbyQuery.refetch()} />}
+        <SeasonBanner />
+                <div className="reveal-2 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(({ label, value, suffix, icon: Icon }) => (
           <Panel key={label} variant="dark" crest khatam padding="p-4">
             <div className="relative mb-3 flex items-center justify-between"><span className="text-[11px] font-semibold text-[hsl(42_45%_93%/.6)]">{label}</span><Icon size={17} className="text-[hsl(42_88%_62%)]" /></div>
@@ -259,13 +268,14 @@ export function Home() {
           </Panel>
         ))}
       </div>
-      <div className="reveal-2">
+                <div className="reveal-2 mt-7">
           <Panel variant="dark" crest khatam padding="p-6 sm:p-8 lg:p-10">
             {watermark(Crown)}
             <div className="relative max-w-xl"><PageEyebrow dark className="mb-7 flex items-center gap-2"><Sparkles size={15} />{t('home.event_eyebrow')}</PageEyebrow><h2 data-testid="text-featured-event" className="foil-text font-display text-3xl leading-tight sm:text-4xl">{lobby?.featuredEvent?.title ?? t('festival.default_title')}</h2><p className="mt-3 max-w-md text-sm leading-7 text-[hsl(42_45%_93%/.65)]">{lobby?.featuredEvent?.subtitle ?? t('home.event_desc')}</p><div className="mt-7 flex flex-wrap items-center gap-3"><PrimaryButton href="/rankings#iran-tournaments" testid="button-join-event">{t('home.view_calendar')}</PrimaryButton><span className="flex items-center gap-1.5 text-xs text-[hsl(42_45%_93%/.6)]"><CalendarDays size={14} /> {formatNumber(lobby?.featuredEvent?.daysLeft)} {t('home.days_left')} </span></div></div>
           </Panel>
       </div>
-      {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
+        {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
+      </div>
     </Shell>
   );
 }
