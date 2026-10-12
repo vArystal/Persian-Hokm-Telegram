@@ -40,10 +40,19 @@ type TelegramCallbackQuery = {
   message?: TelegramMessage;
 };
 
+type TelegramPreCheckoutQuery = {
+  id: string;
+  from: TelegramUser;
+  currency: string;
+  total_amount: number;
+  invoice_payload: string;
+};
+
 type TelegramUpdate = {
   update_id: number;
   message?: TelegramMessage;
   callback_query?: TelegramCallbackQuery;
+  pre_checkout_query?: TelegramPreCheckoutQuery;
 };
 
 type TelegramApiResponse<T> = {
@@ -209,6 +218,24 @@ export function startTelegramBot(options: {
           : `پرداختت دریافت شد؛ این آیتم از قبل در کلکسیون تو بود.`,
         mainKeyboard(),
       );
+    }
+  };
+
+  // Telegram requires the bot to answer every pre-checkout query within 10
+  // seconds; without it a Stars payment aborts and successful_payment never
+  // fires. We validate the payload shape and answer ok/error accordingly.
+  const handlePreCheckoutQuery = async (query: TelegramPreCheckoutQuery) => {
+    const [kind, arg, playerId] = (query.invoice_payload ?? "").split(":");
+    const valid = (kind === "vip" || kind === "sp" || kind === "shop") && Boolean(arg) && Boolean(playerId);
+    if (valid) {
+      await call("answerPreCheckoutQuery", { pre_checkout_query_id: query.id, ok: true });
+    } else {
+      logger.warn({ payload: query.invoice_payload }, "Rejected pre-checkout query with unknown payload");
+      await call("answerPreCheckoutQuery", {
+        pre_checkout_query_id: query.id,
+        ok: false,
+        error_message: "این پرداخت الان ممکن نیست؛ از داخل بازی دوباره تلاش کن.",
+      });
     }
   };
 
@@ -468,10 +495,11 @@ export function startTelegramBot(options: {
         const updates = await call<TelegramUpdate[]>("getUpdates", {
           offset: nextOffset,
           timeout: 25,
-          allowed_updates: ["message", "callback_query"],
+          allowed_updates: ["message", "callback_query", "pre_checkout_query"],
         });
         for (const update of updates) {
           nextOffset = update.update_id + 1;
+          if (update.pre_checkout_query) await handlePreCheckoutQuery(update.pre_checkout_query);
           if (update.message) await handleMessage(update.message);
           if (update.callback_query) await handleCallback(update.callback_query);
         }
