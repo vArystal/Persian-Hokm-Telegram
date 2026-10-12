@@ -527,3 +527,20 @@ export const ladderPayouts = pgTable("ladder_payouts", {
   paidAt: timestamp("paid_at", { withTimezone: true }).notNull().defaultNow(),
   recipients: jsonb("recipients").notNull(), // [{ playerId, rank, coins, gems }]
 });
+
+// --- Telegram Stars payment ledger (2026-10-12 payment hardening) -------------
+// One row per confirmed Stars charge. PRIMARY KEY on the Telegram charge id is
+// the idempotency guard for successful_payment replays; status tracks the
+// pending -> granted lifecycle and refunds/refund failures.
+export const starPayments = pgTable("star_payments", {
+  chargeId: text("telegram_payment_charge_id").primaryKey(),
+  payerTelegramId: text("payer_telegram_id").notNull(),
+  targetPlayerId: text("target_player_id").notNull(),
+  payload: text("payload").notNull(),
+  kind: text("kind").notNull(),
+  itemId: text("item_id"),
+  status: text("status").default("pending").notNull(),
+  createdDate: timestamp("created_date", { withTimezone: true }).defaultNow().notNull(),
+  refundedAt: timestamp("refunded_at", { withTimezone: true }),
+}, (t) => [index("star_payments_target_player_idx").on(t.targetPlayerId)]);
+export type StarPayment = typeof starPayments.$inferSelect;

@@ -13,6 +13,7 @@
  * match win, +30 per match loss.
  */
 import {
+  deletePassPremium,
   findPassPremium,
   findPassProgress,
   listPassClaims,
@@ -130,6 +131,14 @@ export async function unlockPassPremium(player: Player, seasonId?: string): Prom
   });
   premiumCache.add(key(player.id, targetSeasonId));
   return season;
+}
+
+/** Refund support (2026-10-12): revoke a premium unlock (DB row + warm cache). */
+export async function revokePassPremium(playerId: string, seasonId: string): Promise<void> {
+  await deletePassPremium(playerId, seasonId);
+  const cacheKey = key(playerId, seasonId);
+  premiumCache.delete(cacheKey);
+  premiumHydrated.delete(cacheKey); // re-resolve from persistence on the next check
 }
 
 export async function hasPassPremium(playerId: string, seasonId: string): Promise<boolean> {

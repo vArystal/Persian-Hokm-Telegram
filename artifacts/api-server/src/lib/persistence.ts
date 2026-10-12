@@ -1857,6 +1857,23 @@ export async function findPassPremium(
   }
 }
 
+/** Refund support (2026-10-12): remove a premium unlock. Returns true when a row was deleted. */
+export async function deletePassPremium(playerId: string, seasonId: string): Promise<boolean> {
+  if (!database) return false;
+  try {
+    const result = await database.db
+      .delete(database.seasonPassPremium)
+      .where(and(
+        eq(database.seasonPassPremium.playerId, playerId),
+        eq(database.seasonPassPremium.seasonId, seasonId),
+      ));
+    return (result.rowCount ?? 0) > 0;
+  } catch (error) {
+    logger.warn({ err: error, playerId, seasonId }, "Season pass premium delete failed");
+    return false;
+  }
+}
+
 export async function savePassPremium(entry: PassPremiumSnapshot) {
   if (!database) return;
   try {

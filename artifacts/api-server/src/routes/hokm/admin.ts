@@ -13,6 +13,7 @@ import { isGdprDeleteFailureInjection, setGdprDeleteFailureInjection } from "../
 import { deleteRoom, isDbFailureInjectionEnabled, persistencePool, setDbFailureInjection, updateReport } from "../../lib/persistence";
 import { notify } from "../../lib/progression";
 import { listPurchaseRequestsAdmin } from "../../lib/purchases";
+import { findStarPayment, markStarPaymentRefundFailed, refundStarsPayment, settleStarPaymentRefund } from "../../lib/star-payments";
 import { grantVip, isVipActive } from "../../lib/seasonpass";
 import { AuthedRequest, requireAdmin, requireAuth } from "../../middlewares/auth";
 import { BanPlayerBody, BanPlayerParams, CloseRoomAsAdminParams, GetAdminAnalyticsResponse, GrantCurrencyBody, GrantCurrencyParams, GrantCurrencyResponse, GrantVipBody, GrantVipParams, GrantVipResponse, ListAbuseReportsResponse, ListAllPurchaseRequestsResponse, ListAuditLogsResponse, ResolveAbuseReportBody, ResolveAbuseReportResponse, UnbanPlayerParams } from "@workspace/api-zod";
@@ -43,6 +44,43 @@ router.post("/admin/players/:playerId/vip-grant", requireAuth, requireAdmin, asy
 });
 
 // Admin web-app views / transitions (same state machine the bot commands use).
+// --- Telegram Stars refunds (2026-10-12 payment hardening) ------------------
+// Admin-initiated refund by charge id: calls refundStarPayment, then settles
+// the ledger row (revoke reversible grants, flag the rest for manual review).
+// The refunded_payment service message Telegram pushes afterwards lands in the
+// same idempotent settle path and no-ops.
+router.post("/admin/stars/refund", requireAuth, requireAdmin, async (req, res) => {
+  const request = req as AuthedRequest;
+  const body = (req.body ?? {}) as { chargeId?: unknown };
+  const chargeId = typeof body.chargeId === "string" ? body.chargeId.trim() : "";
+  if (!chargeId) {
+    res.status(400).json({ error: "شناسه‌ی پرداخت ستاره لازم است." });
+    return;
+  }
+  const row = await findStarPayment(chargeId);
+  if (!row) {
+    res.status(404).json({ error: "پرداختی با این شناسه پیدا نشد." });
+    return;
+  }
+  if (row.status === "refunded") {
+    res.status(409).json({ error: "این پرداخت قبلاً برگشت داده شده است." });
+    return;
+  }
+  const refund = await refundStarsPayment(row.payerTelegramId, row.chargeId);
+  await audit(request.player!.id, "stars.refund", "star_payment", row.chargeId, {
+    kind: row.kind,
+    itemId: row.itemId ?? "",
+    ok: refund.ok,
+  });
+  if (!refund.ok) {
+    await markStarPaymentRefundFailed(row.chargeId);
+    res.status(502).json({ error: "برگشت وجه به تلگرام نرسید؛ کمی بعد دوباره تلاش کن." });
+    return;
+  }
+  await settleStarPaymentRefund(row, "admin");
+  res.json({ ok: true, chargeId: row.chargeId, status: "refunded" });
+});
+
 // --- REM-002 test hook: simulate a dead database (TEST-004) ------------------
 // Admin-gated. When enabled, saveProfile/saveMatch throw BEFORE touching
 // Postgres, so the smoke suite can prove a failed write is visible (503,

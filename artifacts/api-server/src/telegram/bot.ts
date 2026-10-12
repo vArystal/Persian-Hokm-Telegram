@@ -5,6 +5,12 @@ import { playerStore } from "../auth/players";
 import { VIP_DURATION_DAYS, grantVip, unlockPassPremium } from "../lib/seasonpass";
 import { grantProduct } from "../lib/shop";
 import {
+  findStarPayment,
+  markStarPaymentGranted,
+  recordStarPayment,
+  settleStarPaymentRefund,
+} from "../lib/star-payments";
+import {
   appendRequestMessage,
   findRequest,
   latestOpenRequestForPlayer,
@@ -23,6 +29,16 @@ type TelegramSuccessfulPayment = {
   currency: string;
   total_amount: number;
   invoice_payload: string;
+  telegram_payment_charge_id: string;
+};
+
+// Service message: Telegram sends it once the Stars charge has been refunded
+// (via refundStarPayment from our admin route, or merchant support).
+type TelegramRefundedPayment = {
+  currency: string;
+  total_amount: number;
+  invoice_payload: string;
+  telegram_payment_charge_id: string;
 };
 
 type TelegramMessage = {
@@ -32,6 +48,7 @@ type TelegramMessage = {
   from?: TelegramUser;
   reply_to_message?: TelegramMessage;
   successful_payment?: TelegramSuccessfulPayment;
+  refunded_payment?: TelegramRefundedPayment;
 };
 
 type TelegramCallbackQuery = {
@@ -102,11 +119,15 @@ export function startTelegramBot(options: {
   const call = async <T>(
     method: string,
     body: Record<string, unknown> = {},
+    options?: { timeoutMs?: number },
   ): Promise<T> => {
     const response = await fetch(`${apiUrl}/${method}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
+      // Only new payment-path calls opt in; the 25s getUpdates long poll
+      // must never carry a client-side timeout.
+      ...(options?.timeoutMs ? { signal: AbortSignal.timeout(options.timeoutMs) } : {}),
     });
     const payload = (await response.json()) as TelegramApiResponse<T>;
     if (!response.ok || !payload.ok) {
@@ -172,7 +193,45 @@ export function startTelegramBot(options: {
   const handleSuccessfulPayment = async (message: TelegramMessage) => {
     const payment = message.successful_payment!;
     const payload = payment.invoice_payload ?? "";
-    const [kind, arg, playerId] = payload.split(":");
+    const [kind, arg, playerId] = payload.split(":") as [string, string, string | undefined];
+    if (!(kind === "vip" || kind === "sp" || kind === "shop") || !playerId) {
+      logger.warn({ kind }, "Stars payment with unknown payload kind ignored");
+      return;
+    }
+    // Idempotency ledger (2026-10-12): record the charge id BEFORE granting.
+    // A replayed successful_payment finds the row and stops here — no double
+    // grant, no second message. Without a reachable ledger we fail open
+    // (grants still work; see lib/star-payments.ts for the trade-off).
+    const isNew = await recordStarPayment({
+      chargeId: payment.telegram_payment_charge_id,
+      payerTelegramId: String(message.from?.id ?? "unknown"),
+      targetPlayerId: playerId,
+      payload,
+      kind,
+      itemId: arg || null,
+    });
+    if (!isNew) {
+      logger.info({ chargeId: payment.telegram_payment_charge_id, kind }, "Duplicate Stars payment ignored");
+      return;
+    }
+    try {
+      await grantStarsPurchase(message, kind, arg, playerId, payload, payment.telegram_payment_charge_id);
+    } catch (error) {
+      // The ledger row stays 'pending': replays skip it (no double grant), and
+      // admins can settle it manually through POST /admin/stars/refund.
+      logger.error({ err: error, chargeId: payment.telegram_payment_charge_id, kind, itemId: arg }, "Stars grant failed after ledger insert");
+      return;
+    }
+  };
+
+  const grantStarsPurchase = async (
+    message: TelegramMessage,
+    kind: string,
+    arg: string,
+    playerId: string,
+    payload: string,
+    chargeId: string,
+  ) => {
     if (kind === "vip" && playerId) {
       const target = await playerStore.get(playerId);
       if (!target) {
@@ -182,7 +241,8 @@ export function startTelegramBot(options: {
       const days = Number(arg) || VIP_DURATION_DAYS;
       await grantVip(target, days);
       await playerStore.persist(target);
-      logger.info({ playerId, days }, "VIP subscription granted via Stars");
+      await markStarPaymentGranted(chargeId);
+      logger.info({ chargeId, playerId, days }, "VIP subscription granted via Stars");
       await send(
         message.chat.id,
         `اشتراک VIP برای ${days} روز فعال شد! پاداش چرخ شانس حالا دوبرابر است.`,
@@ -196,7 +256,9 @@ export function startTelegramBot(options: {
       }
       const season = await unlockPassPremium(target, arg || undefined);
       await playerStore.persist(target);
-      logger.info({ playerId, seasonId: season.id }, "Season-pass premium unlocked via Stars");
+      // Record the granted season id so a later refund can revoke exactly it.
+      await markStarPaymentGranted(chargeId, season.id);
+      logger.info({ chargeId, playerId, seasonId: season.id }, "Season-pass premium unlocked via Stars");
       await send(
         message.chat.id,
         `مسیر ویژه‌ی گذرنامه‌ی فصل باز شد. پاداش‌های مسیر ویژه را از میدان بگیر!`,
@@ -210,7 +272,8 @@ export function startTelegramBot(options: {
       }
       const result = await grantProduct(target, arg);
       await playerStore.persist(target);
-      logger.info({ playerId, productId: arg, granted: result.granted }, "Shop product granted via Stars");
+      await markStarPaymentGranted(chargeId);
+      logger.info({ chargeId, playerId, productId: arg, granted: result.granted }, "Shop product granted via Stars");
       await send(
         message.chat.id,
         result.granted
@@ -365,7 +428,25 @@ export function startTelegramBot(options: {
     );
   };
 
+  // Refunds arrive as service MESSAGES (message.refunded_payment), so the
+  // existing "message" subscription already delivers them — no new
+  // allowed_updates entry is needed. Settlement is idempotent: if the admin
+  // route already settled this charge, this handler no-ops.
+  const handleRefundedPayment = async (message: TelegramMessage) => {
+    const refunded = message.refunded_payment!;
+    const row = await findStarPayment(refunded.telegram_payment_charge_id);
+    if (!row) {
+      logger.warn({ chargeId: refunded.telegram_payment_charge_id }, "Refund update for unknown Stars payment");
+      return;
+    }
+    await settleStarPaymentRefund(row, "update");
+  };
+
   const handleMessage = async (message: TelegramMessage) => {
+    if (message.refunded_payment) {
+      await handleRefundedPayment(message);
+      return;
+    }
     if (message.successful_payment) {
       await handleSuccessfulPayment(message);
       return;
