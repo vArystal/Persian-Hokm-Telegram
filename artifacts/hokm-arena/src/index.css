@@ -679,6 +679,14 @@ button:not(:disabled):active { transform: scale(.96); }
 .carpet-night {
   background: radial-gradient(130% 90% at 50% -10%, hsl(349 48% 17%) 0%, hsl(350 50% 11%) 44%, hsl(351 55% 6%) 100%);
 }
+/*
+ * Panel slab: ONE flat background for every dark panel. Previously panels
+ * reused .carpet-night — whose fixed full-viewport lattice pseudo-layers
+ * stack once per panel (uneven triangle-weave density down the page) and
+ * whose radial gradient rescales to each panel's box, so every panel's
+ * khatam/triangle background rendered a different shade.
+ */
+.panel-night { background: hsl(351 52% 9%); }
 /* Woven lattice: two crossed diamond grids + a knot-dot pass, all whisper-quiet. */
 .carpet-night::before {
   content: "";

@@ -41,7 +41,7 @@ export function ReferralCard({ onFeedback }: { onFeedback: (kind: 'success' | 'e
     });
   };
   return (
-    <section data-testid="panel-referral" className="carpet-night relative mt-7 overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)]">
+    <section data-testid="panel-referral" className="panel-night relative mt-7 overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)]">
       <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
       <div className="float-soft pointer-events-none absolute -left-8 -top-8 text-[hsl(42_82%_58%/.1)]"><UserPlus size={130} strokeWidth={1} /></div>

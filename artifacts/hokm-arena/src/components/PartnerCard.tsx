@@ -42,7 +42,7 @@ export function PartnerCard({ onFeedback }: { onFeedback: (kind: 'success' | 'er
   const inbound = state?.invitations.inbound ?? [];
   const outbound = state?.invitations.outbound ?? [];
   return (
-    <section data-testid="section-partner" className="carpet-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)]">
+    <section data-testid="section-partner" className="panel-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 text-[hsl(42_45%_93%)]">
       <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
       <div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Handshake size={110} strokeWidth={1} /></div>

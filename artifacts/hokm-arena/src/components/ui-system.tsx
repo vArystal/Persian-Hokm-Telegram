@@ -44,7 +44,7 @@ export const TOKENS = {
     creamDim: 'text-[hsl(42_45%_93%/.6)]',
   },
   panel: {
-    dark: 'carpet-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] text-[hsl(42_45%_93%)]',
+    dark: 'panel-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] text-[hsl(42_45%_93%)]',
     surface: 'rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--foreground))]',
   },
   crest: 'pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent',
@@ -185,7 +185,7 @@ export function EmptyBlock({ children, dark = false, className = '' }: { childre
 // render query errors on their own surface instead of a foreign light card.
 export function ErrorBlock({ children, dark = false, className = '' }: { children: ReactNode; dark?: boolean; className?: string }) {
   const variant = dark
-    ? 'carpet-night border-[hsl(42_82%_58%/.35)] text-[hsl(42_45%_93%)]'
+    ? 'panel-night border-[hsl(42_82%_58%/.35)] text-[hsl(42_45%_93%)]'
     : 'border-[hsl(var(--border))] bg-[hsl(var(--card))]';
   return <div role="alert" className={`mb-4 flex items-center justify-between gap-3 rounded-2xl border p-4 text-sm ${variant} ${className}`}>{children}</div>;
 }
