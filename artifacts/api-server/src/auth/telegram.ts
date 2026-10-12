@@ -80,6 +80,11 @@ function verifyTelegramEd25519Signature(
  * signature boundary; this bounds how long a signed payload can be reused.
  */
 const INIT_DATA_MAX_AGE_SECONDS = 24 * 60 * 60; // 1 day — Telegram's documented window
+// Finding #10: auth_date is a client-supplied claim covered by the
+// signature, but nothing bounded its FUTURE direction — an auth_date far
+// ahead made the 24h staleness window effectively never start. Allow only
+// normal clock skew in the future direction.
+const INIT_DATA_FUTURE_TOLERANCE_SECONDS = 5 * 60;
 
 /**
  * Validate Telegram WebApp `initData` exactly as documented by Telegram:
@@ -131,7 +136,8 @@ export type TelegramValidationResult = {
     | "hash_mismatch"
     | "bad_user"
     | "missing_auth_date"
-    | "stale";
+    | "stale"
+    | "future_dated";
 };
 
 export function validateTelegramInitDataDetailed(
@@ -200,6 +206,11 @@ export function validateTelegramInitDataDetailed(
   const authDate = Number(params.get("auth_date") ?? 0);
   const now = Math.floor(Date.now() / 1000);
   if (!authDate) return { identity: null, reason: "missing_auth_date" };
+  if (authDate - now > INIT_DATA_FUTURE_TOLERANCE_SECONDS) {
+    logger.warn({ reason: "future_dated", ageSeconds: authDate - now }, "Telegram initData rejected");
+    recordFailure("future_dated", [...params.keys()], authDate - now);
+    return { identity: null, reason: "future_dated" };
+  }
   if (now - authDate > INIT_DATA_MAX_AGE_SECONDS) {
     logger.warn({ reason: "stale", ageSeconds: now - authDate }, "Telegram initData rejected");
     recordFailure("stale", [...params.keys()], now - authDate);
