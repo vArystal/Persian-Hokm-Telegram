@@ -157,3 +157,48 @@ the dial to turn — one place, not per-screen.
   welcome walk (fa landing/intro/onboarding/final + rm variants), reduced-motion
   Home/Pass, colorblind ×2 deficiencies ×2 screens, table 390/1280 ×2 locales +
   left-handed + SSE banner/reconnect, replay error path.
+
+---
+
+## Remediation addendum — OPT-9 (2026-10-11/12)
+
+All three audit bugs fixed and pushed to `github main`. No CONS items were
+in scope; none were touched.
+
+### BUG-UI-101 — Rankings mobile overflow (cdc3a40)
+Both Rankings grids (`mt-7 grid gap-7 lg:grid-cols-2` and the sibling
+`1.25fr` grid) gained a `grid-cols-1` base, same pattern as eacc443.
+Probe: 375px + 320px clean in fa and en; ≥1024px track definitions
+byte-identical.
+
+### BUG-UI-102 — framer motion not reduce-gated (ba84567)
+The global reduce-motion CSS kill cannot reach framer JS transforms.
+- PassPage WheelCard: `useReducedMotion()` gate — wheel jumps 0→360 with
+  duration 0 under reduce; busy state and result banner unchanged.
+- account-security: confirm-panel and protected-badge fades pass
+  `initial={false}` under reduce (code-verified — needs a Telegram
+  identity, unreachable for sandbox guests).
+Probe: 10 transform samples under reduce = identity only, no
+intermediate rotation; normal mode still animates (4/4).
+
+### BUG-UI-103 — sub-24px tap targets (8833d20)
+Padding-only, no visual change: `button-close-feedback` p-1 -m-1 → 24×24,
+`button-delete-start` py-1 → 72×25, 16px text links (link-view-all-rooms,
+link-view-rankings, link-profile-play, link-empty-*) → inline-flex
+min-h-[24px]. ui/switch.tsx: invisible `::after` hit area
+(after:-inset-1) keeps the 36×20 pill, effective 40×24; proven by a real
+click 1px beyond the pill toggling aria-checked. switch-sfx was already
+44×24. Probe: 9/9.
+
+### Verification battery (all green)
+- i18n guard: PASS (648 fa / 654 en keys, 0 hardcoded Persian).
+- Root `pnpm run typecheck`: clean (api-server, mockup-sandbox, hokm-arena).
+- Full smoke, fresh DB: **411/411** (`scripts/run-smoke.sh --fresh-db`).
+- OPT-7 achievement-toast battery: **15/15** (`scripts/achievement-toast-probe.mjs`).
+- UI-5 SSE-lost banner: appears 503ms after server SIGKILL, clears on
+  reconnect (`tmp/opt8-sse-probe.mjs`).
+- UI-6 replay error path: ErrorBanner + working «تلاش دوباره» on
+  /replay/unknown (`tmp/opt8-replay2.mjs`).
+- Known-open (unchanged, by design / audit CONS): bell missing aria-label,
+  AchievementToast without role=status, replay-unknown ~9s pre-banner,
+  NotFound dead-end.
