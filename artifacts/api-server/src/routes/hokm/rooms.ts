@@ -10,7 +10,7 @@ import { logger } from "../../lib/logger";
 import { moderateText } from "../../lib/moderation";
 import { deleteRoom, removeRoomMember } from "../../lib/persistence";
 import { friendIdsFor, notify } from "../../lib/progression";
-import { AuthedRequest, requireAuth } from "../../middlewares/auth";
+import { AuthedRequest, requireAuth, requireSseTicket } from "../../middlewares/auth";
 import { rateLimit } from "../../middlewares/rate-limit";
 import { attachLobbyStream, attachRoomStream, broadcastRoom } from "../../realtime";
 import { CloseRoomParams, CloseRoomResponse, CreateRoomBody, CreateRoomResponse, GetRoomInviteParams, GetRoomInviteResponse, GetRoomParams, GetRoomResponse, InviteFriendToRoomBody, InviteFriendToRoomParams, JoinRoomByCodeBody, JoinRoomByCodeResponse, JoinRoomByTokenParams, JoinRoomByTokenResponse, JoinRoomParams, JoinRoomResponse, KickRoomMemberBody, KickRoomMemberParams, KickRoomMemberResponse, LeaveRoomParams, ListRoomsResponse, SetRoomReadyBody, SetRoomReadyParams, StartRoomParams, TransferRoomHostBody, TransferRoomHostParams, TransferRoomHostResponse, VoteRoomBotFillBody, VoteRoomBotFillParams } from "@workspace/api-zod";
@@ -655,7 +655,7 @@ router.post(
   },
 );
 
-router.get("/rooms/:roomId/events", requireAuth, sseConnectLimiter, (req, res) => {
+router.get("/rooms/:roomId/events", requireSseTicket, sseConnectLimiter, (req, res) => {
   const request = req as AuthedRequest;
   const params = GetRoomParams.parse(req.params);
   const room = rooms.find((item) => item.id === params.roomId);
@@ -682,7 +682,7 @@ router.get("/rooms/:roomId/events", requireAuth, sseConnectLimiter, (req, res) =
   });
 });
 
-router.get("/lobby/events", requireAuth, sseConnectLimiter, (req, res) => {
+router.get("/lobby/events", requireSseTicket, sseConnectLimiter, (req, res) => {
   attachLobbyStream(res, (stream) => {
     stream.write(`event: rooms-state\ndata: ${JSON.stringify(rooms.map(roomSnapshot))}\n\n`);
   });

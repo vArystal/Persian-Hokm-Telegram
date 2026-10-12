@@ -152,7 +152,7 @@
  [
   "GET",
   "/lobby/events",
-  "requireAuth|anon:7d611e89|<handler>"
+  "requireSseTicket|anon:7d611e89|<handler>"
  ],
  [
   "GET",
@@ -292,7 +292,7 @@
  [
   "GET",
   "/quick-match/events",
-  "requireAuth|anon:7d611e89|<handler>"
+  "requireSseTicket|anon:7d611e89|<handler>"
  ],
  [
   "POST",
@@ -382,7 +382,7 @@
  [
   "GET",
   "/rooms/:roomId/events",
-  "requireAuth|anon:7d611e89|<handler>"
+  "requireSseTicket|anon:7d611e89|<handler>"
  ],
  [
   "GET",
@@ -470,6 +470,11 @@
   "requireAuth|<handler>"
  ],
  [
+  "POST",
+  "/sse/ticket",
+  "requireAuth|anon:7d611e89|<handler>"
+ ],
+ [
   "GET",
   "/tables",
   "requireAuth|<handler>"
@@ -487,7 +492,7 @@
  [
   "GET",
   "/tables/:tableId/events",
-  "requireAuth|anon:7d611e89|<handler>"
+  "requireSseTicket|anon:7d611e89|<handler>"
  ],
  [
   "POST",

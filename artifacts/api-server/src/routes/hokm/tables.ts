@@ -10,7 +10,7 @@ import { armTurnTimer, cancelAllTimers, cancelTurnTimer, scheduleNextHand } from
 import { moderateText } from "../../lib/moderation";
 import { evaluateAchievements, findMatchRecord, matchPlayLogFor, trackMission } from "../../lib/progression";
 import { resolveQuickPhrase } from "../../lib/quickphrases";
-import { AuthedRequest, requireAuth } from "../../middlewares/auth";
+import { AuthedRequest, requireAuth, requireSseTicket } from "../../middlewares/auth";
 import { isOnline } from "../../presence";
 import { attachTableStream, broadcastRoom } from "../../realtime";
 import { ChooseTrumpBody, ChooseTrumpParams, GetMatchReplayParams, GetMatchReplayResponse, GetTableStateParams, GetTableStateResponse, ListLiveTablesResponse, PlaceBidBody, PlaceBidParams, PlayCardBody, PlayCardParams, SendTableChatBody, SendTableChatResponse } from "@workspace/api-zod";
@@ -44,7 +44,7 @@ router.get("/tables/:tableId/state", requireAuth, (req, res) => {
   res.json(GetTableStateResponse.parse(viewFor(match, request.player!.id, isOnline)));
 });
 
-router.get("/tables/:tableId/events", requireAuth, sseConnectLimiter, (req, res) => {
+router.get("/tables/:tableId/events", requireSseTicket, sseConnectLimiter, (req, res) => {
   const request = req as AuthedRequest;
   const params = GetTableStateParams.parse(req.params);
   const match = getMatch(params.tableId);

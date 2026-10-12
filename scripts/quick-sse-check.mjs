@@ -7,8 +7,9 @@
  * Covers, in order:
  *   1. TEST-005 canary  — ?access_token= never appears in the server log
  *      (probes: plain access log, SSE surface, malformed-JSON 500 path).
- *   2. TEST-006 burst   — 25 SSE connects from one fresh player:
- *      20 accepted, 21st+ 429 (dedicated sse.connect budget).
+ *   2. TEST-006 burst   — 25 SSE connect attempts from one fresh player:
+ *      each mints a ticket; mint+connect share the sse.connect budget
+ *      (max 20), so 10 accepted, 11th+ 429.
  *   3. REL-003          — normal endpoints still 200 while SSE-capped.
  *   4. retry prologue   — first bytes of every stream are `retry: 5000`
  *      and the lobby snapshot still follows.
@@ -37,7 +38,8 @@ async function canaryCheck() {
   }
   const canary = `secret-canary-quick-${Date.now()}`;
   await fetch(`${API}/api/health/stats?access_token=${canary}`); // pino-http access log
-  await fetch(`${API}/api/lobby/events?access_token=${canary}`); // SSE surface (401)
+  const noFallback = await fetch(`${API}/api/lobby/events?access_token=${canary}`); // #7: fallback must be gone
+  if (noFallback.status !== 401) fail("query access_token fallback must be gone (#7)", `lobby/events gave ${noFallback.status}`);
   const bad = await fetch(`${API}/api/auth/guest?access_token=${canary}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -54,6 +56,28 @@ async function canaryCheck() {
   if (!sawErrorLog) fail("canary: error log never observed", "no 'Unhandled request error' within 3s");
   else if (logText.includes(canary)) fail("canary: access_token leaked into logs");
   else ok("canary: access_token absent from every log line (access log, SSE, error handler)");
+  // #7: a minted ticket must not be logged either.
+  const login = await fetch(`${API}/api/auth/guest`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ displayName: `قناری${Math.floor(Math.random() * 100000)}` }),
+  });
+  const { token: guestToken } = await login.json();
+  const mint = await fetch(`${API}/api/sse/ticket`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${guestToken}` } });
+  if (mint.status !== 200) fail("ticket mint failed", `status ${mint.status}`);
+  else {
+    const { ticket } = await mint.json();
+    const probe = await fetch(`${API}/api/lobby/events?ticket=${encodeURIComponent(ticket)}`, { headers: { accept: "text/event-stream" } });
+    if (probe.status !== 200) fail("minted ticket must open the SSE stream", `events status ${probe.status}`);
+    probe.body?.cancel();
+    await sleep(500);
+    if (readFileSync(LOG_FILE, "utf8").includes(ticket)) fail("canary: ticket value leaked into logs");
+    else ok("canary: minted ticket absent from every log line");
+    // single-use: replaying the consumed ticket must 401
+    const replay = await fetch(`${API}/api/lobby/events?ticket=${encodeURIComponent(ticket)}`, { headers: { accept: "text/event-stream" } });
+    if (replay.status === 401) ok("ticket is single-use — replay rejected with 401");
+    else fail("ticket replay must 401", `got ${replay.status}`);
+  }
 }
 
 // --- 2+3+4. burst, global-budget integrity, prologue -------------------------
@@ -71,11 +95,19 @@ async function burstCheck() {
   const controllers = [];
   let firstStream = null;
   const statuses = [];
+  // #7: each SSE connect first mints a single-use ticket; mint + connect
+  // share the sse.connect budget (max 20), so 25 attempts split 10/15.
   for (let i = 0; i < 25; i += 1) {
     const controller = new AbortController();
     controllers.push(controller);
     try {
-      const res = await fetch(`${API}/api/lobby/events?access_token=${token}`, {
+      const mint = await fetch(`${API}/api/sse/ticket`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      });
+      if (mint.status !== 200) { statuses.push(mint.status); continue; }
+      const { ticket } = await mint.json();
+      const res = await fetch(`${API}/api/lobby/events?ticket=${encodeURIComponent(ticket)}`, {
         signal: controller.signal,
         headers: { accept: "text/event-stream" },
       });
@@ -87,7 +119,7 @@ async function burstCheck() {
   }
   const accepted = statuses.filter((code) => code === 200).length;
   const throttled = statuses.filter((code) => code === 429).length;
-  if (accepted === 20 && throttled === 5) ok("burst: 20 SSE connects accepted, 21st+ 429 (dedicated budget)");
+  if (accepted === 10 && throttled === 15) ok("burst (#7): 10 ticket+connects accepted, 11th+ 429 (shared budget)");
   else fail("burst: wrong split", `accepted=${accepted} throttled=${throttled}`);
 
   const stillFine = await fetch(`${API}/api/profile/me`, { headers: { authorization: `Bearer ${token}` } });

@@ -7,7 +7,7 @@ import { getMatch } from "../../game/matches";
 import { clearMatchedRoom, joinQueue, leaveQueue, markMatched, restoreBotOffer, statusFor, takeBotOffer } from "../../game/quickmatch";
 import { deleteRoom } from "../../lib/persistence";
 import { evaluateAchievements, trackMission } from "../../lib/progression";
-import { AuthedRequest, requireAuth } from "../../middlewares/auth";
+import { AuthedRequest, requireAuth, requireSseTicket } from "../../middlewares/auth";
 import { rateLimit } from "../../middlewares/rate-limit";
 import { isOnline } from "../../presence";
 import { attachQuickMatchStream } from "../../realtime";
@@ -117,7 +117,7 @@ router.get("/quick-match/status", requireAuth, (req, res) => {
   res.json(GetQuickMatchStatusResponse.parse(statusFor(request.player!.id)));
 });
 
-router.get("/quick-match/events", requireAuth, sseConnectLimiter, (req, res) => {
+router.get("/quick-match/events", requireSseTicket, sseConnectLimiter, (req, res) => {
   const request = req as AuthedRequest;
   const playerId = request.player!.id;
   attachQuickMatchStream(playerId, res, (stream) => {

@@ -359,8 +359,9 @@ import {
   claimWeeklyMission,
   weeklyMissions,
 } from "../lib/progression";
-import { requireAuth, requireAdmin, type AuthedRequest } from "../middlewares/auth";
+import { requireAuth, requireAdmin, requireSseTicket, type AuthedRequest } from "../middlewares/auth";
 import { rateLimit, activeRateLimitProfile } from "../middlewares/rate-limit";
+import { issueSseTicket } from "../lib/sse-tickets";
 import { moderateText } from "../lib/moderation";
 import { snapshot as statsSnapshot } from "../lib/stats";
 import { isAdminPlayer, playerStore, referralCodeFor, type Player } from "../auth/players";
@@ -497,6 +498,18 @@ router.get("/auth/me", requireAuth, async (req, res) => {
   const request = req as AuthedRequest;
   await touchSession(request.session!.jti);
   res.json(GetMySessionResponse.parse(await profileResponse(request.player!)));
+});
+
+router.post("/sse/ticket", requireAuth, sseConnectLimiter, async (req, res) => {
+  const request = req as AuthedRequest;
+  // #7: mint a single-use, one-minute ticket the client appends to its
+  // EventSource URL. Nothing long-lived ever rides in the URL again.
+  const { ticket, expiresInSec } = issueSseTicket(request.player!.id);
+  if (!ticket) {
+    res.status(429).json({ error: "اتصال‌های زنده زیاد شده؛ چند لحظه صبر کن و دوباره وصل شو." });
+    return;
+  }
+  res.json({ ticket, expiresInSec });
 });
 
 router.post("/auth/logout", requireAuth, async (req, res) => {

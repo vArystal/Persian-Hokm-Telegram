@@ -12,13 +12,12 @@ import {
   getGetQuickMatchStatusQueryKey,
   useGetCurrentSeason,
 } from '@workspace/api-client-react';
-import { readStoredToken } from '@/auth';
+import { sseTicketUrl } from '@/auth';
 import { PageEyebrow, PageHeader, Panel, PrimaryButton, TOKENS } from '@/components/ui-system';
 import { useVisibilityAwareInterval } from '@/hooks/useVisibilityAwareInterval';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { useT } from '@/i18n';
 import { errorText, formatNumber } from '../lib/format';
-import { apiBaseUrl } from '../constants';
 import { Skeleton } from '../components/Skeleton';
 import { Feedback } from '../components/Feedback';
 import { Shell } from '../components/Shell';
@@ -77,18 +76,33 @@ export function QuickMatch({ onFeedback, variant = 'full', autoJoin = false, dar
   };
 
   useEffect(() => {
-    const token = readStoredToken();
-    const query = token ? `?access_token=${encodeURIComponent(token)}` : '';
-    const source = new EventSource(`${apiBaseUrl}/api/quick-match/events${query}`);
-    source.addEventListener('quick-match', (event) => {
-      const next = JSON.parse((event as MessageEvent).data) as QuickMatchShape;
-      applyStatus(next);
-      if (!next.inQueue && next.roomId) {
-        source.close();
-        enterMatch(next);
-      }
-    });
-    return () => source.close();
+    // #7: SSE uses a short-lived single-use ticket instead of the session
+    // token in the URL. EventSource cannot re-mint by itself, so a disconnect
+    // closes the stream and we mint a fresh ticket on the next tick.
+    let cancelled = false;
+    let source: EventSource | null = null;
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    const connect = async () => {
+      const url = await sseTicketUrl('/quick-match/events');
+      if (cancelled) return;
+      if (!url) { retry = setTimeout(connect, 5000); return; }
+      source = new EventSource(url);
+      source.addEventListener('quick-match', (event) => {
+        const next = JSON.parse((event as MessageEvent).data) as QuickMatchShape;
+        applyStatus(next);
+        if (!next.inQueue && next.roomId) {
+          source?.close();
+          enterMatch(next);
+        }
+      });
+      source.onerror = () => {
+        source?.close();
+        source = null;
+        if (!cancelled) retry = setTimeout(connect, 5000);
+      };
+    };
+    connect();
+    return () => { cancelled = true; source?.close(); if (retry) clearTimeout(retry); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

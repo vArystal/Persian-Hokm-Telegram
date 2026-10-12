@@ -217,9 +217,15 @@ checkpoint("4c. SSE: access_token never logged; dedicated connect budget");
   // appears in the server's real log output.
   const logFile = process.env.SMOKE_SERVER_LOG;
   if (logFile && existsSync(logFile)) {
+    const canaryGuest = await loginGuest(`قناری${Math.floor(Math.random() * 100000)}`);
+    const canaryGuestToken = canaryGuest.token;
     const canary = "secret-canary-REM006";
     await fetch(`${API}/api/health/stats?access_token=${canary}`); // pino-http access log
-    await fetch(`${API}/api/lobby/events?access_token=${canary}`); // SSE surface (401: invalid token)
+    // Finding #7: ?access_token= no longer authenticates anything (SSE uses
+    // single-use tickets), but the URL surface still exists — the canary must
+    // still never reach a log line. Same for a REAL minted ticket below.
+    const noFallback = await fetch(`${API}/api/lobby/events?access_token=${canary}`);
+    if (noFallback.status !== 401) fail("REM-006: query access_token fallback must be gone (#7)", `lobby/events gave ${noFallback.status}`);
     const bad = await fetch(`${API}/api/auth/guest?access_token=${canary}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -238,6 +244,20 @@ checkpoint("4c. SSE: access_token never logged; dedicated connect budget");
     if (!sawErrorLog) fail("REM-006 canary test could not observe the server error log", "no 'Unhandled request error' line within 5s");
     else if (logText.includes(canary)) fail("REM-006 TEST-005: access_token leaked into logs", "canary found in server log");
     else ok("REM-006 TEST-005: access_token canary absent from every log line (access log, SSE, error handler)");
+    // #7: a minted ticket is used on the SSE surface and must never be
+    // logged either.
+    const mintRes = await fetch(`${API}/api/sse/ticket`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${canaryGuestToken}` } });
+    if (mintRes.status !== 200) fail("REM-006 #7: ticket mint must succeed for an authed player", `mint status ${mintRes.status}`);
+    else {
+      const { ticket } = await mintRes.json();
+      const sseProbe = await fetch(`${API}/api/lobby/events?ticket=${encodeURIComponent(ticket)}`, { headers: { accept: "text/event-stream" } });
+      if (sseProbe.status !== 200) fail("REM-006 #7: ticket must open the SSE stream", `events status ${sseProbe.status}`);
+      sseProbe.body?.cancel();
+      await sleep(500);
+      const freshLog = readFileSync(logFile, "utf8");
+      if (freshLog.includes(ticket)) fail("REM-006 #7: ticket value leaked into server log", "ticket found in log");
+      else ok("REM-006 #7: minted ticket absent from every log line");
+    }
   } else {
     console.log("  ℹ REM-006 canary test skipped (SMOKE_SERVER_LOG not set — run via run-smoke.sh)");
   }
@@ -249,11 +269,23 @@ checkpoint("4c. SSE: access_token never logged; dedicated connect budget");
   const controllers = [];
   const statuses = [];
   let burstFirstStream = null;
+  // Finding #7: every SSE connect now mints a single-use ticket first; the
+  // mint and the connect share the sse.connect budget (RATE_LIMIT_SSE_CONNECT_MAX=20),
+  // so 25 attempts split 10 accepted / 15 throttled (each accepted connect costs 2 hits).
   for (let i = 0; i < 25; i += 1) {
     const controller = new AbortController();
     controllers.push(controller);
     try {
-      const res = await fetch(`${API}/api/lobby/events?access_token=${burstPlayer.token}`, {
+      const mint = await fetch(`${API}/api/sse/ticket`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${burstPlayer.token}` },
+      });
+      if (mint.status !== 200) {
+        statuses.push(mint.status);
+        continue;
+      }
+      const { ticket } = await mint.json();
+      const res = await fetch(`${API}/api/lobby/events?ticket=${encodeURIComponent(ticket)}`, {
         signal: controller.signal,
         headers: { accept: "text/event-stream" },
       });
@@ -265,7 +297,7 @@ checkpoint("4c. SSE: access_token never logged; dedicated connect budget");
   }
   const accepted = statuses.filter((code) => code === 200).length;
   const throttled = statuses.filter((code) => code === 429).length;
-  if (accepted === 20 && throttled === 5) ok("REM-006 TEST-006: SSE burst — 20 connects accepted, 21st+ rejected with 429 (dedicated budget)");
+  if (accepted === 10 && throttled === 15) ok("REM-006 TEST-006 (#7): SSE burst — 10 connects accepted, ticket mint for 11th+ rejected with 429 (shared budget)");
   else fail("REM-006 TEST-006: SSE burst split wrong", `accepted=${accepted} throttled=${throttled} statuses=${statuses.join(",")}`);
   // REL-003: while SSE-capped the SAME player must still reach normal
   // endpoints — the storm cannot burn the global request budget.

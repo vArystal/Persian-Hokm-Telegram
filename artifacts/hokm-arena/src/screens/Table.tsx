@@ -33,7 +33,7 @@ import {
   useGetWeeklyTournament,
   getGetWeeklyTournamentQueryKey,
 } from '@workspace/api-client-react';
-import { readStoredToken, useAuth } from '@/auth';
+import { readStoredToken, useAuth, sseTicketUrl } from '@/auth';
 import { useT } from '@/i18n';
 import { SUIT_SYMBOLS, useAccessibilitySettings } from '@/settings';
 import { errorText, formatNumber } from '../lib/format';
@@ -143,17 +143,33 @@ export function Table() {
 
   useEffect(() => {
     if (!myId) return;
-    const token = readStoredToken();
-    const query = token ? `?access_token=${encodeURIComponent(token)}` : '';
-    const source = new EventSource(`${apiBaseUrl}/api/tables/${id}/events${query}`);
-    source.onopen = () => setSseClosed(false);
-    source.onerror = () => setSseClosed(true);
-    source.addEventListener('table-state', (event) => {
-      const nextState = JSON.parse((event as MessageEvent).data);
-      queryClient.setQueryData(getGetTableStateQueryKey(id), nextState);
-      setSseClosed(false);
-    });
-    return () => { setSseClosed(false); source.close(); };
+    // #7: the table stream connects with a short-lived single-use ticket; the
+    // session token no longer rides in the URL. On disconnect we re-mint
+    // (EventSource would retry the same dead ticket forever) and clear the
+    // disconnected banner only once a live stream delivers state again.
+    let cancelled = false;
+    let source: EventSource | null = null;
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    const connect = async () => {
+      const url = await sseTicketUrl(`/tables/${id}/events`);
+      if (cancelled) return;
+      if (!url) { setSseClosed(true); retry = setTimeout(connect, 5000); return; }
+      source = new EventSource(url);
+      source.onopen = () => setSseClosed(false);
+      source.onerror = () => {
+        source?.close();
+        source = null;
+        setSseClosed(true);
+        if (!cancelled) retry = setTimeout(connect, 5000);
+      };
+      source.addEventListener('table-state', (event) => {
+        const nextState = JSON.parse((event as MessageEvent).data);
+        queryClient.setQueryData(getGetTableStateQueryKey(id), nextState);
+        setSseClosed(false);
+      });
+    };
+    connect();
+    return () => { cancelled = true; source?.close(); if (retry) clearTimeout(retry); setSseClosed(false); };
   }, [id, myId, queryClient]);
 
   const seats: SeatView[] = (() => {

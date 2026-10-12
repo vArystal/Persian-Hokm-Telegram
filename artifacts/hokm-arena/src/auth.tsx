@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { apiBaseUrl } from './constants';
 import {
   useAuthenticateGuest,
   useAuthenticateTelegram,
@@ -69,6 +70,28 @@ const GUEST_NAME_KEY = 'hokm_guest_name';
 // while its text was still invisible (the dropped-Tailwind-class build) — the
 // bump re-shows the walkthrough once, with visible text.
 const ONBOARDED_KEY = 'hokm_onboarded_v2';
+
+/**
+ * Finding #7: build an SSE URL with a short-lived single-use ticket.
+ * POST /sse/ticket with the Bearer token first — the 30-day session token
+ * no longer appears in EventSource URLs. Resolves to null when a ticket
+ * cannot be minted (invalid session, rate limit).
+ */
+export async function sseTicketUrl(path: string): Promise<string | null> {
+  const token = readStoredToken();
+  if (!token) return null;
+  try {
+    const res = await fetch(`${apiBaseUrl}/api/sse/ticket`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { ticket?: string };
+    return data.ticket ? `${apiBaseUrl}/api${path}?ticket=${encodeURIComponent(data.ticket)}` : null;
+  } catch {
+    return null;
+  }
+}
 
 export function readStoredToken(): string | null {
   try {

@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { playerStore, isAdminPlayer, type Player } from "../auth/players";
 import { verifySessionToken, type SessionPayload } from "../auth/tokens";
+import { consumeSseTicket } from "../lib/sse-tickets";
 
 export type AuthedRequest = Request & {
   player?: Player;
@@ -9,10 +10,9 @@ export type AuthedRequest = Request & {
 
 export function extractToken(req: Request): string | null {
   // EventSource cannot send Authorization headers, so SSE clients pass the
-  // session token as an `access_token` query parameter.
-  if (typeof req.query?.access_token === "string" && req.query.access_token) {
-    return req.query.access_token;
-  }
+  // Finding #7 removed the ?access_token= query fallback entirely — SSE
+  // endpoints authenticate with short-lived tickets via requireSseTicket,
+  // so long-lived session tokens never ride in a URL anymore.
   const header = req.headers.authorization;
   if (header?.startsWith("Bearer ")) {
     return header.slice("Bearer ".length).trim() || null;
@@ -77,4 +77,39 @@ export function requireAdmin(req: AuthedRequest, res: Response, next: NextFuncti
     return;
   }
   next();
+}
+
+/**
+ * SSE-only auth (finding #7): redeem a single-use ?ticket= minted by
+ * POST /sse/ticket. EventSource cannot send headers, and the old
+ * ?access_token= fallback put the 30-day session token in the URL; the
+ * ticket carries nothing reusable and expires within a minute.
+ */
+export async function requireSseTicket(
+  req: AuthedRequest,
+  res: Response,
+  next: NextFunction,
+) {
+  const raw = req.query.ticket;
+  const ticket = typeof raw === "string" ? raw : "";
+  const playerId = ticket ? consumeSseTicket(ticket) : null;
+  if (!playerId) {
+    res.status(401).json({ error: "Missing or expired session. Please sign in again." });
+    return;
+  }
+  try {
+    const player = await playerStore.get(playerId);
+    if (!player) {
+      res.status(401).json({ error: "Unknown player. Please sign in again." });
+      return;
+    }
+    if (player.banned) {
+      res.status(403).json({ error: "حساب شما توسط مدیریت مسدود شده است." });
+      return;
+    }
+    req.player = player;
+    next();
+  } catch (error) {
+    res.status(500).json({ error: "Authentication failed" });
+  }
 }
