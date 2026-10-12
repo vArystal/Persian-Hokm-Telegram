@@ -4,6 +4,7 @@ import { describeOpenRooms, describeRoomByToken } from "../routes/hokm";
 import { playerStore } from "../auth/players";
 import { VIP_DURATION_DAYS, grantVip, unlockPassPremium } from "../lib/seasonpass";
 import { grantProduct } from "../lib/shop";
+import { setBounded } from "../lib/bounded-map";
 import {
   findStarPayment,
   markStarPaymentGranted,
@@ -116,6 +117,8 @@ export function startTelegramBot(options: {
   //  - sent admin messages map message_id -> request code (reply threading)
   //  - admin chats can hold a pending "reply to request X" target
   //  - user messages map message_id -> request code (user reply threading)
+  // Finding #9: both threading maps are capped via setBounded — they used
+  // to grow by one entry per notification for the process lifetime.
   const adminMessageRequests = new Map<number, string>();
   const userMessageRequests = new Map<number, string>();
   const adminReplyTarget = new Map<number, string>();
@@ -385,7 +388,7 @@ export function startTelegramBot(options: {
         ? { inline_keyboard: [[{ text: "پاسخ به کاربر", callback_data: `preq:${requestCode}` }]] }
         : undefined;
       const sent = await send(chatId, text, keyboard);
-      if (sent) adminMessageRequests.set(sent.message_id, requestCode ?? "");
+      if (sent) setBounded(adminMessageRequests, sent.message_id, requestCode ?? "");
     }
   };
 
@@ -394,7 +397,7 @@ export function startTelegramBot(options: {
     const chatId = Number(playerId.slice(3));
     if (!Number.isFinite(chatId)) return;
     const sent = await send(chatId, text, mainKeyboard());
-    if (sent) userMessageRequests.set(sent.message_id, requestCode);
+    if (sent) setBounded(userMessageRequests, sent.message_id, requestCode);
   };
 
   registerPurchaseChannel({ notifyAdmins, sendToUser });
