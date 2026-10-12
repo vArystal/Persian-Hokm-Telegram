@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { ArrowLeft, CalendarDays, Crown, Eye, LayoutGrid, Spade, Sparkles, Star, Swords, Trophy, Users, Zap } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Crown, LayoutGrid, Spade, Sparkles, Star, Swords, Trophy, Users, Zap } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useGetLobbySummary,
@@ -9,12 +9,11 @@ import {
   useJoinQuickMatch,
   useLeaveQuickMatch,
   usePlayQuickMatchWithBots,
-  useListLiveTables,
   getGetQuickMatchStatusQueryKey,
   useGetCurrentSeason,
 } from '@workspace/api-client-react';
 import { readStoredToken } from '@/auth';
-import { EmptyBlock, PageEyebrow, PageHeader, Panel, PrimaryButton, TOKENS } from '@/components/ui-system';
+import { PageEyebrow, PageHeader, Panel, PrimaryButton, TOKENS } from '@/components/ui-system';
 import { useVisibilityAwareInterval } from '@/hooks/useVisibilityAwareInterval';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { useT } from '@/i18n';
@@ -23,7 +22,6 @@ import { HERO_MOTES, apiBaseUrl } from '../constants';
 import { Skeleton } from '../components/Skeleton';
 import { Feedback } from '../components/Feedback';
 import { Shell } from '../components/Shell';
-import { SectionHeader } from '../components/SectionHeader';
 
 type QuickMatchShape = {
   ranked: boolean;
@@ -206,17 +204,14 @@ export function Home() {
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
   const profileQuery = useGetMyProfile();
   const lobbyQuery = useGetLobbySummary();
-  const liveTablesQuery = useListLiveTables();
-  // BUG-UI-003: lobby stats and the live-tables strip were fetched once and
-  // never refreshed. Poll every 20s — but only while the tab is visible
-  // (UX-002 pattern): background tabs see no traffic.
+  // BUG-UI-003: lobby stats were fetched once and never refreshed. Poll every
+  // 20s — but only while the tab is visible (UX-002 pattern): background tabs
+  // see no traffic.
   useVisibilityAwareInterval(() => {
     lobbyQuery.refetch();
-    liveTablesQuery.refetch();
   }, 20_000);
   const profile = profileQuery.data;
   const lobby = lobbyQuery.data;
-  const liveTables = liveTablesQuery.data ?? [];
   // UI-3: Home keeps its dark carpet identity — every grouped block renders
   // through the ui-system Panel (variant="dark") / TOKENS.panel.dark so panel
   // classes have one source of truth (CONS-002: dark chosen for Home because
@@ -247,13 +242,12 @@ export function Home() {
         </div>
       </div>
       <SeasonBanner />
-      {(lobbyQuery.isError || liveTablesQuery.isError) && (
+      {(lobbyQuery.isError) && (
         <ErrorBanner
           dark
           message={t('error.load')}
           onRetry={() => {
             if (lobbyQuery.isError) lobbyQuery.refetch();
-            if (liveTablesQuery.isError) liveTablesQuery.refetch();
           }}
         />
       )}
@@ -265,24 +259,11 @@ export function Home() {
           </Panel>
         ))}
       </div>
-      <div className="space-y-7">
-          <Panel variant="dark" crest khatam padding="p-6 sm:p-8" className="reveal-2">
+      <div className="reveal-2">
+          <Panel variant="dark" crest khatam padding="p-6 sm:p-8 lg:p-10">
             {watermark(Crown)}
             <div className="relative max-w-xl"><PageEyebrow dark className="mb-7 flex items-center gap-2"><Sparkles size={15} />{t('home.event_eyebrow')}</PageEyebrow><h2 data-testid="text-featured-event" className="foil-text font-display text-3xl leading-tight sm:text-4xl">{lobby?.featuredEvent?.title ?? t('festival.default_title')}</h2><p className="mt-3 max-w-md text-sm leading-7 text-[hsl(42_45%_93%/.65)]">{lobby?.featuredEvent?.subtitle ?? t('home.event_desc')}</p><div className="mt-7 flex flex-wrap items-center gap-3"><PrimaryButton href="/rankings#iran-tournaments" testid="button-join-event">{t('home.view_calendar')}</PrimaryButton><span className="flex items-center gap-1.5 text-xs text-[hsl(42_45%_93%/.6)]"><CalendarDays size={14} /> {formatNumber(lobby?.featuredEvent?.daysLeft)} {t('home.days_left')} </span></div></div>
           </Panel>
-          <section className="reveal-3">
-            <SectionHeader dark eyebrow={t('home.spectate_eyebrow')} title={t('home.live_title')} />
-            {liveTables.length > 0 ? <div className="space-y-3">{liveTables.map((table) => (
-              <Link key={table.id} href={`/table/${table.id}`} data-testid={`card-live-table-${table.id}`} className={`${TOKENS.panel.dark} flex items-center justify-between gap-3 p-3.5 transition-transform hover:-translate-y-0.5`}>
-                <div className={TOKENS.crest} />
-                <div className="relative flex min-w-0 items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[hsl(42_88%_62%/.12)] text-[hsl(42_88%_62%)]"><Eye size={17} /></div>
-                  <div className="min-w-0"><div className="truncate text-sm font-bold">{table.roomName}</div><div className="mt-1 truncate text-[10px] text-[hsl(42_45%_93%/.6)]">{table.playerNames.join(' · ')} {t('common.hand_dot')} {formatNumber(table.trick ?? 0)}</div></div>
-                </div>
-                <div className="relative text-left"><div className="text-[10px] font-bold text-[hsl(42_88%_62%)]">{t('home.watch')}</div><div className="text-[10px] text-[hsl(42_45%_93%/.6)]">{t('common.blue')} {formatNumber(table.teamScores?.blue ?? 0)} — {t('common.red')} {formatNumber(table.teamScores?.red ?? 0)}</div></div>
-              </Link>
-            ))}</div> : <EmptyBlock dark className="text-xs">{t('home.live_empty')}</EmptyBlock>}
-          </section>
       </div>
       {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
     </Shell>
