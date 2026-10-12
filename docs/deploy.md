@@ -1,10 +1,18 @@
 # Hokm Arena — Production Deploy Guide (canonical)
 
-**ONE service. ONE container.** The Dockerfile builds the API *and* the
-web app; the API serves the SPA with fallback routing and runs the Telegram
-bot. You never need a second service — a second one would also fight over
-the bot token. This guide supersedes `snapdeploy.md`, `render-telegram.md`
-and `deploy-free.md`.
+**ONE service. ONE container. ONE process.** The Dockerfile builds the
+API *and* the web app; the API serves the SPA with fallback routing and
+runs the Telegram bot. You never need a second service — a second one
+would also fight over the bot token. This guide supersedes
+`snapdeploy.md`, `render-telegram.md` and `deploy-free.md`.
+
+**Do not scale horizontally** (multiple replicas / PM2 cluster / `WEB_CONCURRENCY>1`):
+the rate limiter, SSE tickets and the live room/match state are in-process
+by design. Extra processes would each keep their own budgets (limits
+silently multiply per replica) and split the game state, and two processes
+cannot both poll the same bot token. A production boot now refuses to
+start when a multi-process environment is detected (finding #8). Scale
+vertically instead.
 
 ## What you need (all free tier)
 

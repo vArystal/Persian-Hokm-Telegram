@@ -31,6 +31,31 @@ if (!port) {
   );
 }
 
+// Finding #8: the rate limiter, SSE tickets and room/match state are all
+// in-process — per-process budgets would silently multiply under horizontal
+// scaling, and sticky sessions do not exist here. The deployment contract is
+// ONE process (see docs/deploy.md). Refuse to boot in production if a
+// multi-process environment is detected; warn in development.
+const processManagerHints = [
+  typeof process.env.pm_id === "string" ? "pm_id (PM2)" : "",
+  typeof process.env.NODE_APP_INSTANCE === "string" ? "NODE_APP_INSTANCE (PM2 cluster)" : "",
+  Number(process.env.WEB_CONCURRENCY) > 1 ? "WEB_CONCURRENCY>1" : "",
+].filter(Boolean);
+if (processManagerHints.length > 0) {
+  const detail = `multi-process environment detected: ${processManagerHints.join(", ")}`;
+  if (env.nodeEnv === "production") {
+    logger.fatal(
+      { hints: processManagerHints },
+      `Refusing to start: ${detail} — rate limits and live game state are per-process by design; the deployment must be a single instance`,
+    );
+    process.exit(1);
+  }
+  logger.warn(
+    { hints: processManagerHints },
+    `${detail} — per-process rate limits and in-memory game state will NOT be shared across processes`,
+  );
+}
+
 await hydratePersistentState();
 
 app.listen(port, (err) => {
