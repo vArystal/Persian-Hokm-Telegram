@@ -1,26 +1,34 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { ArrowLeft, CalendarDays, Crown, LayoutGrid, Spade, Sparkles, Star, Swords, Trophy, Users, Zap } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Gift, Crown, Eye, LayoutGrid, Play, Spade, Sparkles, Star, Swords, Trophy, Users, Zap } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useGetLobbySummary,
   useGetMyProfile,
+  useListRankings,
+  useListRooms,
   useGetQuickMatchStatus,
   useJoinQuickMatch,
   useLeaveQuickMatch,
   usePlayQuickMatchWithBots,
+  useListLiveTables,
   getGetQuickMatchStatusQueryKey,
   useGetCurrentSeason,
 } from '@workspace/api-client-react';
 import { sseTicketUrl } from '@/auth';
-import { PageEyebrow, PageHeader, Panel, PrimaryButton, TOKENS } from '@/components/ui-system';
+import { EmptyBlock, PageEyebrow, PageHeader, Panel, PrimaryButton, TOKENS } from '@/components/ui-system';
 import { useVisibilityAwareInterval } from '@/hooks/useVisibilityAwareInterval';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { useT } from '@/i18n';
 import { errorText, formatNumber } from '../lib/format';
+import { HERO_MOTES } from '../constants';
 import { Skeleton } from '../components/Skeleton';
 import { Feedback } from '../components/Feedback';
 import { Shell } from '../components/Shell';
+import { SectionHeader } from '../components/SectionHeader';
+import { EmptyState } from '../components/EmptyState';
+import { RankingRow } from './Rankings';
+import { RoomRow } from './Rooms';
 
 type QuickMatchShape = {
   ranked: boolean;
@@ -218,14 +226,23 @@ export function Home() {
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
   const profileQuery = useGetMyProfile();
   const lobbyQuery = useGetLobbySummary();
-  // BUG-UI-003: lobby stats were fetched once and never refreshed. Poll every
-  // 20s — but only while the tab is visible (UX-002 pattern): background tabs
-  // see no traffic.
+  const roomsQuery = useListRooms();
+  const rankingsQuery = useListRankings();
+  const liveTablesQuery = useListLiveTables();
+  // BUG-UI-003: lobby stats and the live-tables strip were fetched once and
+  // never refreshed. Poll every 20s — but only while the tab is visible
+  // (UX-002 pattern): background tabs see no traffic.
   useVisibilityAwareInterval(() => {
     lobbyQuery.refetch();
+    liveTablesQuery.refetch();
   }, 20_000);
   const profile = profileQuery.data;
   const lobby = lobbyQuery.data;
+  const rooms = roomsQuery.data ?? [];
+  // OPT-3/API-001: /rankings now returns { board, me } — Home only shows the
+  // clean top 4 of the board (my own row lives on the Rankings screen).
+  const rankings = rankingsQuery.data?.board ?? [];
+  const liveTables = liveTablesQuery.data ?? [];
   // UI-3: Home keeps its dark carpet identity — every grouped block renders
   // through the ui-system Panel (variant="dark") / TOKENS.panel.dark so panel
   // classes have one source of truth (CONS-002: dark chosen for Home because
@@ -239,42 +256,36 @@ export function Home() {
   ];
   return (
     <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}>
-      {/* Hub identity: Home mirrors the rofagha hub (social-page pattern) —
-          full-bleed carpet-night wrapper, panel hero with live stat chips,
-          gold greeting, every block a carpet-dark Panel with crest + khatam. */}
-      <div data-testid="home-page" className="carpet-night carpet-vignette relative -mx-5 -mt-7 -mb-24 px-5 pb-24 pt-7 text-[hsl(42_45%_93%)] sm:-mx-8 lg:-mx-10 sm:px-8 lg:px-10">
-        <Panel testid="home-hero" variant="dark" crest khatam padding="p-6" className="reveal relative mb-8">
-          <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
-          <div className="float-soft pointer-events-none absolute -left-8 -top-10 text-[hsl(42_82%_58%/.1)]"><Spade size={150} strokeWidth={1} /></div>
-          <div className="relative">
-            <PageHeader
-              dark
-              className="flex-wrap"
-              eyebrow={t('home.live_badge')}
-              title={<span data-testid="text-greeting">{t('home.welcome_prefix')} {profile?.displayName?.split(' ')[0] ?? t('common.friend')}</span>}
-              titleClassName="text-[hsl(42_88%_62%)]"
-              subtitle={t('home.hero_sub')}
-              action={<div className="flex gap-2.5">
-                <div className="min-w-16 rounded-2xl border border-[hsl(150_60%_50%/.3)] bg-[hsl(150_60%_50%/.1)] px-4 py-2.5 text-center">
-                  <div className="text-lg font-extrabold text-[hsl(150_60%_65%)]">{lobbyQuery.isLoading ? '…' : formatNumber(lobby?.onlinePlayers)}</div>
-                  <div className="text-[9px] font-bold text-[hsl(150_60%_65%)]">{t('home.stat_online')}</div>
-                </div>
-                <div className="min-w-16 rounded-2xl border border-[hsl(42_45%_93%/.14)] bg-[hsl(42_45%_93%/.06)] px-4 py-2.5 text-center">
-                  <div className="text-lg font-extrabold text-[hsl(42_88%_62%)]">{lobbyQuery.isLoading ? '…' : formatNumber(lobby?.openRooms)}</div>
-                  <div className="text-[9px] font-bold text-[hsl(42_45%_93%/.55)]">{t('home.stat_open_rooms')}</div>
-                </div>
-              </div>}
-            />
-            <div className="-mb-1 flex flex-wrap items-center gap-3">
-              <PrimaryButton href="/rooms" testid="link-start-playing" className="px-6 py-3 text-sm"><Zap size={16} /> {t('home.start_playing')} <ArrowLeft size={15} /></PrimaryButton>
-              <span className="flex items-center gap-1.5 text-xs text-[hsl(42_45%_93%/.55)]"><span className="pulse-dot h-2 w-2 rounded-full bg-[hsl(42_88%_62%)]" />{lobbyQuery.isLoading ? '' : `${formatNumber(lobby?.liveTables)} ${t('home.stat_live')}`}</span>
-            </div>
-          </div>
-        </Panel>
-        {lobbyQuery.isError && <ErrorBanner dark message={t('error.load')} onRetry={() => lobbyQuery.refetch()} />}
-        <SeasonBanner />
-                <div className="reveal-2 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* Full-bleed carpet hero (margins exactly cancel the Shell's px-5 py-7 / sm:px-8 / lg:px-10) */}
+      <div className="reveal carpet-night carpet-vignette relative -mx-5 -mt-7 mb-8 overflow-hidden px-6 pb-14 pt-12 text-center sm:-mx-8 lg:-mx-10">
+        <div className="play-aura absolute inset-0" />
+        <div className="medallion absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          {HERO_MOTES.map((m, i) => (
+            <span key={i} className="carpet-mote" style={{ left: m.l, width: m.w, height: m.w, opacity: m.o, animationDuration: `${m.d}s`, animationDelay: `${-i * 1.7}s` }} />
+          ))}
+        </div>
+        <div className="relative">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[hsl(42_82%_58%/.35)] bg-[hsl(351_60%_8%/.6)] px-3.5 py-1.5 text-[10px] font-extrabold tracking-[.2em] text-[hsl(42_88%_62%)]"><span className="pulse-dot h-2 w-2 rounded-full bg-[hsl(42_88%_62%)]" />{t('home.live_badge')}</div>
+          <h1 data-testid="text-greeting" className="font-display text-4xl leading-[1.25] text-[hsl(42_45%_93%)] sm:text-5xl">{t('home.welcome_prefix')} {profile?.displayName?.split(' ')[0] ?? t('common.friend')}.</h1>
+          <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-[hsl(42_45%_93%/.62)]">{t('home.hero_sub')}</p>
+          <PrimaryButton href="/rooms" testid="link-start-playing" className="mt-7 px-6 py-3 text-sm"><Zap size={17} />{t('home.start_playing')}<ArrowLeft size={16} /></PrimaryButton>
+        </div>
+      </div>
+      <SeasonBanner />
+      {(lobbyQuery.isError || liveTablesQuery.isError || roomsQuery.isError || rankingsQuery.isError) && (
+        <ErrorBanner
+          dark
+          message={t('error.load')}
+          onRetry={() => {
+            if (lobbyQuery.isError) lobbyQuery.refetch();
+            if (liveTablesQuery.isError) liveTablesQuery.refetch();
+            if (roomsQuery.isError) roomsQuery.refetch();
+            if (rankingsQuery.isError) rankingsQuery.refetch();
+          }}
+        />
+      )}
+      <div className="reveal-2 mb-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(({ label, value, suffix, icon: Icon }) => (
           <Panel key={label} variant="dark" crest khatam padding="p-4">
             <div className="relative mb-3 flex items-center justify-between"><span className="text-[11px] font-semibold text-[hsl(42_45%_93%/.6)]">{label}</span><Icon size={17} className="text-[hsl(42_88%_62%)]" /></div>
@@ -282,14 +293,44 @@ export function Home() {
           </Panel>
         ))}
       </div>
-                <div className="reveal-2 mt-7">
-          <Panel variant="dark" crest khatam padding="p-6 sm:p-8 lg:p-10">
+      <div className="grid grid-cols-1 gap-7 xl:grid-cols-[1.45fr_1fr]">
+        <div className="space-y-7">
+          <Panel variant="dark" crest khatam padding="p-6 sm:p-8" className="reveal-2">
             {watermark(Crown)}
             <div className="relative max-w-xl"><PageEyebrow dark className="mb-7 flex items-center gap-2"><Sparkles size={15} />{t('home.event_eyebrow')}</PageEyebrow><h2 data-testid="text-featured-event" className="foil-text font-display text-3xl leading-tight sm:text-4xl">{lobby?.featuredEvent?.title ?? t('festival.default_title')}</h2><p className="mt-3 max-w-md text-sm leading-7 text-[hsl(42_45%_93%/.65)]">{lobby?.featuredEvent?.subtitle ?? t('home.event_desc')}</p><div className="mt-7 flex flex-wrap items-center gap-3"><PrimaryButton href="/rankings#iran-tournaments" testid="button-join-event">{t('home.view_calendar')}</PrimaryButton><span className="flex items-center gap-1.5 text-xs text-[hsl(42_45%_93%/.6)]"><CalendarDays size={14} /> {formatNumber(lobby?.featuredEvent?.daysLeft)} {t('home.days_left')} </span></div></div>
           </Panel>
+          <QuickMatch dark onFeedback={(kind, message) => setFeedback({ kind, message })} />
+          <section className="reveal-3">
+            <SectionHeader dark eyebrow={t('home.spectate_eyebrow')} title={t('home.live_title')} />
+            {liveTables.length > 0 ? <div className="space-y-3">{liveTables.map((table) => (
+              <Link key={table.id} href={`/table/${table.id}`} data-testid={`card-live-table-${table.id}`} className={`${TOKENS.panel.dark} flex items-center justify-between gap-3 p-3.5 transition-transform hover:-translate-y-0.5`}>
+                <div className={TOKENS.crest} />
+                <div className="relative flex min-w-0 items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[hsl(42_88%_62%/.12)] text-[hsl(42_88%_62%)]"><Eye size={17} /></div>
+                  <div className="min-w-0"><div className="truncate text-sm font-bold">{table.roomName}</div><div className="mt-1 truncate text-[10px] text-[hsl(42_45%_93%/.6)]">{table.playerNames.join(' · ')} {t('common.hand_dot')} {formatNumber(table.trick ?? 0)}</div></div>
+                </div>
+                <div className="relative text-left"><div className="text-[10px] font-bold text-[hsl(42_88%_62%)]">{t('home.watch')}</div><div className="text-[10px] text-[hsl(42_45%_93%/.6)]">{t('common.blue')} {formatNumber(table.teamScores?.blue ?? 0)} — {t('common.red')} {formatNumber(table.teamScores?.red ?? 0)}</div></div>
+              </Link>
+            ))}</div> : <EmptyBlock dark className="text-xs">{t('home.live_empty')}</EmptyBlock>}
+          </section>
+          <section className="reveal-3">
+            <SectionHeader dark eyebrow={t('home.rooms_eyebrow')} title={t('home.rooms_title')} action={<Link href="/rooms" data-testid="link-view-all-rooms" className="flex min-h-[24px] items-center gap-1 text-xs font-bold text-[hsl(42_88%_62%)]">{t('home.all_rooms')}<ArrowLeft size={14} /></Link>} />
+            <div className="space-y-3">{rooms.slice(0, 3).map((room) => <RoomRow dark key={room.id} room={room} onFeedback={(kind, message) => setFeedback({ kind, message })} />)}{!roomsQuery.isLoading && rooms.length === 0 && <EmptyState dark icon={LayoutGrid} title={t('home.rooms_empty_title')} detail={t('home.rooms_empty_detail')} href="/rooms" action={t('home.create_room')} />}{roomsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-[74px]" />)}</div>
+          </section>
+        </div>
+        <div className="space-y-7">
+          <Link href="/pass" data-testid="link-pass-home" className={`reveal-3 relative flex items-center justify-between gap-3 p-4 transition-transform hover:-translate-y-0.5 ${TOKENS.panel.dark}`}>
+            <div className={TOKENS.crest} /><div className={TOKENS.khatam} />
+            <div className="relative flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_88%_62%/.16)] text-[hsl(42_88%_62%)]"><Gift size={19} /></div><div><div className="text-xs font-extrabold">{t('rewards.teaser_title')}</div><div className="mt-0.5 text-[10px] text-[hsl(42_45%_93%/.6)]">{t('rewards.teaser_sub')}</div></div></div>
+            <ArrowLeft size={16} className="relative text-[hsl(42_88%_62%)]" />
+          </Link>
+          <Panel variant="dark" crest khatam className="reveal-4">
+            {watermark(Trophy)}
+            <div className="relative"><SectionHeader dark eyebrow={t('common.this_week')} title={t('home.rank_title')} action={<Link href="/rankings" data-testid="link-view-rankings" className="inline-flex min-h-[24px] items-center text-xs font-bold text-[hsl(42_88%_62%)]">{t('home.view_all')}</Link>} /><div className="space-y-1">{rankings.slice(0, 4).map((entry, i) => <RankingRow dark key={`${entry.rank}-${entry.player}`} entry={entry} highlight={i === 0} />)}{rankingsQuery.isLoading && [1, 2, 3].map((n) => <Skeleton key={n} className="h-12" />)}</div></div>
+          </Panel>
+        </div>
       </div>
-        {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
-      </div>
+      {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
     </Shell>
   );
 }
