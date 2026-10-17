@@ -194,9 +194,8 @@ function SeasonBanner() {
   const featured = lobbyQuery.data?.featuredEvent;
   if (seasonQuery.isLoading || !season) return null;
   return (
-    <Panel testid="panel-season" variant="dark" crest khatam padding="p-5" className="event-royal reveal relative mb-7 sm:p-6">
+    <Panel testid="panel-season" variant="dark" crest khatam padding="p-5" className="reveal relative mb-7 sm:p-6">
       <div className="float-soft pointer-events-none absolute -left-8 -top-8 text-[hsl(42_82%_58%/.1)]"><Sparkles size={120} strokeWidth={1} /></div>
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
       {/* Owner (2026-10-17): the Current Event (season) card and the This
           Week's Special Event card are ONE combined panel — season block on
           the right, featured event on the left, gold hairline between them.
@@ -269,9 +268,6 @@ export function Home() {
           gold greeting, every block a carpet-dark Panel with crest + khatam. */}
       <div data-testid="home-page" className="carpet-night home-ground carpet-vignette relative -mx-5 -mt-7 -mb-24 px-5 pb-24 pt-7 text-[hsl(42_45%93%)] sm:-mx-8 lg:-mx-10 sm:px-8 lg:px-10">
         <Panel testid="home-hero" variant="dark" crest khatam padding="p-6" className="reveal relative mb-8">
-          <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
-          <div className="pointer-events-none absolute inset-x-0 -top-20 h-40 bg-[radial-gradient(50%_100%_at_50%_100%,hsl(42_88%_62%/.16),transparent_70%)]" />
           <div className="float-soft pointer-events-none absolute -left-8 -top-10 text-[hsl(42_82%_58%/.1)]"><Spade size={150} strokeWidth={1} /></div>
           <div className="relative">
             <PageHeader
@@ -302,7 +298,7 @@ export function Home() {
         <SeasonBanner />
                 <div className="reveal-2 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {stats.map(({ label, value, suffix, icon: Icon }) => (
-          <Panel key={label} variant="dark" padding="p-4" className="home-tile">
+          <Panel key={label} variant="dark" crest khatam padding="p-4">
             <div className="mb-3 flex items-center justify-between"><span className="text-[11px] font-semibold text-[hsl(42_45%_93%/.6)]">{label}</span><Icon size={17} className="text-[hsl(42_88%_62%)]" /></div>
             <div data-testid={`stat-${label}`} className="text-2xl font-extrabold text-[hsl(42_45%_93%)]">{value === undefined ? <Skeleton className="h-7 w-16" /> : <span>{formatNumber(value)}{suffix ? ` ${suffix}` : ''}</span>}</div>
           </Panel>
