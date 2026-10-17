@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { ArrowLeft, CalendarDays, Crown, LayoutGrid, Spade, Sparkles, Star, Swords, Trophy, Users, Zap } from 'lucide-react';
+import { ArrowLeft, CalendarDays, LayoutGrid, Spade, Sparkles, Star, Swords, Trophy, Users, Zap } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useGetLobbySummary,
@@ -189,26 +189,45 @@ export function QuickMatch({ onFeedback, variant = 'full', autoJoin = false, dar
 function SeasonBanner() {
   const t = useT();
   const seasonQuery = useGetCurrentSeason();
+  const lobbyQuery = useGetLobbySummary();
   const season = seasonQuery.data;
+  const featured = lobbyQuery.data?.featuredEvent;
   if (seasonQuery.isLoading || !season) return null;
   return (
-    <Panel testid="panel-season" variant="dark" crest khatam padding="p-4" className="reveal mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-      <div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Trophy size={110} strokeWidth={1} /></div>
-      <div className="relative flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_88%_62%/.12)] text-[hsl(42_88%_62%)]"><Trophy size={19} /></div>
+    <Panel testid="panel-season" variant="dark" crest khatam padding="p-5" className="event-royal reveal relative mb-7 sm:p-6">
+      <div className="float-soft pointer-events-none absolute -left-8 -top-8 text-[hsl(42_82%_58%/.1)]"><Sparkles size={120} strokeWidth={1} /></div>
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
+      {/* Owner (2026-10-17): the Current Event (season) card and the This
+          Week's Special Event card are ONE combined panel — season block on
+          the right, featured event on the left, gold hairline between them.
+          Both testids (panel-season / text-featured-event / button-join-event)
+          and every data point (season title, weekend chip, season note,
+          featured title, subtitle, days left, calendar CTA) are preserved. */}
+      <div className="relative grid gap-4 sm:grid-cols-[auto_1px_1fr] sm:items-center sm:gap-6">
+        {/* — Current season / weekend event — */}
         <div>
-          <PageEyebrow dark>{t('season.eyebrow')}</PageEyebrow>
-          {/* Owner (2026-10-17): the current-event label and the season name
-              are ONE merged line — the weekend event chip no longer floats as
-              a separate badge on the other side of the panel. */}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-extrabold">
+          <PageEyebrow dark className="flex items-center gap-2"><Trophy size={14} /> {t('season.eyebrow')}</PageEyebrow>
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-extrabold">
             <span>{season.title}</span>
             {season.eventTitle && (
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-[hsl(42_88%_62%/.12)] px-2.5 py-1 text-xs font-extrabold text-[hsl(42_88%_62%)]">
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-[hsl(42_88%_62%/.14)] px-2.5 py-1 text-xs font-extrabold text-[hsl(42_88%_62%)]">
                 <Star size={13} /> {season.eventTitle}
               </span>
             )}
-            <span className="font-bold text-[hsl(42_45%_93%/.7)]">{t('season.note')}</span>
+          </div>
+          <div className="mt-1 text-[11px] font-bold text-[hsl(42_45%_93%/.55)]">{t('season.note')}</div>
+        </div>
+        {/* gold hairline divider (mobile: horizontal rule) */}
+        <div className="hidden bg-gradient-to-b from-transparent via-[hsl(42_88%_62%/.35)] to-transparent sm:block sm:h-full sm:w-px" />
+        <div className="h-px bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.35)] to-transparent sm:hidden" />
+        {/* — This week's special event — */}
+        <div>
+          <PageEyebrow dark className="flex items-center gap-2"><Sparkles size={13} /> {t('home.event_eyebrow')}</PageEyebrow>
+          <h2 data-testid="text-featured-event" className="foil-text mt-1.5 font-display text-2xl leading-tight">{featured?.title ?? t('festival.default_title')}</h2>
+          <p className="mt-1.5 text-xs leading-6 text-[hsl(42_45%_93%/.6)]">{featured?.subtitle ?? t('home.event_desc')}</p>
+          <div className="mt-3.5 flex flex-wrap items-center gap-3">
+            <PrimaryButton href="/rankings#iran-tournaments" testid="button-join-event" className="px-4 py-2 text-xs">{t('home.view_calendar')}</PrimaryButton>
+            <span className="flex items-center gap-1.5 text-xs text-[hsl(42_45%_93%/.6)]"><CalendarDays size={13} /> {formatNumber(featured?.daysLeft)} {t('home.days_left')}</span>
           </div>
         </div>
       </div>
@@ -248,10 +267,11 @@ export function Home() {
       {/* Hub identity: Home mirrors the rofagha hub (social-page pattern) —
           full-bleed carpet-night wrapper, panel hero with live stat chips,
           gold greeting, every block a carpet-dark Panel with crest + khatam. */}
-      <div data-testid="home-page" className="carpet-night carpet-vignette relative -mx-5 -mt-7 -mb-24 px-5 pb-24 pt-7 text-[hsl(42_45%_93%)] sm:-mx-8 lg:-mx-10 sm:px-8 lg:px-10">
+      <div data-testid="home-page" className="carpet-night home-ground carpet-vignette relative -mx-5 -mt-7 -mb-24 px-5 pb-24 pt-7 text-[hsl(42_45%93%)] sm:-mx-8 lg:-mx-10 sm:px-8 lg:px-10">
         <Panel testid="home-hero" variant="dark" crest khatam padding="p-6" className="reveal relative mb-8">
           <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
           <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 -top-20 h-40 bg-[radial-gradient(50%_100%_at_50%_100%,hsl(42_88%_62%/.16),transparent_70%)]" />
           <div className="float-soft pointer-events-none absolute -left-8 -top-10 text-[hsl(42_82%_58%/.1)]"><Spade size={150} strokeWidth={1} /></div>
           <div className="relative">
             <PageHeader
@@ -280,21 +300,15 @@ export function Home() {
         </Panel>
         {lobbyQuery.isError && <ErrorBanner dark message={t('error.load')} onRetry={() => lobbyQuery.refetch()} />}
         <SeasonBanner />
-                <div className="reveal-2 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <div className="reveal-2 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {stats.map(({ label, value, suffix, icon: Icon }) => (
-          <Panel key={label} variant="dark" crest khatam padding="p-4">
-            <div className="relative mb-3 flex items-center justify-between"><span className="text-[11px] font-semibold text-[hsl(42_45%_93%/.6)]">{label}</span><Icon size={17} className="text-[hsl(42_88%_62%)]" /></div>
-            <div data-testid={`stat-${label}`} className="relative text-2xl font-extrabold text-[hsl(42_45%_93%)]">{value === undefined ? <Skeleton className="h-7 w-16" /> : <span>{formatNumber(value)}{suffix ? ` ${suffix}` : ''}</span>}</div>
+          <Panel key={label} variant="dark" padding="p-4" className="home-tile">
+            <div className="mb-3 flex items-center justify-between"><span className="text-[11px] font-semibold text-[hsl(42_45%_93%/.6)]">{label}</span><Icon size={17} className="text-[hsl(42_88%_62%)]" /></div>
+            <div data-testid={`stat-${label}`} className="text-2xl font-extrabold text-[hsl(42_45%_93%)]">{value === undefined ? <Skeleton className="h-7 w-16" /> : <span>{formatNumber(value)}{suffix ? ` ${suffix}` : ''}</span>}</div>
           </Panel>
         ))}
       </div>
-                <div className="reveal-2 mt-7">
-          <Panel variant="dark" crest khatam padding="p-6 sm:p-8 lg:p-10">
-            {watermark(Crown)}
-            <div className="relative max-w-xl"><PageEyebrow dark className="mb-7 flex items-center gap-2"><Sparkles size={15} />{t('home.event_eyebrow')}</PageEyebrow><h2 data-testid="text-featured-event" className="foil-text font-display text-3xl leading-tight sm:text-4xl">{lobby?.featuredEvent?.title ?? t('festival.default_title')}</h2><p className="mt-3 max-w-md text-sm leading-7 text-[hsl(42_45%_93%/.65)]">{lobby?.featuredEvent?.subtitle ?? t('home.event_desc')}</p><div className="mt-7 flex flex-wrap items-center gap-3"><PrimaryButton href="/rankings#iran-tournaments" testid="button-join-event">{t('home.view_calendar')}</PrimaryButton><span className="flex items-center gap-1.5 text-xs text-[hsl(42_45%_93%/.6)]"><CalendarDays size={14} /> {formatNumber(lobby?.featuredEvent?.daysLeft)} {t('home.days_left')} </span></div></div>
-          </Panel>
-      </div>
-        {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
+{feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
       </div>
     </Shell>
   );

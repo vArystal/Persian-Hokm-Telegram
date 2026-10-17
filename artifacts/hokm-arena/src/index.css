@@ -708,6 +708,52 @@ button:not(:disabled):active { transform: scale(.96); }
 }
 /* Subtle shadows around the edges, as requested. */
 .carpet-vignette { box-shadow: inset 0 0 130px 40px hsl(351 60% 4% / .85); }
+/*
+ * HOME ground + elevation system (2026-10-17, owner: cards floated over a
+ * background that looked identical to them). Scoped to the Home wrapper so
+ * every other dark page keeps its exact previous rendering.
+ *
+ * - .home-ground: a deeper carpet than .carpet-night so panels rise above
+ *   the page; the inherited lattice pseudo-layers are re-anchored from
+ *   viewport-FIXED to wrapper-ABSOLUTE so the weave scrolls WITH the cards
+ *   (the frozen texture was the "cards float over a fixed background"
+ *   disconnect the owner described).
+ * - .home-ground .panel-night: elevated slab — a gentle top-lit gradient
+ *   plus layered drop/inset shadow gives every Home card depth over the
+ *   deeper ground. Still a flat per-box surface (no fixed overlays).
+ * - .event-royal: the combined season+event card gets a warmer royal tint
+ *   and a stronger gold hairline so the three card families (hero = seat of
+ *   honor, event = royal, stats = quiet) read as different ranks.
+ * - .home-tile: stat tiles are the quiet rank — lighter shadow, no crest,
+ *   no khatam (ornament marks hierarchy; tiles stay clean).
+ */
+.home-ground {
+  background:
+    radial-gradient(120% 70% at 50% -8%, hsl(350 44% 11%) 0%, hsl(351 52% 6.5%) 48%, hsl(352 62% 3.5%) 100%);
+}
+.home-ground::before,
+.home-ground::after { position: absolute; inset: 0; }
+.home-ground .panel-night {
+  background: linear-gradient(180deg, hsl(350 44% 13.5%) 0%, hsl(351 49% 10%) 100%);
+  box-shadow:
+    0 16px 36px -16px hsl(350 65% 2% / .95),
+    0 3px 8px -3px hsl(350 65% 2% / .7),
+    inset 0 1px 0 hsl(42 80% 60% / .08);
+}
+.home-ground .event-royal {
+  background: linear-gradient(135deg, hsl(349 46% 15%) 0%, hsl(351 50% 10.5%) 58%, hsl(350 42% 8.5%) 100%);
+  border-color: hsl(42 78% 60% / .42);
+  box-shadow:
+    0 18px 40px -16px hsl(349 70% 2% / 1),
+    0 2px 8px -2px hsl(349 70% 2% / .75),
+    inset 0 1px 0 hsl(42 82% 62% / .14);
+}
+.home-ground .home-tile {
+  box-shadow:
+    0 10px 24px -14px hsl(350 65% 2% / .9),
+    0 2px 6px -3px hsl(350 65% 2% / .55),
+    inset 0 1px 0 hsl(42 80% 60% / .06);
+}
 /* Ornamental edge band — the carpet's border stripe. */
 .carpet-border {
   border: 1px solid hsl(42 70% 55% / .28);
