@@ -69,61 +69,61 @@
 
 /* LIGHT MODE */
 :root {
-  --button-outline: rgba(0, 0, 0, 0.1);
-  --badge-outline: rgba(0, 0, 0, 0.05);
+  --button-outline: rgba(255, 255, 255, 0.12);
+  --badge-outline: rgba(255, 255, 255, 0.08);
 
   /* Automatic computation of border around primary / danger buttons */
   --opaque-button-border-intensity: -8; /* In terms of percentages */
 
   /* Backgrounds applied on top of other backgrounds when hovered/active */
-  --elevate-1: rgba(0, 0, 0, 0.03);
-  --elevate-2: rgba(0, 0, 0, 0.08);
+  --elevate-1: rgba(255, 255, 255, 0.04);
+  --elevate-2: rgba(255, 255, 255, 0.08);
 
-  --background: 40 46% 95%;
+  --background: 351 52% 8%;
 
-  --foreground: 349 38% 15%;
+  --foreground: 42 45% 93%;
 
-  --border: 40 26% 84%;
+  --border: 350 30% 24%;
 
-  --card: 42 55% 98%;
+  --card: 350 44% 15%;
 
-  --card-foreground: 349 38% 15%;
+  --card-foreground: 42 45% 93%;
 
-  --card-border: 40 26% 86%;
+  --card-border: 350 28% 24%;
 
-  --sidebar: 40 40% 92%;
+  --sidebar: 350 45% 10%;
 
-  --sidebar-foreground: 349 38% 15%;
+  --sidebar-foreground: 42 45% 93%;
 
-  --sidebar-border: 40 26% 84%;
+  --sidebar-border: 350 30% 24%;
 
   --sidebar-primary: 38 80% 46%;
 
   --sidebar-primary-foreground: 42 60% 97%;
 
-  --sidebar-accent: 40 36% 88%;
+  --sidebar-accent: 350 40% 16%;
 
-  --sidebar-accent-foreground: 349 38% 15%;
+  --sidebar-accent-foreground: 42 45% 93%;
 
   --sidebar-ring: 38 80% 46%;
 
-  --popover: 42 55% 98%;
+  --popover: 350 44% 13%;
 
-  --popover-foreground: 349 38% 15%;
+  --popover-foreground: 42 45% 93%;
 
-  --popover-border: 40 26% 84%;
+  --popover-border: 350 28% 26%;
 
   --primary: 38 80% 46%;
 
   --primary-foreground: 42 60% 97%;
 
-  --secondary: 175 30% 91%;
+  --secondary: 351 40% 15%;
 
-  --secondary-foreground: 175 45% 20%;
+  --secondary-foreground: 42 45% 93%;
 
-  --muted: 40 30% 90%;
+  --muted: 351 42% 12%;
 
-  --muted-foreground: 348 14% 42%;
+  --muted-foreground: 42 22% 76%;
 
   --accent: 348 62% 42%;
 
@@ -133,7 +133,7 @@
 
   --destructive-foreground: 42 60% 97%;
 
-  --input: 40 24% 78%;
+  --input: 350 30% 22%;
   --ring: 38 80% 46%;
   --chart-1: 348 62% 42%;
   --chart-2: 38 80% 46%;
@@ -433,12 +433,43 @@
   }
 }
 
-:root { color-scheme: light; }
+:root { color-scheme: dark; }
 html { direction: rtl; background: hsl(var(--background)); }
 body { min-width: 320px; }
 button, a, input, select { -webkit-tap-highlight-color: transparent; }
 .font-display { font-family: var(--app-font-serif); }
-.arena-shell { min-height: 100dvh; background: hsl(var(--background)); }
+/*
+ * APP-WIDE CARPET GROUND (2026-10-17, owner: one unified design system — the
+ * app's token palette now IS the Persian carpet identity). The shell ground
+ * mirrors .carpet-night but as an element background: the radial carpet
+ * gradient plus a girih weave that scrolls WITH the page (absolute on the
+ * shell, never viewport-fixed — cards must never appear to float over a
+ * frozen texture). Dark hub pages (Home/Social/Pass/Play) paint their own
+ * identical carpet bands on top; every other page now sits on the same
+ * ground instead of the old cream.
+ */
+.arena-shell { position: relative; min-height: 100dvh; background: radial-gradient(130% 90% at 50% -10%, hsl(349 48% 15%) 0%, hsl(350 50% 10%) 44%, hsl(351 55% 6%) 100%); }
+.arena-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .05;
+  background-image: url("/art/girih-weave.svg");
+  background-size: 192px 192px;
+}
+/*
+ * .panel-surface: the shared card slab for every non-hub page — IDENTICAL
+ * treatment to .home-ground .panel-night (same top-lit gradient, same
+ * layered shadow) so surface cards and dark-hub cards are one family.
+ */
+.panel-surface {
+  background: linear-gradient(180deg, hsl(350 44% 15%) 0%, hsl(351 49% 11.5%) 100%);
+  box-shadow:
+    0 16px 36px -16px hsl(350 65% 2% / .95),
+    0 3px 8px -3px hsl(350 65% 2% / .7),
+    inset 0 1px 0 hsl(42 80% 60% / .08);
+}
 .grain::after { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .035; z-index: 40; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.7'/%3E%3C/svg%3E"); }
 .nav-link { transition: transform .2s ease, background-color .2s ease, color .2s ease; }
 .nav-link:hover { transform: translateX(-3px); }
@@ -680,13 +711,19 @@ button:not(:disabled):active { transform: scale(.96); }
   background: radial-gradient(130% 90% at 50% -10%, hsl(349 48% 17%) 0%, hsl(350 50% 11%) 44%, hsl(351 55% 6%) 100%);
 }
 /*
- * Panel slab: ONE flat background for every dark panel. Previously panels
+ * Panel slab: ONE elevated background for every dark panel (mirrors .panel-surface). Previously panels
  * reused .carpet-night — whose fixed full-viewport lattice pseudo-layers
  * stack once per panel (uneven triangle-weave density down the page) and
  * whose radial gradient rescales to each panel's box, so every panel's
  * khatam/triangle background rendered a different shade.
  */
-.panel-night { background: hsl(351 52% 9%); }
+.panel-night {
+  background: linear-gradient(180deg, hsl(350 44% 15%) 0%, hsl(351 49% 11.5%) 100%);
+  box-shadow:
+    0 16px 36px -16px hsl(350 65% 2% / .95),
+    0 3px 8px -3px hsl(350 65% 2% / .7),
+    inset 0 1px 0 hsl(42 80% 60% / .08);
+}
 /* Woven lattice: two crossed diamond grids + a knot-dot pass, all whisper-quiet. */
 .carpet-night::before {
   content: "";
@@ -733,13 +770,6 @@ button:not(:disabled):active { transform: scale(.96); }
 }
 .home-ground::before,
 .home-ground::after { position: absolute; inset: 0; }
-.home-ground .panel-night {
-  background: linear-gradient(180deg, hsl(350 44% 15%) 0%, hsl(351 49% 11.5%) 100%);
-  box-shadow:
-    0 16px 36px -16px hsl(350 65% 2% / .95),
-    0 3px 8px -3px hsl(350 65% 2% / .7),
-    inset 0 1px 0 hsl(42 80% 60% / .08);
-}
 /* Ornamental edge band — the carpet's border stripe. */
 .carpet-border {
   border: 1px solid hsl(42 70% 55% / .28);
@@ -932,8 +962,10 @@ button:not(:disabled):active { transform: scale(.96); }
 .festival-action { background: hsl(var(--festival-accent)); color: hsl(var(--festival-ground)); }
 .festival-table-decoration { box-shadow: inset 0 0 45px hsl(var(--festival-accent) / .16); border: 2px solid hsl(var(--festival-accent) / .4); border-radius: 20px; }
 
-/* Default shell background: subtle vector tracery, same theme/layout and readability. */
-.arena-shell { background-image: url("/art/girih-shell.svg"); background-size: 192px 192px; }
+/* Default shell background: subtle vector tracery, same theme/layout and readability.
+   (2026-10-17 unification: retired — this override replaced the carpet ground's
+   background-image; the shell now uses the .arena-shell radial + ::before girih
+   weave defined with the token palette, so every page shares one dark carpet.) */
 .shop-art-stage { background: radial-gradient(ellipse at 50% 35%, #293a49, #14212d); }
 .shop-art-stage img { filter: none; }
 

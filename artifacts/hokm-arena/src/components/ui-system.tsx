@@ -45,7 +45,10 @@ export const TOKENS = {
   },
   panel: {
     dark: 'panel-night relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] text-[hsl(42_45%_93%)]',
-    surface: 'rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--foreground))]',
+    // surface cards share the SAME slab family as dark cards (owner 2026-10-17:
+    // one unified design system): .panel-surface mirrors the .panel-night
+    // gradient+shadow, and the same gold hairline border as TOKENS.panel.dark.
+    surface: 'panel-surface relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] text-[hsl(var(--foreground))]',
   },
   crest: 'pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent',
   khatam: 'pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]',
