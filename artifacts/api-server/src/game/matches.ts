@@ -8,6 +8,7 @@ import {
   startShelemBidding,
 } from "./shelem";
 import { quickPhrasesFor } from "../lib/quickphrases";
+import { isOnline } from "../presence";
 import type { BiddingState } from "./shelem";
 
 /**
@@ -626,7 +627,15 @@ export function removeMatch(tableId: string) {
 export function liveMatchCount(): number {
   let count = 0;
   for (const match of matches.values()) {
-    if (match.status !== "پایان بازی") count += 1;
+    if (match.status === "پایان بازی") continue;
+    // A table is live only while a REAL person is actually at it:
+    // - zero human seats = a bot-only husk left behind when everyone left
+    //   (ended + deleted by the shared sweep; not counted meanwhile);
+    // - human seats but all offline = a restored/stale match nobody is
+    //   playing right now. Presence is the honest signal: web clients hold
+    //   an SSE stream and heartbeat, so a seated player mid-game is online.
+    if (!match.players.some((player) => !player.isBot && isOnline(player.playerId))) continue;
+    count += 1;
   }
   return count;
 }

@@ -198,14 +198,20 @@ function SeasonBanner() {
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[hsl(42_88%_62%/.12)] text-[hsl(42_88%_62%)]"><Trophy size={19} /></div>
         <div>
           <PageEyebrow dark>{t('season.eyebrow')}</PageEyebrow>
-          <div className="text-sm font-extrabold">{season.title} {t('season.note')} </div>
+          {/* Owner (2026-10-17): the current-event label and the season name
+              are ONE merged line — the weekend event chip no longer floats as
+              a separate badge on the other side of the panel. */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-extrabold">
+            <span>{season.title}</span>
+            {season.eventTitle && (
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-[hsl(42_88%_62%/.12)] px-2.5 py-1 text-xs font-extrabold text-[hsl(42_88%_62%)]">
+                <Star size={13} /> {season.eventTitle}
+              </span>
+            )}
+            <span className="font-bold text-[hsl(42_45%_93%/.7)]">{t('season.note')}</span>
+          </div>
         </div>
       </div>
-      {season.eventTitle && (
-        <div className="relative flex items-center gap-2 rounded-xl bg-[hsl(42_88%_62%/.12)] px-3 py-2 text-xs font-extrabold text-[hsl(42_88%_62%)]">
-          <Star size={14} /> {season.eventTitle}
-        </div>
-      )}
     </Panel>
   );
 }

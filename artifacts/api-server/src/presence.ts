@@ -70,6 +70,9 @@ export function isOnline(playerId: string): boolean {
 export function onlineCount(): number {
   let count = 0;
   for (const playerId of entries.keys()) {
+    // Bot seats never authenticate, but a leaked entry must not surface as a
+    // fake online player — ids are minted as `bot-…` in auth/players.ts.
+    if (playerId.startsWith("bot-")) continue;
     if (isOnline(playerId)) count += 1;
   }
   return count;

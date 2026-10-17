@@ -565,7 +565,12 @@ router.get("/lobby/summary", requireAuth, (_req, res) => {
   const openRooms = rooms.filter((room) => room.status === "در انتظار").length;
   res.json(
     GetLobbySummaryResponse.parse({
-      onlinePlayers: Math.max(onlineCount(), rooms.reduce((sum, room) => sum + room.members.length, 0)),
+      // BUG-LOBBY: the old Math.max(onlineCount(), Σ room.members) inflated
+      // the number with bots and with members who joined days ago and left —
+      // presence is the honest signal (real players seen in the last
+      // PRESENCE_TTL_MS or holding an SSE connection; bot seats never enter
+      // presence and are skipped in onlineCount regardless).
+      onlinePlayers: onlineCount(),
       liveTables: liveMatchCount(),
       openRooms,
       quickMatchSeconds: 18,

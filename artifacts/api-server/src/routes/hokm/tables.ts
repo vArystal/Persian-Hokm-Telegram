@@ -19,6 +19,7 @@ import {
   CHAT_MAX_LENGTH,
   audit,
   broadcastMatch,
+  endAbandonedBotMatch,
   persistRoom,
   roomSnapshot,
   rooms,
@@ -139,6 +140,16 @@ router.post("/tables/:tableId/leave", requireAuth, async (req, res) => {
   pushChat(match, "system", "سیستم", `${seatName} میز را ترک کرد؛ ربات جایش را گرفت.`);
   armTurnTimer(match);
   broadcastMatch(match);
+  // BUG-LOBBY: if that was the LAST human at the table, the match is now a
+  // bot-only husk. It must not keep auto-playing as a fake live table —
+  // end and delete it (timers, match, owning room) right away instead of
+  // waiting for the reconnect-grace sweep to notice.
+  if (match.players.length > 0 && match.players.every((entry) => entry.isBot)) {
+    await endAbandonedBotMatch(match);
+    await audit(player.id, "table.leave", "table", tableId, { replacedWithBot: true, abandonedByLastHuman: true });
+    res.json({ ok: true, replacedWithBot: true, matchOver: true });
+    return;
+  }
   const room = rooms.find((item) => item.id === tableId);
   if (room) {
     room.status = match.status === "پایان بازی" ? "پایان بازی" : "در حال بازی";

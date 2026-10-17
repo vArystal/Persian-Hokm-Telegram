@@ -789,10 +789,21 @@ export async function hydratePersistentState() {
       logger.warn({ tableId: match.id, status: match.status }, "Skipping orphaned match at boot — owning room not found");
       continue;
     }
+    // A persisted match whose seats are ALL bots is an abandoned game the
+    // old build kept auto-playing — restoring it would arm turn timers for
+    // a "fake" table nobody plays. Skip it; the reconnect-grace sweep
+    // pattern below never sees it, and the room closes via its own
+    // lifecycle (inactivity/finished close) once the match is inert.
+    for (const seat of match.players ?? []) {
+      seat.isBot ??= false;
+    }
+    if ((match.players ?? []).length > 0 && (match.players ?? []).every((seat) => seat.isBot)) {
+      logger.warn({ tableId: match.id, status: match.status }, "Skipping bot-only match at boot — abandoned game, no human seats");
+      continue;
+    }
     // states persisted by older builds lack the phase-16/17 seat fields;
     // normalize so snapshots and turn timers never trip over them
     for (const seat of match.players ?? []) {
-      seat.isBot ??= false;
       seat.disconnectedAt ??= null;
     }
     restoreMatch(match);
@@ -1143,7 +1154,33 @@ export async function sweepReconnectGrace(now: number): Promise<void> {
         }
       }
     }
+    // Every seat a bot = the last human just left (above, or the leave
+    // route). Auto-playing bots would keep this "live" forever — end it.
+    if (match.status !== "پایان بازی" && match.players.length > 0 && match.players.every((seat) => seat.isBot)) {
+      await endAbandonedBotMatch(match);
+    }
+  }
 }
+
+
+/** A match whose every seat is a bot is nobody's game anymore — the last
+ * human left (leave route or reconnect-grace replacement). Without this,
+ * turn/hand timers keep auto-playing the bots forever: a "fake" live table
+ * that inflates liveTables and stays alive indefinitely (bot plays count as
+ * room activity, so the inactivity sweep never fires on it). End and delete
+ * it outright: cancel timers, drop the match, close the owning room.
+ * The game result is deliberately NOT settled — nobody is left to award. */
+export async function endAbandonedBotMatch(match: MatchState): Promise<void> {
+  const room = rooms.find((item) => item.id === match.id);
+  const tableName = room?.name ?? match.id;
+  cancelAllTimers(match.id);
+  removeMatch(match.id);
+  clearMatchedRoom(match.id);
+  if (room) {
+    rooms = rooms.filter((item) => item.id !== room.id);
+    await deleteRoom(room.id);
+  }
+  logger.info({ tableId: match.id, name: tableName }, "Ended abandoned bot-only match (no human seats)");
 }
 
 /** Sweep task 3: collect finished rooms nobody is watching anymore. */
