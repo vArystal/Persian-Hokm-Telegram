@@ -25,14 +25,19 @@ const FAN = [
   { rank: '10', suit: '♠', red: false, a: 32, dd: 0.48, fd: 0.84 },
 ] as const;
 
-export function GameLoadingScreen() {
+export function GameLoadingScreen({ fullscreen = false }: { fullscreen?: boolean }) {
   const t = useT();
+  // Boot gate renders outside the Shell, so it takes a full-bleed variant with
+  // no negative-margin bleed (the Shell-embedded version keeps its -mx/-mt
+  // bleed math to cancel the Shell's content padding).
   return (
     <section
       data-testid="game-loading"
       role="status"
       aria-label={t('app.entering')}
-      className="carpet-night carpet-vignette relative -mx-5 -mt-7 -mb-24 overflow-hidden px-5 pb-24 pt-7 text-[hsl(42_45%_93%)] sm:-mx-8 lg:-mx-10 sm:px-8 lg:px-10"
+      className={`carpet-night carpet-vignette relative overflow-hidden text-[hsl(42_45%_93%)] ${
+        fullscreen ? 'w-full' : '-mx-5 -mt-7 -mb-24 px-5 pb-24 pt-7 sm:-mx-8 lg:-mx-10 sm:px-8 lg:px-10'
+      }`}
     >
       {HERO_MOTES.map((m, i) => (
         <span
@@ -41,7 +46,7 @@ export function GameLoadingScreen() {
           style={{ left: m.l, width: m.w, height: m.w, opacity: m.o, animationDuration: `${m.d}s`, animationDelay: `${-i * 1.7}s` }}
         />
       ))}
-      <div className="relative flex min-h-[68vh] flex-col items-center justify-center py-16">
+      <div className={`relative flex flex-col items-center justify-center py-16 ${fullscreen ? 'min-h-[100dvh]' : 'min-h-[68vh]'}`}>
         {/* Shamseh sunburst breathing behind the dealing fan. */}
         <div aria-hidden className="medallion absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 scale-[.5] opacity-80" />
         <div className="relative h-[150px] w-[300px]">

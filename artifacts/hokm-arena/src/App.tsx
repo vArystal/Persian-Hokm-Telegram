@@ -9,6 +9,7 @@ import { AccessibilitySettingsProvider } from '@/settings';
 import { ErrorBoundary } from '@/components/error-boundary';
 import NotFound from '@/pages/not-found';
 import { Toaster } from '@/components/ui/toaster';
+import { GameLoadingScreen } from '@/components/GameLoading';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { apiBaseUrl } from './constants';
 import './index.css';
@@ -42,12 +43,11 @@ function Gate() {
   // chapter gets skipped on devices whose walkthrough flag is already set.
   const [flowActive, setFlowActive] = useState(false);
   if (status === 'connecting') {
+    // First page: the «میدان حکم» dealing-fan boot screen (same moment as
+    // entering a table, full-bleed since the Gate renders outside the Shell).
     return (
-      <div dir="rtl" className="carpet-night grain flex min-h-[100dvh] items-center justify-center text-[hsl(var(--foreground))]">
-        <div className="flex flex-col items-center gap-3">
-          <div className="font-display text-4xl text-[hsl(42_45%_93%)] drop-shadow-[0_4px_24px_hsl(351_60%_4%)]">{t('app.brand')}</div>
-          <div className="text-xs text-[hsl(42_45%_93%/.6)]">{t('app.entering')}</div>
-        </div>
+      <div dir="rtl" className="grain text-[hsl(var(--foreground))]">
+        <GameLoadingScreen fullscreen />
       </div>
     );
   }
