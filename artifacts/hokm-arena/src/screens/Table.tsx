@@ -40,7 +40,7 @@ import { errorText, formatNumber } from '../lib/format';
 import { apiBaseUrl, TABLE_PROP_NAMES } from '../constants';
 import { AnimatedNumber } from '../components/AnimatedNumber';
 import { Pips } from '../components/Pips';
-import { Skeleton } from '../components/Skeleton';
+import { GameLoadingScreen } from '../components/GameLoading';
 import { Feedback } from '../components/Feedback';
 import { Avatar } from '../components/Avatar';
 import { Shell } from '../components/Shell';
@@ -355,22 +355,11 @@ export function Table() {
   };
 
   if (tableQuery.isLoading) {
-    // UI-5: layout-shaped skeleton (header + felt + side rail), not a
-    // single centered block, so the screen never blanks.
+    // Game-enter moment: the "میدان حکم" animated card fan while the table
+    // state is fetched. role=status announces t('app.entering') once.
     return (
       <Shell>
-        <div className="mb-5 flex items-end justify-between gap-4">
-          <div className="space-y-2"><Skeleton className="h-3 w-24" /><Skeleton className="h-9 w-48" /></div>
-          <Skeleton className="h-9 w-44 rounded-xl" />
-        </div>
-        <div className="grid gap-4 xl:grid-cols-[1fr_290px]">
-          <Skeleton className="min-h-[650px] rounded-[30px]" />
-          <div className="space-y-4">
-            <Skeleton className="h-40 rounded-2xl" />
-            <Skeleton className="h-72 rounded-2xl" />
-            <Skeleton className="h-36 rounded-2xl" />
-          </div>
-        </div>
+        <GameLoadingScreen />
       </Shell>
     );
   }

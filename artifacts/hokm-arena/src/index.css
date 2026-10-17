@@ -904,3 +904,42 @@ button:not(:disabled):active { transform: scale(.96); }
 .arena-shell { background-image: url("/art/girih-shell.svg"); background-size: 192px 192px; }
 .shop-art-stage { background: radial-gradient(ellipse at 50% 35%, #293a49, #14212d); }
 .shop-art-stage img { filter: none; }
+
+/* --- Game-enter loading (2026-10-17): cards dealt into a fan + pulsing caption --- */
+/* Outer card: static fan angle (individual `rotate`, pivot below the card) plus a
+   gentle out-of-phase float (individual `translate`, composes with `rotate`). */
+.game-card {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 58px;
+  height: 82px;
+  margin-left: -29px;
+  transform-origin: 50% 130%;
+  rotate: var(--a, 0deg);
+  animation: card-float 3.6s ease-in-out infinite;
+  animation-delay: var(--fd, 0s);
+}
+@keyframes card-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -5px; }
+}
+/* Inner face: the deal-in itself — rises out of the deck, settles, stays put. */
+.game-card-deal {
+  animation: card-deal .85s cubic-bezier(.2, .9, .25, 1.12) backwards;
+  animation-delay: var(--dd, 0s);
+}
+@keyframes card-deal {
+  0%   { translate: 0 46px; scale: .55; opacity: 0; }
+  60%  { opacity: 1; }
+  100% { translate: 0 0; scale: 1; opacity: 1; }
+}
+/* Entering caption breathes while the table loads. */
+.loading-pulse { animation: loading-pulse 2.2s ease-in-out infinite; }
+@keyframes loading-pulse {
+  0%, 100% { opacity: .55; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-card, .game-card-deal, .loading-pulse { animation: none !important; }
+}

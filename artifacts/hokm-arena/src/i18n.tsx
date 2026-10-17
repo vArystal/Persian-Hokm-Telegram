@@ -171,6 +171,7 @@ const EN: Record<string, string> = {
   'shop.event_signed_up': 'Event registration activated for you.',
   'shop.equipped': '«{item}» equipped — your table now shows it.',
   'table.not_found': 'This table was not found or has not started yet.',
+  'table.loading_title': 'Hokm Arena',
   'table.back_rooms': 'Back to rooms',
   'table.leave': 'Leave table',
   'table.leave_failed': 'Could not leave the table — try again.',
@@ -674,6 +675,7 @@ const EN: Record<string, string> = {
  * generated. Merged over the generated file so we never edit generated code. */
 const FA_EXTRA: Record<string, string> = {
   'table.your_turn': 'نوبت تو',
+  'table.loading_title': 'میدان حکم',
   'table.leave': 'ترک میز',
   'table.leave_failed': 'ترک میز نشد؛ دوباره تلاش کن.',
   'table.sse_reconnecting': 'اتصال قطع شد؛ در حال اتصال مجدد',
