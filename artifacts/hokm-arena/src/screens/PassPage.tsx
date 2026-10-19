@@ -148,7 +148,6 @@ function SeasonPassPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'error
   return (
     <div>
       <Panel testid="panel-season-pass" variant="dark" crest khatam padding="p-5" className="reveal sm:p-7">
-        <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
         <div className="float-soft pointer-events-none absolute -left-10 -top-12 text-[hsl(42_82%_58%/.12)]"><Crown size={150} strokeWidth={1} /></div>
         {passQuery.isError ? <ErrorBanner dark message={t('error.load')} onRetry={() => passQuery.refetch()} /> : passQuery.isLoading || !pass ? <Skeleton className="h-72" /> : (
           <div className="relative space-y-5">

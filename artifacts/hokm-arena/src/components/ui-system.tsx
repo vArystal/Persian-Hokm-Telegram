@@ -101,8 +101,8 @@ export function PageHeader({
 
 export function Panel({
   variant = 'surface',
-  crest = false,
-  khatam = false,
+  crest = true,
+  khatam = true,
   padding = 'p-5',
   className = '',
   testid,
@@ -118,8 +118,8 @@ export function Panel({
 }) {
   return (
     <div data-testid={testid} className={`${TOKENS.panel[variant]} ${padding} ${className}`}>
-      {variant === 'dark' && crest && <div className={TOKENS.crest} />}
-      {variant === 'dark' && khatam && <div className={TOKENS.khatam} />}
+      {crest && <div className={TOKENS.crest} />}
+      {khatam && <div className={TOKENS.khatam} />}
       {children}
     </div>
   );

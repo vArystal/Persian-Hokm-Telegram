@@ -54,8 +54,6 @@ function FriendsPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'error', 
   );
   return (
     <Panel testid="panel-friends" variant="dark" crest khatam className="reveal">
-      <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
       <div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Users size={110} strokeWidth={1} /></div>
       <div className="relative">
         <PageHeader
@@ -100,8 +98,6 @@ export function Social() {
     <Shell onFeedback={onFeedback}>
       <div data-testid="social-page" className="carpet-night carpet-vignette relative -mx-5 -mt-7 -mb-24 px-5 pb-24 pt-7 text-[hsl(42_45%_93%)] sm:-mx-8 lg:-mx-10 sm:px-8 lg:px-10">
         <Panel testid="social-hero" variant="dark" crest khatam padding="p-6" className="reveal relative mb-8">
-          <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
           <div className="float-soft pointer-events-none absolute -left-8 -top-10 text-[hsl(42_82%_58%/.1)]"><Users size={150} strokeWidth={1} /></div>
           <PageHeader
             dark
@@ -131,13 +127,15 @@ export function Social() {
           <>
             <ReferralCard onFeedback={onFeedback} />
             <div className="reveal-3 mt-7 grid gap-3 sm:grid-cols-2">
-              <Link href="/play" className="relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 transition-transform hover:-translate-y-0.5">
+              <Link href="/play" className="panel-surface relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 transition-transform hover:-translate-y-0.5">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
                 <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
                 <div className="relative"><Users size={20} className="mb-2 text-[hsl(42_88%_62%)]" />
                 <div className="text-sm font-extrabold">{t('social.private_title')}</div>
                 <p className="mt-1 text-[11px] leading-6 text-[hsl(42_45%_93%/.62)]">{t('social.private_desc')}</p></div>
               </Link>
-              <Link href="/rankings" className="relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 transition-transform hover:-translate-y-0.5">
+              <Link href="/rankings" className="panel-surface relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 transition-transform hover:-translate-y-0.5">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
                 <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
                 <div className="relative"><Trophy size={20} className="mb-2 text-[hsl(42_88%_62%)]" />
                 <div className="text-sm font-extrabold">{t('social.rankings_title')}</div>

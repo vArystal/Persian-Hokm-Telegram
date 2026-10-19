@@ -134,10 +134,13 @@ export function QuickMatch({ onFeedback, variant = 'full', autoJoin = false, dar
   const goldTile = dark ? 'bg-[hsl(42_88%_62%/.12)] text-[hsl(42_88%_62%)]' : 'bg-[hsl(var(--primary)/.16)] text-[hsl(var(--primary))]';
   const ghostBtn = dark ? 'border border-[hsl(42_82%_58%/.35)]' : 'border border-[hsl(var(--border))]';
   return (
-    <section data-testid="panel-quick-match" className={`reveal-2 ${dark ? `${TOKENS.panel.dark} p-5` : 'rounded-2xl border border-[hsl(var(--primary)/.4)] bg-[hsl(var(--card))] p-5 shadow-lg shadow-[hsl(var(--primary)/.08)]'}`}>
-      {/* UI-3: dark (Home) variant renders through the ui-system tokens; the light
-          variant stays untouched until PlayPage migrates in UI-4. */}
-      {dark && <><div className={TOKENS.crest} /><div className={TOKENS.khatam} /><div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Zap size={110} strokeWidth={1} /></div></>}
+    <section data-testid="panel-quick-match" className={`reveal-2 ${TOKENS.panel.dark} p-5`}>
+      {/* ONE card family (2026-10-19): every variant renders the identical carpet
+          slab + gold crest + khatam weave; only the watermark stays a dark-variant
+          decoration. */}
+      <div className={TOKENS.crest} />
+      <div className={TOKENS.khatam} />
+      {dark && <div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Zap size={110} strokeWidth={1} /></div>}
       <PageHeader size="section" dark={dark} eyebrow={t('qm.quick_entry')} title={t('qm.title')} action={<div className={`flex h-10 w-10 items-center justify-center rounded-xl ${goldTile}`}><Zap size={20} /></div>} className="relative mb-4" />
       {status?.inQueue ? (
         <div className="space-y-3">

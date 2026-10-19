@@ -79,7 +79,7 @@ export function RoomRow({ room, onFeedback, dark = false }: { room: any; onFeedb
   const meta = dark ? 'text-[hsl(42_45%_93%/.6)]' : 'text-[hsl(var(--muted-foreground))]';
   const ghost = dark ? 'border border-[hsl(42_82%_58%/.35)]' : 'border border-[hsl(var(--border))]';
   return (
-    <Panel testid={`card-room-${room.id}`} variant={dark ? 'dark' : 'surface'} crest={dark} khatam={dark} padding="p-3.5" className={`flex flex-col gap-3 transition-transform hover:-translate-y-0.5 ${dark ? '' : 'shadow-sm'}`}>
+    <Panel testid={`card-room-${room.id}`} variant={dark ? 'dark' : 'surface'} crest khatam padding="p-3.5" className={`flex flex-col gap-3 transition-transform hover:-translate-y-0.5 ${dark ? '' : 'shadow-sm'}`}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${dark ? 'bg-[hsl(42_88%_62%/.12)] text-[hsl(42_88%_62%)]' : 'bg-[hsl(var(--muted))] text-[hsl(var(--accent))]'}`}><Spade size={17} /></div>
