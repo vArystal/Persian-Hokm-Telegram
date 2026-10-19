@@ -441,14 +441,14 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 /*
  * APP-WIDE CARPET GROUND (2026-10-17, owner: one unified design system — the
  * app's token palette now IS the Persian carpet identity). The shell ground
- * mirrors .carpet-night but as an element background: the radial carpet
+ * carries the app-wide canonical carpet gradient (identical to .carpet-night):
  * gradient plus a girih weave that scrolls WITH the page (absolute on the
  * shell, never viewport-fixed — cards must never appear to float over a
  * frozen texture). Dark hub pages (Home/Social/Pass/Play) paint their own
  * identical carpet bands on top; every other page now sits on the same
  * ground instead of the old cream.
  */
-.arena-shell { position: relative; min-height: 100dvh; background: radial-gradient(130% 90% at 50% -10%, hsl(349 48% 15%) 0%, hsl(350 50% 10%) 44%, hsl(351 55% 6%) 100%); }
+.arena-shell { position: relative; min-height: 100dvh; background: radial-gradient(120% 70% at 50% -8%, hsl(350 45% 14%) 0%, hsl(351 52% 9%) 48%, hsl(352 60% 5.5%) 100%); }
 .arena-shell::before {
   content: "";
   position: absolute;
@@ -707,8 +707,17 @@ button:not(:disabled):active { transform: scale(.96); }
    Deep carpet-crimson ground, gold ornament band, shamseh medallion,
    and the edge shadows that frame the entry experience.
    ========================================================================= */
+/*
+ * ONE page ground (2026-10-19, owner: per-tab backgrounds differed — Home was
+ * lighter than the rofagha hub and the rest). Every full-page carpet wrapper
+ * (.carpet-night: Social/Pass/Play band/GameLoading/welcome) and the app shell
+ * (.arena-shell: Rankings/Profile/Shop/Rooms/Replay/NotFound) now share the
+ * exact canonical gradient — the lightened Home tone approved in the 10-17
+ * audit. Its lattice pseudo-layers are wrapper-ABSOLUTE (scroll-locked) to
+ * match Home: the weave always scrolls WITH the cards, never frozen behind.
+ */
 .carpet-night {
-  background: radial-gradient(130% 90% at 50% -10%, hsl(349 48% 17%) 0%, hsl(350 50% 11%) 44%, hsl(351 55% 6%) 100%);
+  background: radial-gradient(120% 70% at 50% -8%, hsl(350 45% 14%) 0%, hsl(351 52% 9%) 48%, hsl(352 60% 5.5%) 100%);
 }
 /*
  * Panel slab: ONE elevated background for every dark panel (mirrors .panel-surface). Previously panels
@@ -727,7 +736,7 @@ button:not(:disabled):active { transform: scale(.96); }
 /* Woven lattice: two crossed diamond grids + a knot-dot pass, all whisper-quiet. */
 .carpet-night::before {
   content: "";
-  position: fixed;
+  position: absolute;
   inset: 0;
   pointer-events: none;
   opacity: .05;
@@ -736,7 +745,7 @@ button:not(:disabled):active { transform: scale(.96); }
 }
 .carpet-night::after {
   content: "";
-  position: fixed;
+  position: absolute;
   inset: 0;
   pointer-events: none;
   opacity: .04;
@@ -746,10 +755,8 @@ button:not(:disabled):active { transform: scale(.96); }
 /* Subtle shadows around the edges, as requested. */
 .carpet-vignette { box-shadow: inset 0 0 130px 40px hsl(351 60% 4% / .85); }
 /*
- * HOME ground + ONE card system (2026-10-17 v2, owner audit: background had
- * gone too dark and the six Home cards carried visibly different
- * transparency/background treatments). Scoped to the Home wrapper so every
- * other dark page keeps its exact previous rendering.
+ * HOME ground + ONE card system (2026-10-17 v2, owner audit: ground too dark;
+ * 2026-10-19: the lightened Home tone became the app-wide canonical ground).
  *
  * - .home-ground: the Persian carpet ground, LIGHTENED back toward the
  *   original carpet-night tones (still dark/premium, panels still rise
@@ -764,12 +771,9 @@ button:not(:disabled):active { transform: scale(.96); }
  *   per-card decorations are content watermarks only). Flat per-box
  *   surface, no fixed overlays.
  */
-.home-ground {
-  background:
-    radial-gradient(120% 70% at 50% -8%, hsl(350 45% 14%) 0%, hsl(351 52% 9%) 48%, hsl(352 60% 5.5%) 100%);
-}
-.home-ground::before,
-.home-ground::after { position: absolute; inset: 0; }
+/* .home-ground: retired as a separate value (2026-10-19) — .carpet-night now
+   carries the identical canonical gradient + absolute lattice, so the Home
+   wrapper's class stays purely as a semantic alias. */
 /* Ornamental edge band — the carpet's border stripe. */
 .carpet-border {
   border: 1px solid hsl(42 70% 55% / .28);
