@@ -581,6 +581,11 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
   background-size: cover;
   background-position: center;
 }
+.table-felt[data-table-skin="table-ganjifeh"] {
+  background-image: linear-gradient(rgba(8, 20, 30, .18), rgba(8, 20, 30, .28)), url("/shop/table-ganjifeh.svg");
+  background-size: cover;
+  background-position: center;
+}
 .table-felt[data-table-skin="table-yalda"] {
   background-image: linear-gradient(rgba(12, 24, 22, .24), rgba(12, 24, 22, .32)), url("/shop/table-yalda.svg");
   background-size: cover;
