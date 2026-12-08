@@ -44,6 +44,7 @@ function Router() {
 const BOOT_MIN_DWELL_MS = 2200;
 
 function Gate() {
+  const t = useT();
   const { status, needsNameChoice, needsOnboarding } = useAuth();
   // Sticky while the welcome flow is mid-run: once it mounts, flag flips
   // (login success, name choice) must not unmount it, or the onboarding
@@ -53,16 +54,30 @@ function Gate() {
   // hold the fan until the minimum dwell has elapsed (timer starts at the
   // Gate's mount, i.e. the first paint of the connecting screen).
   const [bootDwellDone, setBootDwellDone] = useState(false);
+  // The dwell is itself a real remaining wait, so the loading bar fills with it
+  // (70% -> 98%) instead of parking at a number. It never reaches 100%: the
+  // screen unmounts only when the gate actually releases.
+  const [dwellRatio, setDwellRatio] = useState(0);
   useEffect(() => {
+    const started = Date.now();
+    const tick = setInterval(() => {
+      setDwellRatio(Math.min(1, (Date.now() - started) / BOOT_MIN_DWELL_MS));
+    }, 80);
     const timer = setTimeout(() => setBootDwellDone(true), BOOT_MIN_DWELL_MS);
-    return () => clearTimeout(timer);
+    return () => { clearTimeout(timer); clearInterval(tick); };
   }, []);
   if (status === 'connecting' || !bootDwellDone) {
     // First page: the «میدان حکم» dealing-fan boot screen (same moment as
     // entering a table, full-bleed since the Gate renders outside the Shell).
     return (
       <div dir="rtl" className="grain text-[hsl(var(--foreground))]">
-        <GameLoadingScreen fullscreen />
+        {/* Honest milestones: no percentage until auth actually answers, and it
+            never reaches 100 — the screen unmounts only when the gate releases. */}
+        <GameLoadingScreen
+          fullscreen
+          progress={status === 'connecting' ? undefined : 0.7 + 0.28 * dwellRatio}
+          label={status === 'connecting' ? undefined : t('loading.preparing')}
+        />
       </div>
     );
   }

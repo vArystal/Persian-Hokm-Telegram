@@ -1,83 +1,164 @@
 import type { CSSProperties } from 'react';
-import { HERO_MOTES } from '../constants';
 import { useT } from '@/i18n';
 
 /**
- * GameLoadingScreen — the "میدان حکم" entry moment.
+ * GameLoadingScreen — the premium «میدان حکم» entry moment (2026-12-08 rebuild).
  *
- * Shown while a table is being fetched after the player taps their way into a
- * game (route /table/:id while the query is in flight). A shamseh sunburst
- * breathes behind a five-card court fan (A K Q J 10) that deals itself out of
- * a stacked deck, gold motes drift up through the carpet, and the foil title
- * sits between two gold rules while the entering caption pulses.
+ * A full 52-card deck (4 suits × 13 ranks, every card exactly once) deals
+ * itself into the centre of the screen: each card flies in from one of four
+ * directions face-down, flips on its vertical axis, settles, floats; once all
+ * 52 have landed they gather back into one neat deck, dissolve, and the cycle
+ * repeats seamlessly. Everything is CSS keyframe animation (one generated
+ * @keyframes block per card, GPU-composited transform/opacity only — no rAF
+ * loop, no animation library, no game-engine imports).
  *
- * Everything is CSS-only (no framer here) so the global prefers-reduced-motion
- * kill plus the explicit rule at the bottom of the animation block leaves a
- * calm, fully visible static fan for reduced-motion users.
+ * Progress is honest: the bar only shows a percentage when the caller passes
+ * real initialisation milestones (`progress` 0..1). Without them the bar is
+ * indeterminate and the caption carries the status — the screen never claims
+ * the game is ready before the caller unmounts it.
  */
 
-// The five cards dealt into the fan: Hokm's court, A K Q J 10.
-const FAN = [
-  { rank: 'A', suit: '♠', red: false, a: -32, dd: 0, fd: 0 },
-  { rank: 'K', suit: '♥', red: true, a: -16, dd: 0.12, fd: 0.21 },
-  { rank: 'Q', suit: '♣', red: false, a: 0, dd: 0.24, fd: 0.42 },
-  { rank: 'J', suit: '♦', red: true, a: 16, dd: 0.36, fd: 0.63 },
-  { rank: '10', suit: '♠', red: false, a: 32, dd: 0.48, fd: 0.84 },
+const SUITS = [
+  { glyph: '♠', red: false },
+  { glyph: '♥', red: true },
+  { glyph: '♦', red: true },
+  { glyph: '♣', red: false },
+] as const;
+const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'] as const;
+
+type Card = { rank: string; glyph: string; red: boolean; index: number };
+
+// Suit-major order: 13 spades, 13 hearts, 13 diamonds, 13 clubs — 52 unique cards.
+const DECK: Card[] = SUITS.flatMap((suit) =>
+  RANKS.map((rank) => ({ rank, glyph: suit.glyph, red: suit.red, index: 0 })),
+).map((card, index) => ({ ...card, index }));
+
+/* --- animation timeline ------------------------------------------------------ */
+// One shared cycle; each card's entrance is expressed as keyframe percentages so
+// the final gather-into-deck moment is perfectly simultaneous for all 52 cards.
+const CYCLE_MS = 6800;
+const DEAL_END = 66; // % of the cycle by which the last card has landed
+const HOLD_END = 82; // % the revealed stack rests
+const COLLECT_END = 93; // % all cards have gathered into one neat deck
+const STEP = DEAL_END / DECK.length; // entrance offset per card (%)
+
+// Four entrance directions, cycled — controlled, not chaotic.
+const ENTRY = [
+  { x: '-190px', y: '40px', rz: '-14deg' },
+  { x: '190px', y: '40px', rz: '14deg' },
+  { x: '0px', y: '-170px', rz: '8deg' },
+  { x: '0px', y: '170px', rz: '-8deg' },
 ] as const;
 
-export function GameLoadingScreen({ fullscreen = false }: { fullscreen?: boolean }) {
+const f = (n: number) => `${n.toFixed(2)}%`;
+
+function cardKeyframes(i: number): string {
+  const p = i * STEP; // entrance start
+  const arrive = p + 0.7; // at centre, still face-down
+  const flipped = p + 1.9; // face-up, slight overshoot
+  const settled = p + 3.1; // settled, floating from here on
+  const e = ENTRY[i % ENTRY.length];
+  const stackX = ((i % 3) - 1) * 0.7; // sub-pixel stack offsets: one neat deck
+  const stackY = (i % 2) * -0.5;
+  return `@keyframes hk-deal-${i}{
+    0%,${f(Math.max(0, p - 0.01))}{opacity:0;transform:translate3d(${e.x},${e.y},0) rotateZ(${e.rz}) rotateY(180deg) scale(.9)}
+    ${f(p)}{opacity:1;transform:translate3d(${e.x},${e.y},0) rotateZ(${e.rz}) rotateY(180deg) scale(.94)}
+    ${f(arrive)}{opacity:1;transform:translate3d(0,0,0) rotateZ(0deg) rotateY(180deg) scale(.98)}
+    ${f(flipped)}{opacity:1;transform:translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1.05)}
+    ${f(settled)}{opacity:1;transform:translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1)}
+    ${f(HOLD_END)}{opacity:1;transform:translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1)}
+    ${f(COLLECT_END)}{opacity:.92;transform:translate3d(${stackX}px,${stackY}px,0) rotateZ(0deg) rotateY(0deg) scale(.62)}
+    100%{opacity:0;transform:translate3d(${stackX}px,${stackY}px,0) rotateZ(0deg) rotateY(0deg) scale(.58)}
+  }`;
+}
+
+let keyframesInjected = false;
+function ensureKeyframes() {
+  if (keyframesInjected || typeof document === 'undefined') return;
+  keyframesInjected = true;
+  const style = document.createElement('style');
+  style.id = 'hk-deal-keyframes';
+  style.textContent = DECK.map((c) => cardKeyframes(c.index)).join('\n');
+  document.head.appendChild(style);
+}
+
+export function GameLoadingScreen({
+  fullscreen = false,
+  progress,
+  label,
+}: {
+  fullscreen?: boolean;
+  /** Real initialisation progress 0..1. Omit for an honest indeterminate bar. */
+  progress?: number;
+  /** Status caption override (defaults to the entering caption). */
+  label?: string;
+}) {
   const t = useT();
-  // Boot gate renders outside the Shell, so it takes a full-bleed variant with
-  // no negative-margin bleed (the Shell-embedded version keeps its -mx/-mt
-  // bleed math to cancel the Shell's content padding).
+  ensureKeyframes();
+  const pct = progress === undefined ? null : Math.max(0, Math.min(100, Math.round(progress * 100)));
+  const status = label ?? t('app.entering');
+
   return (
     <section
       data-testid="game-loading"
       role="status"
       aria-label={t('app.entering')}
-      className={`carpet-night carpet-vignette relative overflow-hidden text-[hsl(42_45%_93%)] ${
+      aria-live="polite"
+      className={`hk-screen relative overflow-hidden text-[hsl(42_45%_93%)] ${
         fullscreen ? 'w-full' : '-mx-5 -mt-7 -mb-24 px-5 pb-24 pt-7 sm:-mx-8 lg:-mx-10 sm:px-8 lg:px-10'
       }`}
     >
-      {HERO_MOTES.map((m, i) => (
-        <span
-          key={i}
-          className="carpet-mote"
-          style={{ left: m.l, width: m.w, height: m.w, opacity: m.o, animationDuration: `${m.d}s`, animationDelay: `${-i * 1.7}s` }}
-        />
-      ))}
-      <div className={`relative flex flex-col items-center justify-center py-16 ${fullscreen ? 'min-h-[100dvh]' : 'min-h-[68vh]'}`}>
-        {/* Shamseh sunburst breathing behind the dealing fan. */}
-        <div aria-hidden className="medallion absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 scale-[.5] opacity-80" />
-        <div className="relative h-[150px] w-[300px]">
-          {/* The stacked deck the cards deal out of. */}
-          <div aria-hidden className="absolute bottom-0 left-1/2 -ml-[29px]">
-            {[6, 3, 0].map((y) => (
-              <span
-                key={y}
-                className="absolute bottom-0 block h-[82px] w-[58px] rounded-lg border border-[hsl(42_70%_55%/.35)] shadow-[0_14px_30px_-16px_hsl(350_60%_5%/.95)]"
-                style={{ translate: `0 ${y}px`, background: 'repeating-linear-gradient(45deg, hsl(42_70%_55%/.12) 0 1px, transparent 1px 5px), hsl(350_45%_13%)' }}
-              />
-            ))}
-          </div>
-          {FAN.map((c, i) => (
+      {/* ambient light: deep emerald felt fading to charcoal, gold vignette */}
+      <div aria-hidden className="hk-ambient" />
+      {/* drifting gold dust — a handful of CSS-only particles */}
+      <div aria-hidden className="hk-dust">
+        {Array.from({ length: 10 }, (_, i) => (
+          <span key={i} style={{ '--i': i } as CSSProperties} />
+        ))}
+      </div>
+
+      <div className={`relative flex flex-col items-center justify-center py-14 ${fullscreen ? 'min-h-[100dvh]' : 'min-h-[68vh]'}`}>
+        {/* the dealing stage */}
+        <div className="hk-stage" data-testid="loading-stage">
+          {/* the deck the cards gather back into */}
+          <div aria-hidden className="hk-deck" />
+          {DECK.map((card) => (
             <div
-              key={`${c.rank}${c.suit}`}
-              data-testid={`loading-card-${i}`}
-              className="game-card"
-              style={{ '--a': `${c.a}deg`, '--dd': `${c.dd}s`, '--fd': `${c.fd}s` } as CSSProperties}
+              key={`${card.rank}${card.glyph}`}
+              data-testid={`loading-card-${card.index}`}
+              data-suit={card.glyph}
+              data-rank={card.rank}
+              className="hk-card"
+              style={{ animation: `hk-deal-${card.index} ${CYCLE_MS}ms linear infinite` }}
             >
-              <div className="game-card-deal flex h-full w-full flex-col items-center justify-center rounded-lg border border-[hsl(42_70%_60%/.5)] bg-[#fbf7ed] shadow-[0_18px_38px_-18px_hsl(350_60%_5%/.95),inset_0_1px_0_hsl(42_85%_70%/.35)]">
-                <span className={`text-lg font-black leading-none ${c.red ? 'text-[hsl(var(--suit-red))]' : 'text-[hsl(var(--suit-black))]'}`}>{c.rank}</span>
-                <span className={`mt-1 text-sm font-bold leading-none ${c.red ? 'text-[hsl(var(--suit-red))]' : 'text-[hsl(var(--suit-black))]'}`}>{c.suit}</span>
+              <div className="hk-card-float" style={{ animationDelay: `${(card.index % 9) * 0.23}s` }}>
+                <div className={`hk-face hk-front ${card.red ? 'hk-red' : 'hk-black'}`}>
+                  <span className="hk-corner">{card.rank}<br />{card.glyph}</span>
+                  <span className="hk-pip">{card.glyph}</span>
+                  <span className="hk-corner hk-corner-b">{card.rank}<br />{card.glyph}</span>
+                </div>
+                <div className="hk-face hk-back" />
               </div>
             </div>
           ))}
         </div>
-        <div className="title-rule mt-10 h-px w-40" />
+
+        <div className="title-rule mt-9 h-px w-40" />
         <h2 data-testid="loading-meydan-title" className="foil-text mt-5 font-display text-4xl leading-[1.25] sm:text-5xl">{t('table.loading_title')}</h2>
-        <div className="title-rule mt-5 h-px w-40" />
-        <p data-testid="loading-entering" className="loading-pulse mt-6 text-xs font-bold text-[hsl(42_45%_93%/.65)]">{t('app.entering')}</p>
+
+        {/* progress: gold hairline, glow, honest percentage */}
+        <div className="mt-7 w-64 max-w-[76vw]">
+          <div className="hk-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? undefined} data-testid="loading-progress">
+            <div
+              className={`hk-bar-fill ${pct === null ? 'hk-bar-indeterminate' : ''}`}
+              style={pct === null ? undefined : { width: `${pct}%` }}
+            />
+          </div>
+          <div className="mt-2.5 flex items-center justify-between text-[11px] font-bold text-[hsl(42_45%_93%/.62)]">
+            <span data-testid="loading-entering">{status}</span>
+            {pct !== null && <span data-testid="loading-percent" className="tabular-nums text-[hsl(42_88%_62%)]">{pct}%</span>}
+          </div>
+        </div>
       </div>
     </section>
   );
