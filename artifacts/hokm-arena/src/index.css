@@ -979,14 +979,10 @@ button:not(:disabled):active { transform: scale(.96); }
 .shop-art-stage img { filter: none; }
 
 
-/* --- Premium entry screen (2026-12-08): FOUR Aces stacked, gold progress ------ */
-/* Exactly four cards are dealt — A♠ A♥ A♦ A♣ — one per 13% of a shared 5.2s
-   cycle. Each Ace enters face-down from its own direction, flips on its
-   vertical axis and lands on the SAME central stacking position as the one
-   before it (all final transforms are translate3d(0,0,0)); explicit z-index
-   order keeps the newest card on top. The finished four-card stack holds until
-   90% of the cycle, then fades out together and repeats — no per-card drift,
-   no flicker, no separate floating. */
+/* --- Premium 52-card entry screen (2026-12-08): dealt deck, gold progress ----- */
+/* Deep emerald felt over charcoal, with a warm gold vignette: the casino table
+   the deck deals onto. Kept off the carpet tokens on purpose — this is the
+   full-screen entry moment, not a content surface. */
 .hk-screen {
   background:
     radial-gradient(120% 80% at 50% -10%, hsl(160 42% 13%) 0%, hsl(168 38% 8%) 42%, hsl(200 20% 5%) 78%, hsl(210 24% 4%) 100%);
@@ -1012,8 +1008,7 @@ button:not(:disabled):active { transform: scale(.96); }
   100% { transform: translateY(-72vh) scale(.6); opacity: 0; }
 }
 
-/* The stage: all four Aces are absolutely aligned on the same rectangle, so
-   every landing is pixel-identical to the previous card. */
+/* The stage holds all 52 cards absolutely stacked at its centre. */
 .hk-stage {
   position: relative; width: clamp(150px, 40vw, 190px); height: clamp(210px, 56vw, 266px);
   perspective: 900px; transform-style: preserve-3d;
@@ -1022,6 +1017,8 @@ button:not(:disabled):active { transform: scale(.96); }
   position: absolute; inset: 0; transform-style: preserve-3d;
   will-change: transform, opacity;
 }
+.hk-card-float { position: absolute; inset: 0; transform-style: preserve-3d; animation: hk-bob 3.4s ease-in-out infinite; }
+@keyframes hk-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 
 /* Faces: white card front with corner indices + centre pip, patterned back. */
 .hk-face {
@@ -1050,50 +1047,19 @@ button:not(:disabled):active { transform: scale(.96); }
 }
 .hk-corner-b { top: auto; left: auto; bottom: 6px; right: 8px; transform: rotate(180deg); }
 
-/* Four synchronized keyframes — one per Ace, 13% apart. */
-@keyframes hk-ace-1 {
-  0% { opacity: 0; transform: translate3d(-170px,34px,0) rotateZ(-8deg) rotateY(180deg) scale(.92); }
-  1.5% { opacity: 1; transform: translate3d(-170px,34px,0) rotateZ(-8deg) rotateY(180deg) scale(.94); }
-  5% { opacity: 1; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(180deg) scale(.98); }
-  8.5% { opacity: 1; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1.04); }
-  11% { opacity: 1; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1); }
-  90% { opacity: 1; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1); }
-  98% { opacity: 0; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1); }
-  100% { opacity: 0; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1); }
+/* The neat deck the cards gather into at the end of each cycle. */
+.hk-deck {
+  position: absolute; left: 50%; top: 50%; width: 62%; height: 84%;
+  transform: translate(-50%, -50%);
+  border-radius: 10px;
+  border: 1px solid hsl(42 70% 55% / .4);
+  background:
+    repeating-linear-gradient(45deg, hsl(42 80% 60% / .12) 0 1px, transparent 1px 5px),
+    hsl(165 45% 10%);
+  box-shadow: 0 14px 30px -16px hsl(200 40% 2% / .95);
+  opacity: .9;
 }
-@keyframes hk-ace-2 {
-  0% { opacity: 0; transform: translate3d(0,-150px,0) rotateZ(6deg) rotateY(180deg) scale(.92); }
-  13% { opacity: 0; transform: translate3d(0,-150px,0) rotateZ(6deg) rotateY(180deg) scale(.92); }
-  14.5% { opacity: 1; transform: translate3d(0,-150px,0) rotateZ(6deg) rotateY(180deg) scale(.94); }
-  18% { opacity: 1; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(180deg) scale(.98); }
-  21.5% { opacity: 1; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1.04); }
-  24% { opacity: 1; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1); }
-  90% { opacity: 1; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1); }
-  98% { opacity: 0; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1); }
-  100% { opacity: 0; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1); }
-}
-@keyframes hk-ace-3 {
-  0% { opacity: 0; transform: translate3d(170px,34px,0) rotateZ(8deg) rotateY(180deg) scale(.92); }
-  26% { opacity: 0; transform: translate3d(170px,34px,0) rotateZ(8deg) rotateY(180deg) scale(.92); }
-  27.5% { opacity: 1; transform: translate3d(170px,34px,0) rotateZ(8deg) rotateY(180deg) scale(.94); }
-  31% { opacity: 1; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(180deg) scale(.98); }
-  34.5% { opacity: 1; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1.04); }
-  37% { opacity: 1; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1); }
-  90% { opacity: 1; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1); }
-  98% { opacity: 0; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1); }
-  100% { opacity: 0; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1); }
-}
-@keyframes hk-ace-4 {
-  0% { opacity: 0; transform: translate3d(0,150px,0) rotateZ(-6deg) rotateY(180deg) scale(.92); }
-  39% { opacity: 0; transform: translate3d(0,150px,0) rotateZ(-6deg) rotateY(180deg) scale(.92); }
-  40.5% { opacity: 1; transform: translate3d(0,150px,0) rotateZ(-6deg) rotateY(180deg) scale(.94); }
-  44% { opacity: 1; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(180deg) scale(.98); }
-  47.5% { opacity: 1; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1.04); }
-  50% { opacity: 1; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1); }
-  90% { opacity: 1; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1); }
-  98% { opacity: 0; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1); }
-  100% { opacity: 0; transform: translate3d(0,0,0) rotateZ(0deg) rotateY(0deg) scale(1); }
-}
+
 /* Progress: thin gold hairline with a soft glow. */
 .hk-bar { position: relative; height: 3px; border-radius: 999px; overflow: hidden; background: hsl(42 45% 93% / .12); }
 .hk-bar-fill {
@@ -1112,10 +1078,11 @@ button:not(:disabled):active { transform: scale(.96); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* Static fallback: the finished four-card stack, no motion. */
-  .hk-card { animation: none !important; opacity: 1; transform: none; }
-  .hk-dust span, .hk-bar-indeterminate { animation: none !important; }
+  .hk-card { animation: none !important; opacity: 0; }
+  .hk-card[data-rank="A"]:first-of-type { opacity: 1; }
+  .hk-card-float, .hk-dust span, .hk-bar-indeterminate { animation: none !important; }
 }
+
 /* --- Game-enter loading (2026-10-17): cards dealt into a fan + pulsing caption --- */
 /* Outer card: static fan angle (individual `rotate`, pivot below the card) plus a
    gentle out-of-phase float (individual `translate`, composes with `rotate`). */
