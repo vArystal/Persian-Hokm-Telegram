@@ -85,11 +85,16 @@ export function PageHeader({
   const titleClass = size === 'page'
     ? `font-display text-4xl ${dark ? 'text-[hsl(42_45%_93%)]' : 'text-[hsl(var(--foreground))]'}`
     : `font-display text-2xl font-normal ${dark ? 'text-[hsl(42_45%_93%)]' : 'text-[hsl(var(--foreground))]'}`;
+  // A page-level header is the page's own title, so it is the document's h1;
+  // section headers stay h2. Pages with a bespoke hero (Play, Pass, Profile)
+  // carry their own h1 and use size="section" here, so every page has exactly
+  // one h1 and the heading outline never skips a level.
+  const TitleTag = size === 'page' ? 'h1' : 'h2';
   return (
     <div className={`mb-5 flex items-end justify-between gap-4 ${className}`}>
       <div>
         {eyebrow !== undefined && eyebrow !== null && <PageEyebrow dark={dark}>{eyebrow}</PageEyebrow>}
-        <h2 className={`${titleClass} ${titleClassName}`}>{title}</h2>
+        <TitleTag className={`${titleClass} ${titleClassName}`}>{title}</TitleTag>
         {subtitle !== undefined && subtitle !== null && <p className={`mt-2 text-sm leading-7 ${dark ? 'text-[hsl(42_45%_93%/.62)]' : 'text-[hsl(var(--muted-foreground))]'}`}>{subtitle}</p>}
       </div>
       {action}

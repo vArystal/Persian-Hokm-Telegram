@@ -138,7 +138,7 @@ export function Profile() {
       </Panel>
       <PrivacyCard onFeedback={(kind, message) => setFeedback({ kind, message })} />
       <div className="mt-4">
-        <h3 className="mb-2 font-display text-lg text-foreground">{t('profile.security_title')}</h3>
+        <h2 className="mb-2 font-display text-lg text-foreground">{t('profile.security_title')}</h2>
         <AccountLinkPanel mode="settings" />
       </div>
 <div className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-4">{[{ id: 'rating', label: t('profile.stat_rating'), value: profile?.rating, icon: Trophy }, { id: 'wins', label: t('profile.stat_wins'), value: profile?.wins, icon: Swords }, { id: 'koots', label: t('profile.stat_koot'), value: profile?.koots, icon: Target }, { id: 'streak', label: t('profile.stat_streak'), value: profile?.streak, icon: Zap }].map(({ id, label, value, icon: Icon }) => <Panel key={id} variant="surface" padding="p-4"><Icon size={17} className="mb-4 text-[hsl(var(--accent))]" /><div data-testid={`profile-stat-${id}`} className="text-xl font-extrabold">{query.isLoading ? <Skeleton className="h-6 w-14" /> : formatNumber(value)}</div><div className="mt-1 text-[11px] text-[hsl(var(--muted-foreground))]">{label}</div></Panel>)}</div>
