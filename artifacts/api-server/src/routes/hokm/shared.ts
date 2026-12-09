@@ -43,6 +43,7 @@ import {
   sweepOrphanClanMembers,
   sweepOrphanAbuseReports,
   loadAchievementMetricsInputs,
+  deleteMatch,
 } from "../../lib/persistence";
 import { respondWithCaughtError, isPersistenceWriteError } from "../../lib/persistence-error";
 import { computeAdminAnalytics } from "../../lib/analytics";
@@ -1176,6 +1177,12 @@ export async function endAbandonedBotMatch(match: MatchState): Promise<void> {
   cancelAllTimers(match.id);
   removeMatch(match.id);
   clearMatchedRoom(match.id);
+  // Remove the persisted row too: an abandoned match that only lived in memory
+  // used to leave a "در جریان" row behind forever, so ops queries and the boot
+  // log filled with phantom live tables that no player could ever reach.
+  await deleteMatch(match.id).catch((error) => {
+    logger.warn({ err: error, tableId: match.id }, "Failed to delete abandoned match row");
+  });
   if (room) {
     rooms = rooms.filter((item) => item.id !== room.id);
     await deleteRoom(room.id);
