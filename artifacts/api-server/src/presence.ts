@@ -64,7 +64,10 @@ export function closeConnection(playerId: string, connectionKey: string) {
 export function isOnline(playerId: string): boolean {
   const item = entries.get(playerId);
   if (!item) return false;
-  return item.connections.size > 0 || Date.now() - item.lastSeenAt < PRESENCE_TTL_MS;
+  // An SSE socket can survive a dead phone/network path without delivering a
+  // close event. Heartbeat freshness is therefore authoritative, not socket
+  // presence by itself.
+  return Date.now() - item.lastSeenAt < PRESENCE_TTL_MS;
 }
 
 export function onlineCount(): number {
