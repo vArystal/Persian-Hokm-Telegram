@@ -35,7 +35,7 @@ export function Shell({ children, onFeedback, contentLock = false }: { children:
   };
   return (
     <div dir="rtl" className="arena-shell grain text-[hsl(var(--foreground))]">
-      <main className="min-h-[100dvh] ">
+      <main className={`min-h-[100dvh] ${contentLock ? "overflow-hidden" : ""}`}>
         <header className="sticky top-0 z-10 flex h-[74px] items-center justify-between border-b border-[hsl(var(--border)/.65)] bg-[hsl(var(--background)/.88)] px-5 backdrop-blur-xl sm:px-8">
           <div data-testid="shell-weekday" className="hidden text-sm font-semibold text-[hsl(var(--muted-foreground))] sm:block">{t('shell.weekday', { weekday })}</div>
           <div className="mr-auto flex items-center gap-2 sm:mr-0"><Link href="/shop" data-testid="link-shop-top" className="flex items-center gap-1.5 rounded-xl border border-[hsl(var(--primary)/.35)] bg-[hsl(var(--primary)/.1)] px-3 py-1.5 text-xs font-extrabold text-[hsl(var(--primary))]"><ShoppingBag size={14} /><span className="hidden sm:inline">{t('shell.shop')}</span></Link><button data-testid="button-help" onClick={() => feedback('success', t('shell.help_toast'))} className="rounded-xl border border-[hsl(var(--border))] p-2 text-[hsl(var(--muted-foreground))]" aria-label={t('shell.help_aria')}><CircleHelp size={15} /></button>
@@ -51,7 +51,7 @@ export function Shell({ children, onFeedback, contentLock = false }: { children:
             <Link href="/profile" data-testid="link-header-profile" className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 hover:bg-[hsl(var(--muted))]"><div className="hidden text-left sm:block"><div className="text-xs font-bold">{profile?.displayName ?? t('shell.guest_name')}</div><div className="text-[10px] text-[hsl(var(--muted-foreground))]">{profile?.handle ?? '@arena_player'}</div></div><Avatar name={profile?.displayName ?? t('shell.guest_name')} size="sm" online /></Link>
           </div>
         </header>
-        <div className="mx-auto max-w-[1420px] px-5 py-7 sm:px-8 lg:px-10"><div className="pb-24">{contentLock ? <TestLock className="min-h-[calc(100dvh-180px)]">{children}</TestLock> : children}</div><BottomNav /></div>
+        <div className="mx-auto max-w-[1420px] px-5 py-7 sm:px-8 lg:px-10"><div className="pb-24">{contentLock ? <TestLock className="h-[calc(100dvh-180px)] max-h-[calc(100dvh-180px)] overflow-hidden">{children}</TestLock> : children}</div><BottomNav /></div>
       </main>
       {localFeedback && <Feedback kind={localFeedback.kind} message={localFeedback.message} onClose={() => setLocalFeedback(null)} />}
       <AchievementToastHost notifications={notifications} />
