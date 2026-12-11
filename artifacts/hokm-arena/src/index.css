@@ -1016,3 +1016,6 @@ button:not(:disabled):active { transform: scale(.96); }
 @media (prefers-reduced-motion: reduce) {
   .game-card, .game-card-deal, .loading-pulse { animation: none !important; }
 }
+
+.news-ticker-track { display:inline-block; min-width:200%; animation: news-ticker-scroll 24s linear infinite; }
+@keyframes news-ticker-scroll { from { transform:translateX(0); } to { transform:translateX(50%); } }

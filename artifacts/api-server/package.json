@@ -12,6 +12,7 @@
     "migrate-and-start": "pnpm run migrate && pnpm run start"
   },
   "dependencies": {
+    "@node-rs/argon2": "^2.2.2",
     "@workspace/api-zod": "workspace:*",
     "@workspace/db": "workspace:*",
     "cookie-parser": "^1.4.7",

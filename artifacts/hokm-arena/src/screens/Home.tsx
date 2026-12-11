@@ -21,6 +21,10 @@ import { errorText, formatNumber } from '../lib/format';
 import { Skeleton } from '../components/Skeleton';
 import { Feedback } from '../components/Feedback';
 import { Shell } from '../components/Shell';
+import { NewsTicker } from '../components/NewsTicker';
+import { PriorityNewsModal } from '../components/PriorityNewsModal';
+import { RoadmapProgress } from '../components/RoadmapProgress';
+import { ChannelMembershipGate } from '../components/ChannelMembershipGate';
 
 type QuickMatchShape = {
   ranked: boolean;
@@ -266,10 +270,14 @@ export function Home() {
   ];
   return (
     <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}>
+      <ChannelMembershipGate />
       {/* Hub identity: Home mirrors the rofagha hub (social-page pattern) —
           full-bleed carpet-night wrapper, panel hero with live stat chips,
           gold greeting, every block a carpet-dark Panel with crest + khatam. */}
       <div data-testid="home-page" className="carpet-night home-ground carpet-vignette relative -mx-5 -mt-7 -mb-24 px-5 pb-24 pt-7 text-[hsl(42_45%93%)] sm:-mx-8 lg:-mx-10 sm:px-8 lg:px-10">
+        <PriorityNewsModal />
+        <NewsTicker />
+        <div className="mt-4"><RoadmapProgress /></div>
         <Panel testid="home-hero" variant="dark" crest khatam padding="p-6" className="reveal relative mb-8">
           <div className="float-soft pointer-events-none absolute -left-8 -top-10 text-[hsl(42_82%_58%/.1)]"><Spade size={150} strokeWidth={1} /></div>
           <div className="relative">

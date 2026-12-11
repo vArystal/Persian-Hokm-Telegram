@@ -23,6 +23,7 @@ import {
 } from "../lib/purchases";
 import { playerIdForTelegramId } from "../lib/account-identity";
 import { adminNotify } from "../lib/adminlog";
+import { addNews, clearNews, clearPriorityNews, getPriorityNews, listActivity, listNews, recordActivity, setPriorityNews } from "../lib/news";
 
 type TelegramUser = {
   id?: number;
@@ -531,8 +532,55 @@ export function startTelegramBot(options: {
     }
     if (!message.text) return;
     const text = message.text.trim();
+    const chatId = message.chat.id;
     const command = text.split(/\s+/, 1)[0].toLowerCase();
     const firstName = message.from?.first_name ?? "دوست حکم‌باز";
+    const owner = message.from?.id === Number(env.ownerTgId);
+    const ownerOnly = async () => {
+      if (!owner) { await send(message.chat.id, "این دستور در دسترس نیست."); return false; }
+      return true;
+    };
+    const parseDuration = (raw: string): Date | null => {
+      const match = /^(\d+)(m|h|d)$/.exec(raw);
+      if (!match) return null;
+      const amount = Number(match[1]);
+      const unit = match[2];
+      const ms = unit === "m" ? amount * 60_000 : unit === "h" ? amount * 3_600_000 : amount * 86_400_000;
+      if (!Number.isSafeInteger(amount) || ms <= 0 || ms > 30 * 86_400_000) return null;
+      return new Date(Date.now() + ms);
+    };
+
+    if (command === "/setnews" || command === "/clearnews" || command === "/listnews" || command === "/setprioritynews" || command === "/clearprioritynews" || command === "/report") {
+      if (!(await ownerOnly())) return;
+      try {
+        if (command === "/setnews") {
+          const item = await addNews(text.slice(command.length).trim());
+          await recordActivity({ category: "admin", action: "set_news", telegramId: String(message.from?.id ?? ""), payload: item });
+          await send(chatId, "خبر ثبت شد.");
+        } else if (command === "/clearnews") {
+          await clearNews(); await send(chatId, "خبرها پاک شدند.");
+        } else if (command === "/listnews") {
+          const items = await listNews(); await send(chatId, items.length ? items.map((x, i) => `${i + 1}. ${x.text}`).join("\n") : "خبری ثبت نشده است.");
+        } else if (command === "/setprioritynews") {
+          const args = text.slice(command.length).trim().split(/\s+/);
+          const duration = args.pop() ?? ""; const value = args.join(" "); const expires = parseDuration(duration);
+          if (!expires || !value) { await send(chatId, "فرمت: /setprioritynews متن 24h"); return; }
+          await setPriorityNews(value, expires); await send(chatId, `خبر فوری تا ${expires.toISOString()} فعال است.`);
+        } else if (command === "/clearprioritynews") {
+          await clearPriorityNews(); await send(chatId, "خبر فوری پاک شد.");
+        } else {
+          const category = text.slice(command.length).trim() || undefined;
+          const rows = await listActivity(category);
+          const lines = rows.map((r: any) => `${r.created_at} | ${r.action} | ${r.player_id ?? "-"} | ${r.telegram_id ?? "-"} | ${r.username ?? "-"} | ${r.ip ?? "-"} | ${JSON.stringify(r.payload ?? {})}`);
+          const chunks: string[] = []; for (let i = 0; i < lines.length; i += 25) chunks.push(lines.slice(i, i + 25).join("\n"));
+          for (const chunk of chunks.length ? chunks : ["گزارشی ثبت نشده است."]) await send(Number(env.channelId), chunk);
+          await send(chatId, "گزارش به کانال ارسال شد.");
+        }
+      } catch {
+        await send(chatId, "اجرای دستور ممکن نشد.");
+      }
+      return;
+    }
 
     if (command === "/start") {
       const startArg = text.split(/\s+/)[1];

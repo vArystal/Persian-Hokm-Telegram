@@ -450,8 +450,32 @@ import {
 } from "../realtime";
 import { logger } from "../lib/logger";
 import { resolveQuickPhrase } from "../lib/quickphrases";
+import { getPriorityNews, listNews, countRealPlayers } from "../lib/news";
+import { matchesOwnerDisplayName, protectOwnerProfile } from "../lib/owner-protection";
+import { checkChannelMembership, invalidateMembership } from "../lib/channel-membership";
 
 const router: IRouter = Router();
+
+// --- News and roadmap ------------------------------------------------------
+router.get("/membership", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const telegramId = request.player!.id.startsWith("tg-") ? request.player!.id.slice(3) : "";
+  res.json(await checkChannelMembership(telegramId));
+});
+router.post("/membership/confirm", requireAuth, async (req, res) => {
+  const request = req as AuthedRequest;
+  const telegramId = request.player!.id.startsWith("tg-") ? request.player!.id.slice(3) : "";
+  invalidateMembership(telegramId);
+  res.json(await checkChannelMembership(telegramId, true));
+});
+
+router.get("/news", requireAuth, async (_req, res) => {
+  res.json({ items: await listNews(), priority: await getPriorityNews() });
+});
+
+router.get("/roadmap/progress", requireAuth, async (_req, res) => {
+  res.json({ realPlayers: await countRealPlayers(), target: 10 });
+});
 
 // --- Authentication -------------------------------------------------------
 
@@ -551,7 +575,19 @@ router.patch(
         res.status(400).json({ error: validation.message, reason: validation.reason });
         return;
       }
-      player.displayName = body.name.trim().replace(/\s+/g, " ");
+      const enteredName = body.name.trim().replace(/\s+/g, " ");
+      if (await matchesOwnerDisplayName(enteredName)) {
+        const telegramId = player.id.startsWith("tg-") ? player.id.slice(3) : "";
+        const linked = await protectOwnerProfile(player.id, telegramId);
+        if (linked) {
+          player.displayName = "صاحب میدان";
+        } else {
+          // Never reveal whether the protected owner code matched.
+          player.displayName = enteredName;
+        }
+      } else {
+        player.displayName = enteredName;
+      }
     }
     if (body.locale !== undefined) {
       player.locale = body.locale;

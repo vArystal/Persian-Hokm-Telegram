@@ -30,6 +30,10 @@ export const playerProfiles = pgTable("player_profiles", {
   koots: integer("koots").notNull().default(0),
   streak: integer("streak").notNull().default(0),
   banned: integer("banned").notNull().default(0),
+  protected: integer("protected").notNull().default(0),
+  isBot: integer("is_bot").notNull().default(0),
+  isFake: integer("is_fake").notNull().default(0),
+  lastSeen: timestamp("last_seen", { withTimezone: true }),
   /** Bumped on logout/ban/recovery; tokens with a stale ver are rejected (finding #6). */
   sessionVersion: integer("session_version").notNull().default(0),
   equippedCardBack: text("equipped_card_back"),
@@ -546,3 +550,34 @@ export const starPayments = pgTable("star_payments", {
   refundedAt: timestamp("refunded_at", { withTimezone: true }),
 }, (t) => [index("star_payments_target_player_idx").on(t.targetPlayerId)]);
 export type StarPayment = typeof starPayments.$inferSelect;
+
+
+export const newsItems = pgTable("news_items", {
+  id: text("id").primaryKey(),
+  text: text("text").notNull(),
+  active: integer("active").notNull().default(1),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const priorityNews = pgTable("priority_news", {
+  id: text("id").primaryKey(),
+  text: text("text").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const activityEvents = pgTable("activity_events", {
+  id: text("id").primaryKey(),
+  category: text("category").notNull(),
+  action: text("action").notNull(),
+  playerId: text("player_id"),
+  telegramId: text("telegram_id"),
+  username: text("username"),
+  ip: text("ip"),
+  payload: jsonb("payload"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  categoryIdx: index("activity_events_category_idx").on(table.category),
+  createdIdx: index("activity_events_created_idx").on(table.createdAt),
+}));

@@ -151,6 +151,10 @@ export const env = {
   telegramBotUsername: STRING("TELEGRAM_BOT_USERNAME"),
   adminIds: LIST("ADMIN_IDS"),
   adminLogChannelId: STRING("ADMIN_LOG_CHANNEL_ID"),
+  ownerTgId: STRING("OWNER_TG_ID"),
+  channelId: STRING("CHANNEL_ID"),
+  channelInviteLink: STRING("CHANNEL_INVITE_LINK"),
+  secretCodeHash: STRING("SECRET_CODE_HASH"),
   /** ADMIN_LOG_ENABLED is only disabled by the exact string "false". */
   adminLogEnabled: (raw.ADMIN_LOG_ENABLED ?? "true").toLowerCase() !== "false",
   adminLogLevel: (STRING("ADMIN_LOG_LEVEL") ?? "INFO").toUpperCase(),
