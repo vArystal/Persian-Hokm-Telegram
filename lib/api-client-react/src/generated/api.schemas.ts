@@ -5,6 +5,38 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface NewsItem {
+  id: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface PriorityNews {
+  id: string;
+  text: string;
+  expiresAt: string;
+}
+
+export interface RoadmapProgress {
+  /** @minimum 0 */
+  realPlayers: number;
+  /** @minimum 1 */
+  target: number;
+}
+
+export type ActivityReportEventsItem = { [key: string]: unknown };
+
+export interface ActivityReport {
+  /** @minimum 0 */
+  realPlayers: number;
+  events: ActivityReportEventsItem[];
+}
+
+export interface MembershipStatus {
+  member: boolean;
+  inviteLink: string;
+}
+
 export type AbuseReportInputTargetType = typeof AbuseReportInputTargetType[keyof typeof AbuseReportInputTargetType];
 
 
@@ -1368,5 +1400,18 @@ export type UnbanPlayer200 = {
 export type GrantCurrency200 = {
   coins?: number;
   gems?: number;
+};
+
+export type GetNews200 = {
+  items: NewsItem[];
+  priority: PriorityNews | null;
+};
+
+export type GetPriorityNews200 = {
+  priority: PriorityNews | null;
+};
+
+export type GetActivityReportParams = {
+category?: string;
 };
 

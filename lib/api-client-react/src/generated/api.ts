@@ -24,6 +24,7 @@ import type {
   AbuseReportView,
   AcceptPartnerInvitation200,
   AchievementEntry,
+  ActivityReport,
   AddFriendInput,
   AdminAnalytics,
   AuditEntry,
@@ -43,6 +44,9 @@ import type {
   ErrorResponse,
   FriendEntry,
   GameTableState,
+  GetActivityReportParams,
+  GetNews200,
+  GetPriorityNews200,
   GrantCurrency200,
   GuestAuthInput,
   HealthStats,
@@ -66,6 +70,7 @@ import type {
   ManualPurchaseInput,
   MarkAllNotificationsRead200,
   MatchHistoryResponse,
+  MembershipStatus,
   MissionEntry,
   MyPartnership,
   NotificationEntry,
@@ -87,6 +92,7 @@ import type {
   RemoveFriend200,
   ReplayResponse,
   ReportResolutionInput,
+  RoadmapProgress,
   Room,
   RoomInput,
   RoomInvite,
@@ -7532,4 +7538,431 @@ export function useGetHealthStats<TData = Awaited<ReturnType<typeof getHealthSta
 
 
 
+
+export const getGetNewsUrl = () => {
+
+
+
+
+  return `/api/news`
+}
+
+export const getNews = async ( options?: Parameters<typeof customFetch>[1]): Promise<GetNews200> => {
+
+  return customFetch<GetNews200>(getGetNewsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNewsQueryKey = () => {
+    return [
+    `/api/news`
+    ] as const;
+    }
+
+
+export const getGetNewsQueryOptions = <TData = Awaited<ReturnType<typeof getNews>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNews>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNewsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNews>>> = ({ signal }) => getNews({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNews>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetNewsQueryResult = NonNullable<Awaited<ReturnType<typeof getNews>>>
+export type GetNewsQueryError = ErrorType<unknown>
+
+
+
+export function useGetNews<TData = Awaited<ReturnType<typeof getNews>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNews>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetNewsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetPriorityNewsUrl = () => {
+
+
+
+
+  return `/api/priority-news`
+}
+
+export const getPriorityNews = async ( options?: Parameters<typeof customFetch>[1]): Promise<GetPriorityNews200> => {
+
+  return customFetch<GetPriorityNews200>(getGetPriorityNewsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPriorityNewsQueryKey = () => {
+    return [
+    `/api/priority-news`
+    ] as const;
+    }
+
+
+export const getGetPriorityNewsQueryOptions = <TData = Awaited<ReturnType<typeof getPriorityNews>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPriorityNews>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPriorityNewsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPriorityNews>>> = ({ signal }) => getPriorityNews({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPriorityNews>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPriorityNewsQueryResult = NonNullable<Awaited<ReturnType<typeof getPriorityNews>>>
+export type GetPriorityNewsQueryError = ErrorType<unknown>
+
+
+
+export function useGetPriorityNews<TData = Awaited<ReturnType<typeof getPriorityNews>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPriorityNews>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPriorityNewsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetActivityReportUrl = (params?: GetActivityReportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/report?${stringifiedParams}` : `/api/admin/report`
+}
+
+export const getActivityReport = async (params?: GetActivityReportParams, options?: Parameters<typeof customFetch>[1]): Promise<ActivityReport> => {
+
+  return customFetch<ActivityReport>(getGetActivityReportUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetActivityReportQueryKey = (params?: GetActivityReportParams,) => {
+    return [
+    `/api/admin/report`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetActivityReportQueryOptions = <TData = Awaited<ReturnType<typeof getActivityReport>>, TError = ErrorType<unknown>>(params?: GetActivityReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getActivityReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetActivityReportQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getActivityReport>>> = ({ signal }) => getActivityReport(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getActivityReport>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetActivityReportQueryResult = NonNullable<Awaited<ReturnType<typeof getActivityReport>>>
+export type GetActivityReportQueryError = ErrorType<unknown>
+
+
+
+export function useGetActivityReport<TData = Awaited<ReturnType<typeof getActivityReport>>, TError = ErrorType<unknown>>(
+ params?: GetActivityReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getActivityReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetActivityReportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetRoadmapProgressUrl = () => {
+
+
+
+
+  return `/api/roadmap/progress`
+}
+
+export const getRoadmapProgress = async ( options?: Parameters<typeof customFetch>[1]): Promise<RoadmapProgress> => {
+
+  return customFetch<RoadmapProgress>(getGetRoadmapProgressUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRoadmapProgressQueryKey = () => {
+    return [
+    `/api/roadmap/progress`
+    ] as const;
+    }
+
+
+export const getGetRoadmapProgressQueryOptions = <TData = Awaited<ReturnType<typeof getRoadmapProgress>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRoadmapProgress>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRoadmapProgressQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRoadmapProgress>>> = ({ signal }) => getRoadmapProgress({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRoadmapProgress>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetRoadmapProgressQueryResult = NonNullable<Awaited<ReturnType<typeof getRoadmapProgress>>>
+export type GetRoadmapProgressQueryError = ErrorType<unknown>
+
+
+
+export function useGetRoadmapProgress<TData = Awaited<ReturnType<typeof getRoadmapProgress>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRoadmapProgress>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetRoadmapProgressQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetMembershipStatusUrl = () => {
+
+
+
+
+  return `/api/membership`
+}
+
+export const getMembershipStatus = async ( options?: Parameters<typeof customFetch>[1]): Promise<MembershipStatus> => {
+
+  return customFetch<MembershipStatus>(getGetMembershipStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMembershipStatusQueryKey = () => {
+    return [
+    `/api/membership`
+    ] as const;
+    }
+
+
+export const getGetMembershipStatusQueryOptions = <TData = Awaited<ReturnType<typeof getMembershipStatus>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMembershipStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMembershipStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMembershipStatus>>> = ({ signal }) => getMembershipStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMembershipStatus>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMembershipStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getMembershipStatus>>>
+export type GetMembershipStatusQueryError = ErrorType<unknown>
+
+
+
+export function useGetMembershipStatus<TData = Awaited<ReturnType<typeof getMembershipStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMembershipStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMembershipStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getConfirmMembershipUrl = () => {
+
+
+
+
+  return `/api/membership`
+}
+
+export const confirmMembership = async ( options?: Parameters<typeof customFetch>[1]): Promise<MembershipStatus> => {
+
+  return customFetch<MembershipStatus>(getConfirmMembershipUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getConfirmMembershipMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmMembership>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmMembership>>, TError,void, TContext> => {
+
+const mutationKey = ['confirmMembership'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmMembership>>, void> = () => {
+
+
+          return  confirmMembership(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmMembershipMutationResult = NonNullable<Awaited<ReturnType<typeof confirmMembership>>>
+
+    export type ConfirmMembershipMutationError = ErrorType<unknown>
+
+    export const useConfirmMembership = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmMembership>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof confirmMembership>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getConfirmMembershipMutationOptions(options));
+    }
 

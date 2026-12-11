@@ -451,7 +451,7 @@ import {
 import { logger } from "../lib/logger";
 import { resolveQuickPhrase } from "../lib/quickphrases";
 import { emitEvent } from "../lib/activity-events";
-import { getPriorityNews, listNews, countRealPlayers } from "../lib/news";
+import { getPriorityNews, listNews, countRealPlayers, listEventsSince } from "../lib/news";
 import { matchesOwnerDisplayName, protectOwnerProfile } from "../lib/owner-protection";
 import { checkChannelMembership, invalidateMembership } from "../lib/channel-membership";
 
@@ -476,6 +476,16 @@ router.get("/news", requireAuth, async (_req, res) => {
 
 router.get("/roadmap/progress", requireAuth, async (_req, res) => {
   res.json({ realPlayers: await countRealPlayers(), target: 10 });
+});
+
+router.get("/priority-news", requireAuth, async (_req, res) => {
+  res.json({ priority: await getPriorityNews() });
+});
+
+router.get("/admin/report", requireAuth, requireAdmin, async (req, res) => {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const category = typeof req.query.category === "string" ? req.query.category : undefined;
+  res.json({ realPlayers: await countRealPlayers(), events: await listEventsSince(since, category as any) });
 });
 
 // --- Authentication -------------------------------------------------------

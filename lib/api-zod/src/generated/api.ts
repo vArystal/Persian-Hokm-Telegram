@@ -2993,3 +2993,63 @@ export const GetHealthStatsResponse = zod.object({
 })
 
 
+export const GetNewsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "text": zod.string(),
+  "createdAt": zod.string()
+})),
+  "priority": zod.object({
+  "id": zod.string(),
+  "text": zod.string(),
+  "expiresAt": zod.string()
+}).nullable()
+})
+
+
+export const GetPriorityNewsResponse = zod.object({
+  "priority": zod.object({
+  "id": zod.string(),
+  "text": zod.string(),
+  "expiresAt": zod.string()
+}).nullable()
+})
+
+
+export const GetActivityReportQueryParams = zod.object({
+  "category": zod.coerce.string().optional()
+})
+
+export const getActivityReportResponseRealPlayersMin = 0;
+
+
+
+export const GetActivityReportResponse = zod.object({
+  "realPlayers": zod.number().int().min(getActivityReportResponseRealPlayersMin),
+  "events": zod.array(zod.record(zod.string(), zod.unknown()))
+})
+
+
+export const getRoadmapProgressResponseRealPlayersMin = 0;
+
+
+
+
+export const GetRoadmapProgressResponse = zod.object({
+  "realPlayers": zod.number().int().min(getRoadmapProgressResponseRealPlayersMin),
+  "target": zod.number().int().min(1)
+})
+
+
+export const GetMembershipStatusResponse = zod.object({
+  "member": zod.boolean(),
+  "inviteLink": zod.string()
+})
+
+
+export const ConfirmMembershipResponse = zod.object({
+  "member": zod.boolean(),
+  "inviteLink": zod.string()
+})
+
+

@@ -1975,6 +1975,98 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStats"
+  /news:
+    get:
+      operationId: getNews
+      tags: [news]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Active news and priority announcement
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, priority]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/NewsItem"
+                  priority:
+                    nullable: true
+                    allOf:
+                      - $ref: "#/components/schemas/PriorityNews"
+  /priority-news:
+    get:
+      operationId: getPriorityNews
+      tags: [news]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Active priority news
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [priority]
+                properties:
+                  priority:
+                    nullable: true
+                    allOf:
+                      - $ref: "#/components/schemas/PriorityNews"
+  /admin/report:
+    get:
+      operationId: getActivityReport
+      tags: [admin]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: category
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: Last 24 hours of categorized activity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityReport"
+  /roadmap/progress:
+    get:
+      operationId: getRoadmapProgress
+      tags: [progression]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Real-player roadmap progress
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoadmapProgress"
+  /membership:
+    get:
+      operationId: getMembershipStatus
+      tags: [auth]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Channel membership status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembershipStatus"
+    post:
+      operationId: confirmMembership
+      tags: [auth]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Rechecked channel membership
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembershipStatus"
 components:
   parameters:
     RoomId:
@@ -2008,6 +2100,40 @@ components:
       schema:
         type: string
   schemas:
+    NewsItem:
+      type: object
+      required: [id, text, createdAt]
+      properties:
+        id: { type: string }
+        text: { type: string }
+        createdAt: { type: string }
+    PriorityNews:
+      type: object
+      required: [id, text, expiresAt]
+      properties:
+        id: { type: string }
+        text: { type: string }
+        expiresAt: { type: string }
+    RoadmapProgress:
+      type: object
+      required: [realPlayers, target]
+      properties:
+        realPlayers: { type: integer, minimum: 0 }
+        target: { type: integer, minimum: 1 }
+    ActivityReport:
+      type: object
+      required: [realPlayers, events]
+      properties:
+        realPlayers: { type: integer, minimum: 0 }
+        events:
+          type: array
+          items: { type: object, additionalProperties: true }
+    MembershipStatus:
+      type: object
+      required: [member, inviteLink]
+      properties:
+        member: { type: boolean }
+        inviteLink: { type: string }
     AbuseReportInput:
       type: object
       required: [targetType, targetId, reason]
