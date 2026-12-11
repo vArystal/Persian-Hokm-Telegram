@@ -247,7 +247,13 @@ const PLAYER_DELETE_STATEMENTS: Array<{ key: string; sql: string }> = [
   { key: "profile", sql: "DELETE FROM player_profiles WHERE id = $1" },
 ];
 
+export async function assertPlayerMutable(pool: PoolQuery, playerId: string): Promise<void> {
+  const result = await pool.query<{ protected: boolean }>("SELECT protected FROM player_profiles WHERE id = $1", [playerId]);
+  if (result.rows[0]?.protected) throw new GdprDeleteError(playerId, new Error("Protected profile is immutable"));
+}
+
 export async function deletePlayerData(pool: PoolLike, playerId: string): Promise<PlayerDeleteReport> {
+  await assertPlayerMutable(pool, playerId);
   const deleted = await countsFor(pool, playerId);
   // REM-004 (DB-002): ONE transaction, ONE client, sequential statements.
   // A crash or error after any delete rolls the whole thing back — a
