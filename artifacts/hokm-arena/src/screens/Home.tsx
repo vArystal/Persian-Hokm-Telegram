@@ -249,19 +249,9 @@ export function Home() {
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
   const profileQuery = useGetMyProfile();
   const lobbyQuery = useGetLobbySummary();
-  // BUG-UI-003: lobby stats were fetched once and never refreshed. Poll every
-  // 20s — but only while the tab is visible (UX-002 pattern): background tabs
-  // see no traffic.
-  useVisibilityAwareInterval(() => {
-    lobbyQuery.refetch();
-  }, 20_000);
+  useVisibilityAwareInterval(() => { lobbyQuery.refetch(); }, 20_000);
   const profile = profileQuery.data;
   const lobby = lobbyQuery.data;
-  // UI-3: Home keeps its dark carpet identity — every grouped block renders
-  // through the ui-system Panel (variant="dark") / TOKENS.panel.dark so panel
-  // classes have one source of truth (CONS-002: dark chosen for Home because
-  // the full-bleed carpet hero pins cream/gold text that theme tokens can't serve).
-  const watermark = (Icon: any) => <div className="float-soft pointer-events-none absolute -left-6 -top-6 text-[hsl(42_82%_58%/.1)]"><Icon size={110} strokeWidth={1} /></div>;
   const stats: { label: string; value: number | undefined; suffix?: string; icon: typeof Users }[] = [
     { label: t('home.stat_online'), value: lobby?.onlinePlayers, icon: Users },
     { label: t('home.stat_live'), value: lobby?.liveTables, icon: Spade },
@@ -271,51 +261,44 @@ export function Home() {
   return (
     <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}>
       <ChannelMembershipGate />
-      {/* Hub identity: Home mirrors the rofagha hub (social-page pattern) —
-          full-bleed carpet-night wrapper, panel hero with live stat chips,
-          gold greeting, every block a carpet-dark Panel with crest + khatam. */}
-      <div data-testid="home-page" className="carpet-night home-ground carpet-vignette relative -mx-5 -mt-7 -mb-24 px-5 pb-24 pt-7 text-[hsl(42_45%93%)] sm:-mx-8 lg:-mx-10 sm:px-8 lg:px-10">
+      <div data-testid="home-page" className="carpet-night home-ground carpet-vignette relative -mx-5 -mt-7 -mb-24 px-5 pb-24 pt-7 text-[hsl(42_45%_93%)] sm:-mx-8 lg:-mx-10 sm:px-8 lg:px-10">
         <PriorityNewsModal />
-        <NewsTicker />
-        <div className="mt-4"><RoadmapProgress /></div>
-        <Panel testid="home-hero" variant="dark" crest khatam padding="p-6" className="reveal relative mb-8">
-          <div className="float-soft pointer-events-none absolute -left-8 -top-10 text-[hsl(42_82%_58%/.1)]"><Spade size={150} strokeWidth={1} /></div>
-          <div className="relative">
-            <PageHeader
-              dark
-              className="flex-wrap"
-              eyebrow={t('home.live_badge')}
-              title={<span data-testid="text-greeting">{t('home.welcome_prefix')} {profile?.displayName?.split(' ')[0] ?? t('common.friend')}</span>}
-              titleClassName="text-[hsl(42_88%_62%)]"
-              subtitle={t('home.hero_sub')}
-              action={<div className="flex gap-2.5">
-                <div className="min-w-16 rounded-2xl border border-[hsl(150_60%_50%/.3)] bg-[hsl(150_60%_50%/.1)] px-4 py-2.5 text-center">
-                  <div className="text-lg font-extrabold text-[hsl(150_60%_65%)]">{lobbyQuery.isLoading ? '…' : formatNumber(lobby?.onlinePlayers)}</div>
-                  <div className="text-[9px] font-bold text-[hsl(150_60%_65%)]">{t('home.stat_online')}</div>
-                </div>
-                <div className="min-w-16 rounded-2xl border border-[hsl(42_45%_93%/.14)] bg-[hsl(42_45%_93%/.06)] px-4 py-2.5 text-center">
-                  <div className="text-lg font-extrabold text-[hsl(42_88%_62%)]">{lobbyQuery.isLoading ? '…' : formatNumber(lobby?.openRooms)}</div>
-                  <div className="text-[9px] font-bold text-[hsl(42_45%_93%/.55)]">{t('home.stat_open_rooms')}</div>
-                </div>
-              </div>}
-            />
-            <div className="-mb-1 flex flex-wrap items-center gap-3">
-              <PrimaryButton href="/rooms" testid="link-start-playing" className="px-6 py-3 text-sm"><Zap size={16} /> {t('home.start_playing')} <ArrowLeft size={15} /></PrimaryButton>
-              <span className="flex items-center gap-1.5 text-xs text-[hsl(42_45%_93%/.55)]"><span className="pulse-dot h-2 w-2 rounded-full bg-[hsl(42_88%_62%)]" />{lobbyQuery.isLoading ? '' : `${formatNumber(lobby?.liveTables)} ${t('home.stat_live')}`}</span>
+        <div className="space-y-4">
+          <Panel testid="home-hero" variant="dark" crest khatam padding="p-5" className="reveal relative">
+            <div className="float-soft pointer-events-none absolute -left-8 -top-10 text-[hsl(42_82%_58%/.1)]"><Spade size={130} strokeWidth={1} /></div>
+            <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+              <PageHeader
+                dark
+                eyebrow={t('home.live_badge')}
+                title={<span data-testid="text-greeting">{t('home.welcome_prefix')} {profile?.displayName?.split(' ')[0] ?? t('common.friend')}</span>}
+                titleClassName="text-[hsl(42_88%_62%)]"
+                subtitle={t('home.hero_sub')}
+              />
+              <PrimaryButton href="/rooms" testid="link-start-playing" className="w-full px-5 py-3 text-sm sm:w-auto"><Zap size={16} /> {t('home.start_playing')} <ArrowLeft size={15} /></PrimaryButton>
             </div>
-          </div>
-        </Panel>
-        {lobbyQuery.isError && <ErrorBanner dark message={t('error.load')} onRetry={() => lobbyQuery.refetch()} />}
-        <SeasonBanner />
-                <div className="reveal-2 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {stats.map(({ label, value, suffix, icon: Icon }) => (
-          <Panel key={label} variant="dark" crest khatam padding="p-4">
-            <div className="mb-3 flex items-center justify-between"><span className="text-[11px] font-semibold text-[hsl(42_45%_93%/.6)]">{label}</span><Icon size={17} className="text-[hsl(42_88%_62%)]" /></div>
-            <div data-testid={`stat-${label}`} className="text-2xl font-extrabold text-[hsl(42_45%_93%)]">{value === undefined ? <Skeleton className="h-7 w-16" /> : <span>{formatNumber(value)}{suffix ? ` ${suffix}` : ''}</span>}</div>
+            <div className="relative mt-4 flex flex-wrap items-center gap-3 text-xs text-[hsl(42_45%_93%/.6)]">
+              <span className="flex items-center gap-1.5"><span className="pulse-dot h-2 w-2 rounded-full bg-[hsl(150_60%_65%)]" />{formatNumber(lobby?.liveTables)} {t('home.stat_live')}</span>
+              <span className="text-[hsl(42_45%_93%/.25)]">•</span>
+              <span>{formatNumber(lobby?.openRooms)} {t('home.stat_open_rooms')}</span>
+            </div>
           </Panel>
-        ))}
-      </div>
-{feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
+
+          <NewsTicker />
+          {lobbyQuery.isError && <ErrorBanner dark message={t('error.load')} onRetry={() => lobbyQuery.refetch()} />}
+          <SeasonBanner />
+
+          <div className="reveal-2 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {stats.map(({ label, value, suffix, icon: Icon }) => (
+              <Panel key={label} variant="dark" crest khatam padding="p-4">
+                <div className="mb-2 flex items-center justify-between"><span className="text-[11px] font-semibold text-[hsl(42_45%_93%/.6)]">{label}</span><Icon size={16} className="text-[hsl(42_88%_62%)]" /></div>
+                <div data-testid={`stat-${label}`} className="text-xl font-extrabold text-[hsl(42_45%_93%)]">{value === undefined ? <Skeleton className="h-6 w-14" /> : <span>{formatNumber(value)}{suffix ? ` ${suffix}` : ''}</span>}</div>
+              </Panel>
+            ))}
+          </div>
+
+          <RoadmapProgress />
+        </div>
+        {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
       </div>
     </Shell>
   );
