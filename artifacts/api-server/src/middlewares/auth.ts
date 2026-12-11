@@ -2,10 +2,14 @@ import type { NextFunction, Request, Response } from "express";
 import { playerStore, isAdminPlayer, type Player } from "../auth/players";
 import { verifySessionToken, type SessionPayload } from "../auth/tokens";
 import { consumeSseTicket } from "../lib/sse-tickets";
+import { env } from "../lib/env";
+import { checkChannelMembership } from "../lib/channel-membership";
+import { validateTelegramInitDataDetailed } from "../auth/telegram";
 
 export type AuthedRequest = Request & {
   player?: Player;
   session?: SessionPayload;
+  telegramUserId?: string;
 };
 
 export function extractToken(req: Request): string | null {
@@ -27,6 +31,57 @@ export function extractToken(req: Request): string | null {
     }
   }
   return null;
+}
+
+/**
+ * Mandatory WebApp boundary. Static assets and health are outside the API
+ * router. Every other Mini App request must carry fresh Telegram initData and
+ * belong to the configured channel.
+ */
+export async function requireMiniAppSecurity(req: AuthedRequest, res: Response, next: NextFunction) {
+  if (!env.telegramBotToken) { res.status(503).json({ error: "TELEGRAM_AUTH_NOT_CONFIGURED" }); return; }
+  if (req.path === "/auth/telegram") {
+    const raw = typeof req.body?.initData === "string" ? req.body.initData : "";
+    const result = validateTelegramInitDataDetailed(raw, env.telegramBotToken!);
+    if (!result.identity) {
+      res.status(401).json({ error: "TELEGRAM_INIT_DATA_REQUIRED" });
+      return;
+    }
+    const membership = await checkChannelMembership(String(result.identity.user.id));
+    if (!membership.member) {
+      res.status(403).json({ error: "CHANNEL_MEMBERSHIP_REQUIRED", inviteLink: membership.inviteLink });
+      return;
+    }
+    req.telegramUserId = String(result.identity.user.id);
+    next();
+    return;
+  }
+  if (req.path === "/auth/guest") {
+    res.status(401).json({ error: "TELEGRAM_INIT_DATA_REQUIRED" });
+    return;
+  }
+  if (req.path.endsWith("/events") && typeof req.query.ticket === "string") {
+    next();
+    return;
+  }
+  const initData = typeof req.headers["x-telegram-init-data"] === "string" ? req.headers["x-telegram-init-data"] : "";
+  const result = validateTelegramInitDataDetailed(initData, env.telegramBotToken!);
+  if (!result.identity) {
+    res.status(401).json({ error: "TELEGRAM_INIT_DATA_REQUIRED" });
+    return;
+  }
+  const token = verifySessionToken(extractToken(req));
+  if (!token || token.sub !== `tg-${result.identity.user.id}`) {
+    res.status(401).json({ error: "TELEGRAM_INIT_DATA_REQUIRED" });
+    return;
+  }
+  const membership = await checkChannelMembership(String(result.identity.user.id));
+  if (!membership.member) {
+    res.status(403).json({ error: "CHANNEL_MEMBERSHIP_REQUIRED", inviteLink: membership.inviteLink });
+    return;
+  }
+  req.telegramUserId = String(result.identity.user.id);
+  next();
 }
 
 /**

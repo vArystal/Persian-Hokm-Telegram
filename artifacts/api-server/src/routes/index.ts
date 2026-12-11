@@ -6,6 +6,7 @@ import accountRouter from "./account";
 import { rateLimit } from "../middlewares/rate-limit";
 import { extractToken } from "../middlewares/auth";
 import { verifySessionToken } from "../auth/tokens";
+import { requireMiniAppSecurity } from "../middlewares/auth";
 
 const router: IRouter = Router();
 
@@ -25,6 +26,7 @@ router.use(
 );
 
 router.use(healthRouter);
+router.use(requireMiniAppSecurity);
 router.use(hokmRouter);
 router.use(accountRouter);
 

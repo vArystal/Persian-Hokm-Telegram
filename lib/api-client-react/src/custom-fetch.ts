@@ -349,6 +349,12 @@ export async function customFetch<T = unknown>(
     headers.set("accept", DEFAULT_JSON_ACCEPT);
   }
 
+  // Every protected Mini App request carries Telegram WebApp initData.
+  if (typeof window !== "undefined" && !headers.has("x-telegram-init-data")) {
+    const initData = (window as Window & { Telegram?: { WebApp?: { initData?: string } } }).Telegram?.WebApp?.initData;
+    if (initData) headers.set("x-telegram-init-data", initData);
+  }
+
   // Attach bearer token when an auth getter is configured and no
   // Authorization header has been explicitly provided.
   if (_authTokenGetter && !headers.has("authorization")) {
