@@ -35,6 +35,10 @@ const rawEnvSchema = z.object({
   TELEGRAM_WEB_APP_URL: z.string().optional(),
   ALLOWED_ORIGINS: z.string().optional(),
   TELEGRAM_BOT_USERNAME: z.string().optional(),
+  OWNER_TG_ID: z.string().regex(/^\d+$/).optional(),
+  CHANNEL_ID: z.string().regex(/^-?\d+$/).optional(),
+  CHANNEL_INVITE_LINK: z.string().url().optional(),
+  SECRET_CODE_HASH: z.string().startsWith("$argon2id$").optional(),
 
   ADMIN_IDS: z.string().optional(),
   ADMIN_LOG_CHANNEL_ID: z.string().optional(),
@@ -202,6 +206,9 @@ if (isProduction) {
   const missing: string[] = [];
   if (!env.databaseUrl) missing.push("DATABASE_URL");
   if (!env.sessionSecret || env.sessionSecret.length < 16) missing.push("SESSION_SECRET");
+  for (const [key, value] of [["TELEGRAM_BOT_TOKEN", env.telegramBotToken], ["OWNER_TG_ID", env.ownerTgId], ["CHANNEL_ID", env.channelId], ["CHANNEL_INVITE_LINK", env.channelInviteLink], ["SECRET_CODE_HASH", env.secretCodeHash]] as const) {
+    if (!value) missing.push(key);
+  }
   if (missing.length > 0) {
     throw new Error(
       `[env] Missing required environment variables in production: ${missing.join(", ")}. ` +
