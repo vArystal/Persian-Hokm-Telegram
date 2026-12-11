@@ -92,7 +92,7 @@ export function PassPage() {
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
   const onFeedback = (kind: 'success' | 'error', message: string) => setFeedback({ kind, message });
   return (
-    <Shell onFeedback={onFeedback}>
+    <Shell onFeedback={onFeedback} contentLock>
       <SeasonPassPanel onFeedback={onFeedback} />
       <div className="mt-7 grid gap-7 lg:grid-cols-2">
         <DailyRewardPanel onFeedback={onFeedback} />

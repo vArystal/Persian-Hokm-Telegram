@@ -165,7 +165,7 @@ export function Shop() {
     );
   };
   return (
-    <Shell>
+    <Shell contentLock>
       <PageHeader className="reveal mb-8 flex-col gap-5 lg:flex-row lg:items-end" eyebrow={t('shop.eyebrow')} title={t('shop.hero_title')} subtitle={t('shop.hero_desc')} action={<div className="flex items-center gap-2 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-3 text-xs font-bold"><Coins size={16} className="text-[hsl(var(--primary))]" /> {formatNumber(profileQuery.data?.coins)} <span className="mx-1 text-[hsl(var(--border))]">·</span><Gem size={16} className="text-[hsl(var(--accent))]" /> {formatNumber(profileQuery.data?.gems)}</div>} />
       {/* UI-3/CONS-002: Shop featured banner uses the shared dark panel (crest + khatam)
           to match Home's featured-event identity; product grids and request tables stay

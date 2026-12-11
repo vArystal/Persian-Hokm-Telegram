@@ -5,11 +5,12 @@ import { useGetMyProfile, useListMyNotifications, useMarkAllNotificationsRead } 
 import { formatNumber } from '../lib/format';
 import { Avatar } from './Avatar';
 import { BottomNav } from './BottomNav';
+import { TestLock } from './TestLock';
 import { Feedback } from './Feedback';
 import { AchievementToastHost } from './AchievementToast';
 import { LocaleContext, useT } from '../i18n';
 
-export function Shell({ children, onFeedback }: { children: React.ReactNode; onFeedback?: (kind: 'success' | 'error', message: string) => void }) {
+export function Shell({ children, onFeedback, contentLock = false }: { children: React.ReactNode; onFeedback?: (kind: 'success' | 'error', message: string) => void; contentLock?: boolean }) {
   const [location] = useLocation();
   const [notifOpen, setNotifOpen] = useState(false);
   const t = useT();
@@ -50,7 +51,7 @@ export function Shell({ children, onFeedback }: { children: React.ReactNode; onF
             <Link href="/profile" data-testid="link-header-profile" className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 hover:bg-[hsl(var(--muted))]"><div className="hidden text-left sm:block"><div className="text-xs font-bold">{profile?.displayName ?? t('shell.guest_name')}</div><div className="text-[10px] text-[hsl(var(--muted-foreground))]">{profile?.handle ?? '@arena_player'}</div></div><Avatar name={profile?.displayName ?? t('shell.guest_name')} size="sm" online /></Link>
           </div>
         </header>
-        <div className="mx-auto max-w-[1420px] px-5 py-7 sm:px-8 lg:px-10"><div className="pb-24">{children}</div><BottomNav /></div>
+        <div className="mx-auto max-w-[1420px] px-5 py-7 sm:px-8 lg:px-10"><div className="pb-24">{contentLock ? <TestLock className="min-h-[calc(100dvh-180px)]">{children}</TestLock> : children}</div><BottomNav /></div>
       </main>
       {localFeedback && <Feedback kind={localFeedback.kind} message={localFeedback.message} onClose={() => setLocalFeedback(null)} />}
       <AchievementToastHost notifications={notifications} />
