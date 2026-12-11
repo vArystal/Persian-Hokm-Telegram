@@ -29,3 +29,14 @@ export async function listEventsSince(since: Date, category?: EventCategory) {
     : await pool.query('SELECT * FROM activity_events WHERE created_at >= $1 ORDER BY created_at ASC LIMIT 5000', [since]);
   return result.rows;
 }
+
+export function formatEventLine(row: Record<string, unknown>): string {
+  const safe = (value: unknown) => String(value ?? '-').replace(/[\r\n]/g, ' ').slice(0, 400);
+  return `#${safe(row.category)} ${safe(row.created_at)} | ${safe(row.action)} | ${safe(row.player_id)} | ${safe(row.telegram_id)} | ${safe(row.username)} | ${safe(row.ip)} | ${safe(JSON.stringify(row.payload ?? {}))}`;
+}
+
+export function paginateReport(lines: string[], size = 20): string[] {
+  const chunks: string[] = [];
+  for (let i = 0; i < lines.length; i += size) chunks.push(lines.slice(i, i + size).join('\n'));
+  return chunks.length ? chunks : ['گزارشی در ۲۴ ساعت گذشته ثبت نشده است.'];
+}
