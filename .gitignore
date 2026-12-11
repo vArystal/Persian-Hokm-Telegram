@@ -54,3 +54,6 @@ backups/
 .route-registry/
 .opt4-probe/
 .opt5-probe/
+
+# Local one-time owner secret, never commit
+SECRET_OWNER.txt
