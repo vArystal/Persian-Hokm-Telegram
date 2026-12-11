@@ -460,12 +460,20 @@ const router: IRouter = Router();
 // --- News and roadmap ------------------------------------------------------
 router.get("/membership", requireAuth, async (req, res) => {
   const request = req as AuthedRequest;
-  const telegramId = request.player!.id.startsWith("tg-") ? request.player!.id.slice(3) : "";
+  if (request.player!.id.startsWith("guest-")) {
+    res.json({ member: true, inviteLink: env.channelInviteLink });
+    return;
+  }
+  const telegramId = request.player!.id.slice(3);
   res.json(await checkChannelMembership(telegramId));
 });
 router.post("/membership/confirm", requireAuth, async (req, res) => {
   const request = req as AuthedRequest;
-  const telegramId = request.player!.id.startsWith("tg-") ? request.player!.id.slice(3) : "";
+  if (request.player!.id.startsWith("guest-")) {
+    res.json({ member: true, inviteLink: env.channelInviteLink });
+    return;
+  }
+  const telegramId = request.player!.id.slice(3);
   invalidateMembership(telegramId);
   res.json(await checkChannelMembership(telegramId, true));
 });
