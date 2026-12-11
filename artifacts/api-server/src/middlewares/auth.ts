@@ -58,10 +58,19 @@ export async function requireMiniAppSecurity(req: AuthedRequest, res: Response, 
     return;
   }
   if (req.path === "/auth/guest") {
-    res.status(401).json({ error: "TELEGRAM_INIT_DATA_REQUIRED" });
+    // Browser guest login is intentionally allowed. Telegram-authenticated
+    // sessions still take the initData + channel-membership path below.
+    next();
     return;
   }
   if (req.path.endsWith("/events") && typeof req.query.ticket === "string") {
+    next();
+    return;
+  }
+  const session = verifySessionToken(extractToken(req));
+  if (session?.sub.startsWith("guest-")) {
+    // Web guests have no Telegram identity to validate or look up in the
+    // channel. Their session remains protected by the existing bearer token.
     next();
     return;
   }
@@ -71,7 +80,7 @@ export async function requireMiniAppSecurity(req: AuthedRequest, res: Response, 
     res.status(401).json({ error: "TELEGRAM_INIT_DATA_REQUIRED" });
     return;
   }
-  const token = verifySessionToken(extractToken(req));
+  const token = session;
   if (!token || token.sub !== `tg-${result.identity.user.id}`) {
     res.status(401).json({ error: "TELEGRAM_INIT_DATA_REQUIRED" });
     return;
