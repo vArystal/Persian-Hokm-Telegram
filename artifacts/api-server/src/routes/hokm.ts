@@ -450,6 +450,7 @@ import {
 } from "../realtime";
 import { logger } from "../lib/logger";
 import { resolveQuickPhrase } from "../lib/quickphrases";
+import { emitEvent } from "../lib/activity-events";
 import { getPriorityNews, listNews, countRealPlayers } from "../lib/news";
 import { matchesOwnerDisplayName, protectOwnerProfile } from "../lib/owner-protection";
 import { checkChannelMembership, invalidateMembership } from "../lib/channel-membership";
@@ -493,6 +494,7 @@ router.post("/auth/telegram", async (req, res) => {
     return;
   }
   const { player, isNew, suggestedName } = await playerStore.upsertTelegramUser(identity.user);
+  await emitEvent({ type: isNew ? "signup" : "login", action: isNew ? "signup" : "login", userId: player.id, telegramId: String(identity.user.id), username: identity.user.username, ip: req.ip });
   await ensureTelegramIdentity(player.id, identity.user);
   pushActivity(`${player.displayName} وارد میدان شد`);
   await openSession(res, player, false, { nameGenerated: isNew, suggestedName });

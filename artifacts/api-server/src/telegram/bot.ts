@@ -23,7 +23,7 @@ import {
 } from "../lib/purchases";
 import { playerIdForTelegramId } from "../lib/account-identity";
 import { adminNotify } from "../lib/adminlog";
-import { addNews, clearNews, clearPriorityNews, getPriorityNews, listActivity, listNews, recordActivity, setPriorityNews } from "../lib/news";
+import { addNews, clearNews, clearPriorityNews, getPriorityNews, listNews, recordActivity, setPriorityNews, countRealPlayers, listEventsSince } from "../lib/news";
 
 type TelegramUser = {
   id?: number;
@@ -569,12 +569,16 @@ export function startTelegramBot(options: {
         } else if (command === "/clearprioritynews") {
           await clearPriorityNews(); await send(chatId, "خبر فوری پاک شد.");
         } else {
-          const category = text.slice(command.length).trim() || undefined;
-          const rows = await listActivity(category);
-          const lines = rows.map((r: any) => `${r.created_at} | ${r.action} | ${r.player_id ?? "-"} | ${r.telegram_id ?? "-"} | ${r.username ?? "-"} | ${r.ip ?? "-"} | ${JSON.stringify(r.payload ?? {})}`);
-          const chunks: string[] = []; for (let i = 0; i < lines.length; i += 25) chunks.push(lines.slice(i, i + 25).join("\n"));
-          for (const chunk of chunks.length ? chunks : ["گزارشی ثبت نشده است."]) await send(Number(env.channelId), chunk);
-          await send(chatId, "گزارش به کانال ارسال شد.");
+          const rawCategory = text.slice(command.length).trim();
+          const category = rawCategory ? (rawCategory.startsWith("#") ? rawCategory.slice(1) : rawCategory) : undefined;
+          const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+          const rows = await listEventsSince(since, category as any);
+          const safe = (value: unknown) => String(value ?? "-").replace(/[\r\n]/g, " ").slice(0, 400);
+          const lines = rows.map((r: any) => `#${safe(r.category)} ${safe(r.created_at)} | ${safe(r.action)} | ${safe(r.player_id)} | ${safe(r.telegram_id)} | ${safe(r.username)} | ${safe(r.ip)} | ${safe(JSON.stringify(r.payload ?? {}))}`);
+          const summary = `Real players: ${await countRealPlayers()} / 10`;
+          const chunks: string[] = []; for (let i = 0; i < lines.length; i += 20) chunks.push(lines.slice(i, i + 20).join("\n"));
+          for (const chunk of chunks.length ? chunks : ["گزارشی در ۲۴ ساعت گذشته ثبت نشده است."]) await send(Number(env.channelId), `${summary}\n${chunk}`);
+          await send(chatId, "گزارش ۲۴ ساعت گذشته به کانال ارسال شد.");
         }
       } catch {
         await send(chatId, "اجرای دستور ممکن نشد.");

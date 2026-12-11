@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { persistencePool } from "./persistence";
+import { emitEvent, listEventsSince } from "./activity-events";
 
 const MAX_TEXT = 500;
 function cleanText(value: unknown): string {
@@ -57,12 +58,10 @@ export async function clearPriorityNews() {
 }
 
 export async function recordActivity(event: { category: string; action: string; playerId?: string; telegramId?: string; username?: string; ip?: string; payload?: unknown }) {
-  const pool = persistencePool();
-  if (!pool) return;
-  await pool.query("INSERT INTO activity_events (id,category,action,player_id,telegram_id,username,ip,payload) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)", [
-    `event-${randomUUID()}`, event.category, event.action, event.playerId ?? null, event.telegramId ?? null, event.username ?? null, event.ip ?? null, event.payload ?? null,
-  ]);
+  await emitEvent({ type: event.category as Parameters<typeof emitEvent>[0]["type"], action: event.action, userId: event.playerId, telegramId: event.telegramId, username: event.username, ip: event.ip, payload: event.payload });
 }
+
+export { listEventsSince };
 
 export async function countRealPlayers() {
   const pool = persistencePool();

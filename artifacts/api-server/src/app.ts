@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { countError, countRequest } from "./lib/stats";
+import { emitEvent } from "./lib/activity-events";
 
 const app: Express = express();
 // Behind Render's proxy, req.ip must be the real client IP, not the proxy.
@@ -71,6 +72,7 @@ app.use("/api", router);
 // --- Global error handler (Phase 7 monitoring) -------------------------------
 app.use((error: unknown, req: Request, res: Response, _next: NextFunction) => {
   countError();
+  void emitEvent({ type: "error", action: `${req.method} ${req.path}`, ip: req.ip, payload: { status: 500 } });
   // REM-002: persistence failures are a distinct, retryable condition — a
   // failed profile/match write must answer 503 with a Persian message, never
   // a generic 500 and never internal SQL/DSN details. Duck-typed on the name

@@ -5,6 +5,7 @@ import { consumeSseTicket } from "../lib/sse-tickets";
 import { env } from "../lib/env";
 import { checkChannelMembership } from "../lib/channel-membership";
 import { validateTelegramInitDataDetailed } from "../auth/telegram";
+import { emitEvent } from "../lib/activity-events";
 
 export type AuthedRequest = Request & {
   player?: Player;
@@ -117,6 +118,9 @@ export async function requireAuth(
     }
     req.player = player;
     req.session = payload;
+    const path = req.path;
+    const category = path.startsWith("/admin") ? "admin" : path.startsWith("/shop") || path.startsWith("/purchases") || path.startsWith("/vip") ? "purchase" : path.startsWith("/tables") || path.startsWith("/rooms") || path.startsWith("/quick-match") ? "game_action" : null;
+    if (category) await emitEvent({ type: category, action: `${req.method} ${path}`, userId: player.id, telegramId: player.id.startsWith("tg-") ? player.id.slice(3) : undefined, username: player.handle, ip: req.ip, payload: req.body });
     next();
   } catch (error) {
     res.status(500).json({ error: "Authentication failed" });
@@ -163,6 +167,7 @@ export async function requireSseTicket(
       return;
     }
     req.player = player;
+    await emitEvent({ type: "game_action", action: `SSE ${req.path}`, userId: player.id, telegramId: player.id.startsWith("tg-") ? player.id.slice(3) : undefined, username: player.handle, ip: req.ip });
     next();
   } catch (error) {
     res.status(500).json({ error: "Authentication failed" });
