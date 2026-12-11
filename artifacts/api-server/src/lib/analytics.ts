@@ -1,4 +1,5 @@
 import { logger } from "./logger";
+import { countRealPlayers } from "./news";
 
 /**
  * Phase 25 — admin analytics.
@@ -88,11 +89,11 @@ export async function computeAdminAnalytics(pool: PoolLike, days = 7): Promise<A
      FROM player_sessions WHERE last_seen_at >= $1`,
     [windowStart],
   );
-  const totals = await pool.query<{ players: string; matches: string }>(
-    `SELECT (SELECT count(*) FROM player_profiles) AS players,
-            (SELECT count(*) FROM match_records WHERE played_at >= $1) AS matches`,
+  const totals = await pool.query<{ matches: string }>(
+    `SELECT count(*) AS matches FROM match_records WHERE played_at >= $1`,
     [windowStart],
   );
+  const realPlayers = await countRealPlayers();
 
   const dauByDay = new Map(dauRows.rows.map((row) => [row.day, Number(row.dau)]));
   const matchesByDay = new Map(matchRows.rows.map((row) => [row.day, Number(row.matches)]));
@@ -118,7 +119,7 @@ export async function computeAdminAnalytics(pool: PoolLike, days = 7): Promise<A
     days,
     daily,
     totals: {
-      players: Number(totals.rows[0]?.players ?? 0),
+      players: realPlayers,
       matches: Number(totals.rows[0]?.matches ?? 0),
       sessions: Number(sessionStats.rows[0]?.sessions ?? 0),
     },

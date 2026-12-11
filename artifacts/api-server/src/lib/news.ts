@@ -66,8 +66,8 @@ export { listEventsSince };
 export async function countRealPlayers() {
   const pool = persistencePool();
   if (!pool) return 0;
-  const result = await pool.query("SELECT count(*)::int AS count FROM player_profiles WHERE is_bot=0 AND is_fake=0 AND last_seen IS NOT NULL AND last_seen >= now() - interval '30 days'");
-  return result.rows[0]?.count ?? 0;
+  const result = await pool.query<{ count: number }>("SELECT count(*)::int AS count FROM player_profiles WHERE is_bot=0 AND is_fake=0 AND last_seen IS NOT NULL AND last_seen >= now() - interval '30 days'");
+  return Number(result.rows[0]?.count ?? 0);
 }
 
 export async function listActivity(category?: string) {
