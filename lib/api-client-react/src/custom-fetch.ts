@@ -19,6 +19,27 @@ let _baseUrl: string | null = null;
 let _authTokenGetter: AuthTokenGetter | null = null;
 
 /**
+ * Channel-membership gate hook. The API answers 403
+ * `CHANNEL_MEMBERSHIP_REQUIRED` for a Telegram user who has not joined the
+ * channel; the app registers a listener here so a blocking "join the channel"
+ * sheet can appear no matter which request hit the gate. Web guests never take
+ * this path (the server lets them through).
+ */
+export type ChannelGateInfo = { inviteLink: string | null };
+let _channelGateListener: ((info: ChannelGateInfo) => void) | null = null;
+
+export function setChannelGateListener(listener: ((info: ChannelGateInfo) => void) | null): void {
+  _channelGateListener = listener;
+}
+
+function notifyChannelGate(data: unknown): void {
+  if (!_channelGateListener) return;
+  const payload = data as { error?: unknown; inviteLink?: unknown } | null;
+  if (!payload || payload.error !== "CHANNEL_MEMBERSHIP_REQUIRED") return;
+  _channelGateListener({ inviteLink: typeof payload.inviteLink === "string" ? payload.inviteLink : null });
+}
+
+/**
  * Set a base URL that is prepended to every relative request URL
  * (i.e. paths that start with `/`).
  *
@@ -370,6 +391,7 @@ export async function customFetch<T = unknown>(
 
   if (!response.ok) {
     const errorData = await parseErrorBody(response, method);
+    if (response.status === 403) notifyChannelGate(errorData);
     throw new ApiError(response, errorData, requestInfo);
   }
 
