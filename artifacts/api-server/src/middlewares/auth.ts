@@ -6,6 +6,23 @@ import { env } from "../lib/env";
 import { checkChannelMembership } from "../lib/channel-membership";
 import { validateTelegramInitDataDetailed } from "../auth/telegram";
 import { emitEvent } from "../lib/activity-events";
+import { touchPlayerLastSeen } from "../lib/persistence";
+
+/**
+ * last_seen throttle: one write per player per 60s no matter how many requests
+ * they make. The roadmap "real players" metric reads this column, and an
+ * unbounded write per request would hammer Postgres for no extra accuracy.
+ */
+const LAST_SEEN_TOUCH_MS = 60_000;
+const lastSeenTouchedAt = new Map<string, number>();
+function touchLastSeenThrottled(playerId: string) {
+  const now = Date.now();
+  const previous = lastSeenTouchedAt.get(playerId) ?? 0;
+  if (now - previous < LAST_SEEN_TOUCH_MS) return;
+  if (lastSeenTouchedAt.size > 5000) lastSeenTouchedAt.clear();
+  lastSeenTouchedAt.set(playerId, now);
+  void touchPlayerLastSeen(playerId).catch(() => undefined);
+}
 
 export type AuthedRequest = Request & {
   player?: Player;
@@ -127,6 +144,7 @@ export async function requireAuth(
     }
     req.player = player;
     req.session = payload;
+    touchLastSeenThrottled(player.id);
     const path = req.path;
     const category = path.startsWith("/admin") ? "admin" : path.startsWith("/shop") || path.startsWith("/purchases") || path.startsWith("/vip") ? "purchase" : path.startsWith("/tables") || path.startsWith("/rooms") || path.startsWith("/quick-match") ? "game_action" : null;
     if (category) await emitEvent({ type: category, action: `${req.method} ${path}`, userId: player.id, telegramId: player.id.startsWith("tg-") ? player.id.slice(3) : undefined, username: player.handle, ip: req.ip, payload: req.body });

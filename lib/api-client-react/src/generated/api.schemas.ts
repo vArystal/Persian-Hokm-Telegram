@@ -22,6 +22,10 @@ export interface RoadmapProgress {
   realPlayers: number;
   /** @minimum 1 */
   target: number;
+  /** @minimum 0 */
+  gamesPlayed: number;
+  /** @minimum 1 */
+  gamesTarget: number;
 }
 
 export type ActivityReportEventsItem = { [key: string]: unknown };

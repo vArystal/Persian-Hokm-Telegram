@@ -3033,11 +3033,16 @@ export const GetActivityReportResponse = zod.object({
 export const getRoadmapProgressResponseRealPlayersMin = 0;
 
 
+export const getRoadmapProgressResponseGamesPlayedMin = 0;
+
+
 
 
 export const GetRoadmapProgressResponse = zod.object({
   "realPlayers": zod.number().int().min(getRoadmapProgressResponseRealPlayersMin),
-  "target": zod.number().int().min(1)
+  "target": zod.number().int().min(1),
+  "gamesPlayed": zod.number().int().min(getRoadmapProgressResponseGamesPlayedMin),
+  "gamesTarget": zod.number().int().min(1)
 })
 
 

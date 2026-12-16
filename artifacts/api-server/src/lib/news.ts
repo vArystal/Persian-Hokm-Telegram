@@ -63,10 +63,37 @@ export async function recordActivity(event: { category: string; action: string; 
 
 export { listEventsSince };
 
+/**
+ * Real players = a MIX of active accounts and Telegram-linked accounts
+ * (owner decision 2026-12-16): a profile counts when it is not a bot/fake AND
+ * either carries a Telegram id or was active within the last 30 days.
+ * `last_seen` is written by touchPlayerLastSeen (session open + throttled
+ * authenticated requests), which is what made this query always return 0
+ * before — nothing ever populated the column.
+ */
 export async function countRealPlayers() {
   const pool = persistencePool();
   if (!pool) return 0;
-  const result = await pool.query<{ count: number }>("SELECT count(*)::int AS count FROM player_profiles WHERE is_bot=0 AND is_fake=0 AND last_seen IS NOT NULL AND last_seen >= now() - interval '30 days'");
+  const result = await pool.query<{ count: number }>(
+    `SELECT count(*)::int AS count FROM player_profiles
+     WHERE is_bot=0 AND is_fake=0
+       AND (telegram_id IS NOT NULL OR (last_seen IS NOT NULL AND last_seen >= now() - interval '30 days'))`,
+  );
+  return Number(result.rows[0]?.count ?? 0);
+}
+
+/**
+ * Finished games toward the owner's 5-game launch target. Counts a match when
+ * at least one seat is human: bot-only husks (bot- seats) are not gameplay.
+ */
+export async function countGamesPlayed() {
+  const pool = persistencePool();
+  if (!pool) return 0;
+  const result = await pool.query<{ count: number }>(
+    `SELECT count(*)::int AS count FROM match_records m
+     WHERE EXISTS (SELECT 1 FROM jsonb_array_elements_text(m.blue_player_ids) AS pid WHERE pid NOT LIKE 'bot-%')
+        OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(m.red_player_ids) AS pid WHERE pid NOT LIKE 'bot-%')`,
+  );
   return Number(result.rows[0]?.count ?? 0);
 }
 

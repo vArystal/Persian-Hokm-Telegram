@@ -26,6 +26,7 @@ import {
   saveRoom,
   saveSession,
   touchSession,
+  touchPlayerLastSeen,
   listReports,
   listAudit,
   findReport,
@@ -919,6 +920,7 @@ export async function openSession(
   extras?: { nameGenerated?: boolean; suggestedName?: string | null },
 ) {
   const { token, payload } = createSessionToken(player.id, isGuest, player.sessionVersion ?? 0);
+  await touchPlayerLastSeen(player.id);
   await saveSession({
     id: payload.jti,
     playerId: player.id,

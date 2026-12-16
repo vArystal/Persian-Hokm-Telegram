@@ -522,6 +522,24 @@ export async function saveSession(session: SessionSnapshot) {
   }
 }
 
+/**
+ * Stamp player_profiles.last_seen. The real-player metric depends on this
+ * column (active accounts), and before this helper nothing ever wrote it, so
+ * the roadmap progress bar always read 0. Called on session open and from a
+ * throttled hook in requireAuth — never per-request, to keep write load flat.
+ */
+export async function touchPlayerLastSeen(playerId: string) {
+  if (!database) return;
+  try {
+    await database.db
+      .update(database.playerProfiles)
+      .set({ lastSeen: new Date() })
+      .where(eq(database.playerProfiles.id, playerId));
+  } catch (error) {
+    logger.warn({ err: error, playerId }, "last_seen touch failed");
+  }
+}
+
 export async function touchSession(sessionId: string) {
   if (!database) return;
   try {

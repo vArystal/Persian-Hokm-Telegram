@@ -451,7 +451,7 @@ import {
 import { logger } from "../lib/logger";
 import { resolveQuickPhrase } from "../lib/quickphrases";
 import { emitEvent } from "../lib/activity-events";
-import { getPriorityNews, listNews, countRealPlayers, listEventsSince } from "../lib/news";
+import { getPriorityNews, listNews, countRealPlayers, countGamesPlayed, listEventsSince } from "../lib/news";
 import { matchesOwnerDisplayName, protectOwnerProfile } from "../lib/owner-protection";
 import { checkChannelMembership, invalidateMembership } from "../lib/channel-membership";
 
@@ -483,7 +483,12 @@ router.get("/news", requireAuth, async (_req, res) => {
 });
 
 router.get("/roadmap/progress", requireAuth, async (_req, res) => {
-  res.json({ realPlayers: await countRealPlayers(), target: 10 });
+  res.json({
+    realPlayers: await countRealPlayers(),
+    target: 10,
+    gamesPlayed: await countGamesPlayed(),
+    gamesTarget: 5,
+  });
 });
 
 router.get("/priority-news", requireAuth, async (_req, res) => {
