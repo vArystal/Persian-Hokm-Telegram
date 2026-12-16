@@ -145,6 +145,13 @@
       "when": 1797400500000,
       "tag": "0019_card_deck",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797400600000,
+      "tag": "0020_owner_comp_deck",
+      "breakpoints": true
     }
   ]
 }
