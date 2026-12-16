@@ -138,6 +138,13 @@
       "when": 1797400000000,
       "tag": "0018_player_public_id",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797400500000,
+      "tag": "0019_card_deck",
+      "breakpoints": true
     }
   ]
 }

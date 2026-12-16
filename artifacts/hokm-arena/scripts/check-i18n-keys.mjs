@@ -121,8 +121,11 @@ const enKeys = extractObjectKeys(i18nTsx, 'const EN: Record<string, string> = {'
 //  - welcome.tsx profanity mirror + ي/ك normalization chars — moderation data
 const WIRE_ALLOWLIST = new Set([
   'دل', 'خشت', 'پیک', 'گشنیز',
+  // Card art mapping: the server's Persian rank words (matches.ts RANKS) are
+  // wire data used to pick an image file, never rendered as UI copy.
+  'سرباز', 'بی‌بی', 'شاه', 'آس',
   'در انتظار', 'در حال بازی', 'در جریان', 'پایان بازی', 'پایان دست', 'آماده\u200cی شروع', 'در مزایده', 'بسته',
-  'پشت کارت', 'میز', 'قاب آواتار', 'حباب گفتگو', 'جشن کوت', 'لوازم میز', 'بسته\u200cی جمله\u200cها', 'بنر پروفایل',
+  'پشت کارت', 'دستهٔ ورق', 'میز', 'قاب آواتار', 'حباب گفتگو', 'جشن کوت', 'لوازم میز', 'بسته\u200cی جمله\u200cها', 'بنر پروفایل',
   'کیر', 'کص', 'کس', 'جنده', 'حرومزاده', 'عوضی', 'هرزه', 'پیس', 'ننه\u200cتو',
   'ي', 'ك',
   // OPT-7 (UX-004): wire-format parsing of server achievement

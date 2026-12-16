@@ -36,6 +36,7 @@ import {
 import { readStoredToken, useAuth, sseTicketUrl } from '@/auth';
 import { useT } from '@/i18n';
 import { SUIT_SYMBOLS, useAccessibilitySettings } from '@/settings';
+import { CardFace, deckFaceSrc } from '@/components/CardFace';
 import { errorText, formatNumber } from '../lib/format';
 import { apiBaseUrl, TABLE_PROP_NAMES } from '../constants';
 import { AnimatedNumber } from '../components/AnimatedNumber';
@@ -69,6 +70,7 @@ type SeatView = {
   position: 'bottom' | 'right' | 'top' | 'left';
   isMe: boolean;
   equippedCardBack: string | null;
+  equippedCardDeck: string | null;
   isBot: boolean;
   disconnectedAt: string | null;
 };
@@ -188,10 +190,16 @@ export function Table() {
         position: positions[index] ?? 'top',
         isMe: playerSeat.playerId === myId,
         equippedCardBack: playerSeat.equippedCardBack ?? null,
+        equippedCardDeck: playerSeat.equippedCardDeck ?? null,
         isBot: playerSeat.isBot === true,
         disconnectedAt: playerSeat.disconnectedAt ?? null,
       }));
   })();
+
+  // Card-deck cosmetic: every face on this screen is drawn with the deck its
+  // owner equipped, so your own hand and the cards you play use your skin.
+  const deckOf = (playerId: string | undefined | null) => (playerId ? seats.find((seat) => seat.id === playerId)?.equippedCardDeck ?? null : null);
+  const myDeck = deckOf(myId);
 
   const [clockNow, setClockNow] = useState(Date.now());
   useEffect(() => {
@@ -399,8 +407,8 @@ export function Table() {
           const offsets: Record<number, string> = { 0: 'translate-y-16', 1: '-translate-x-20', 2: '-translate-y-14', 3: 'translate-x-20' };
           return (
             <div key={`${played.playerId}-${played.card.id}`} className={`flex flex-col items-center gap-1 ${offsets[rel < 0 ? 2 : rel] ?? ''}`}>
-              <div className={`trick-card-pop flex h-14 w-10 items-center justify-center rounded-lg border bg-[#fbf7ed] text-[10px] font-extrabold shadow-lg ${played.card.color === 'red' ? 'text-[hsl(var(--suit-red))]' : 'text-[hsl(var(--suit-black))]'}`}>
-                {played.card.rank}<span className="mx-0.5 inline-flex items-center text-[9px]">{access.colorblind && <SuitBadge suit={played.card.suit} className="mr-0.5 scale-[.7]" />}{played.card.suit}</span>
+              <div className={`trick-card-pop relative flex h-14 w-10 items-center justify-center rounded-lg border bg-[#fbf7ed] text-[10px] font-extrabold shadow-lg ${played.card.color === 'red' ? 'text-[hsl(var(--suit-red))]' : 'text-[hsl(var(--suit-black))]'}`}>
+                <CardFace rank={played.card.rank} suit={played.card.suit} color={played.card.color} deck={deckOf(played.playerId)} testid={`trick-card-face-${played.card.id}`} indexClassName="text-[9px]" colorblindBadge={access.colorblind ? <SuitBadge suit={played.card.suit} className="mr-0.5 scale-[.7]" /> : null} />
               </div>
               <span className="max-w-12 truncate text-[8px] text-[hsl(var(--sidebar-foreground)/.6)]">{seat?.playerId === myId ? t('common.you') : played.playerName}</span>
             </div>
@@ -544,14 +552,14 @@ export function Table() {
           <AnimatePresence>
             {flyingCard && !prefersReducedMotion && (
               <motion.div key={`fly-${flyingCard.id}`} className="pointer-events-none absolute bottom-28 left-1/2 z-20" initial={{ x: '-50%', y: 0, scale: 1, opacity: 1 }} animate={{ x: '-50%', y: -190, scale: 0.72, opacity: 0.85 }} exit={{ opacity: 0 }} transition={{ duration: 0.4, ease: 'easeOut' }} onAnimationComplete={() => setFlyingCard(null)}>
-                <div className={`flex h-[116px] w-[48px] flex-col items-center justify-between rounded-xl border-2 border-[hsl(var(--sidebar)/.18)] bg-[#fbf7ed] p-1.5 text-[hsl(var(--suit-black))] shadow-2xl ${flyingCard.color === 'red' ? 'text-[hsl(var(--suit-red))]' : ''}`}><span className="self-start text-[10px] font-extrabold">{flyingCard.rank}</span><span className="flex flex-col items-center gap-0.5">{access.colorblind && <SuitBadge suit={flyingCard.suit} />}<span className="font-display text-base">{flyingCard.suit}</span></span><span className="self-end rotate-180 text-[9px] font-extrabold">{flyingCard.rank}</span></div>
+                <div className={`relative flex h-[67px] w-[48px] flex-col items-center justify-between rounded-xl border-2 border-[hsl(var(--sidebar)/.18)] bg-[#fbf7ed] p-1.5 text-[hsl(var(--suit-black))] shadow-2xl ${flyingCard.color === 'red' ? 'text-[hsl(var(--suit-red))]' : ''}`}><CardFace rank={flyingCard.rank} suit={flyingCard.suit} color={flyingCard.color} deck={myDeck} indexClassName="text-[10px]" colorblindBadge={access.colorblind ? <SuitBadge suit={flyingCard.suit} /> : null} /></div>
               </motion.div>
             )}
           </AnimatePresence>
           {sweep && (
             <div className="pointer-events-none absolute bottom-20 left-1/2 z-20 -translate-x-1/2">
               {sweep.cards.map((sweepCard, sweepIndex) => (
-                <motion.span key={sweepCard.id} className="absolute flex h-14 w-10 items-center justify-center rounded-lg border bg-[#fbf7ed] text-[10px] font-extrabold text-[hsl(var(--suit-black))] shadow-lg" style={{ right: `${sweepIndex * 14}px` }} initial={{ x: 0, y: 0, opacity: 0.95, rotate: 0 }} animate={{ x: sweep.team === 'blue' ? -300 : 300, y: -70, opacity: 0, rotate: sweep.team === 'blue' ? -35 : 35 }} transition={{ duration: 0.6, ease: [0.4, 0, 1, 1], delay: sweepIndex * 0.02 }} onAnimationComplete={sweepIndex === sweep.cards.length - 1 ? () => setSweep(null) : undefined}>{sweepCard.rank}</motion.span>
+                <motion.span key={sweepCard.id} className="absolute flex h-14 w-10 items-center justify-center rounded-lg border bg-[#fbf7ed] text-[10px] font-extrabold text-[hsl(var(--suit-black))] shadow-lg" style={{ right: `${sweepIndex * 14}px` }} initial={{ x: 0, y: 0, opacity: 0.95, rotate: 0 }} animate={{ x: sweep.team === 'blue' ? -300 : 300, y: -70, opacity: 0, rotate: sweep.team === 'blue' ? -35 : 35 }} transition={{ duration: 0.6, ease: [0.4, 0, 1, 1], delay: sweepIndex * 0.02 }} onAnimationComplete={sweepIndex === sweep.cards.length - 1 ? () => setSweep(null) : undefined}>{deckFaceSrc(myDeck, sweepCard.suit, sweepCard.rank) ? <img src={deckFaceSrc(myDeck, sweepCard.suit, sweepCard.rank)!} alt="" className="h-full w-full object-contain" /> : sweepCard.rank}</motion.span>
               ))}
             </div>
           )}
@@ -579,8 +587,8 @@ export function Table() {
                   const arcY = -Math.abs(index - mid) * 2.5 + (myMove ? (legal ? -10 : 6) : 0);
                   const arcRot = (index - mid) * 2.4;
                   return (
-                  <button key={card.id} data-testid={`button-card-${index}`} disabled={finished || !isMyTurn || playCard.isPending || !!table?.awaitingTrump} onClick={() => { sfx.play('card'); setSelected(card.id); }} style={{ animationDelay: `${index * 45}ms`, '--arc-y': `${arcY}px`, '--arc-r': `${arcRot}deg`, marginInlineStart: index === 0 ? undefined : '-10px' } as any} className={`card-deal playing-card flex h-[116px] min-w-[48px] w-[48px] flex-col items-center justify-between rounded-xl border-2 border-[hsl(var(--sidebar)/.18)] bg-[#fbf7ed] p-1.5 text-[hsl(var(--suit-black))] sm:h-[142px] sm:min-w-[68px] sm:w-[68px] sm:p-2 ${card.color === 'red' ? 'text-[hsl(var(--suit-red))]' : ''} ${selected === card.id ? 'selected' : ''} ${myMove && !legal ? 'opacity-60 grayscale-[.3]' : ''} disabled:cursor-not-allowed disabled:opacity-55`}>
-                    <span className="self-start text-[10px] font-extrabold sm:text-sm">{card.rank}</span><span className="flex flex-col items-center gap-0.5">{access.colorblind && <SuitBadge suit={card.suit} />}<span className="font-display text-base sm:text-xl">{card.suit}</span></span><span className="self-end rotate-180 text-[9px] font-extrabold">{card.rank}</span>
+                  <button key={card.id} data-testid={`button-card-${index}`} disabled={finished || !isMyTurn || playCard.isPending || !!table?.awaitingTrump} onClick={() => { sfx.play('card'); setSelected(card.id); }} style={{ animationDelay: `${index * 45}ms`, '--arc-y': `${arcY}px`, '--arc-r': `${arcRot}deg`, marginInlineStart: index === 0 ? undefined : '-10px' } as any} className={`card-deal playing-card relative flex h-[67px] min-w-[48px] w-[48px] flex-col items-center justify-between rounded-xl border-2 border-[hsl(var(--sidebar)/.18)] bg-[#fbf7ed] p-1.5 text-[hsl(var(--suit-black))] sm:h-[95px] sm:min-w-[68px] sm:w-[68px] sm:p-2 ${card.color === 'red' ? 'text-[hsl(var(--suit-red))]' : ''} ${selected === card.id ? 'selected' : ''} ${myMove && !legal ? 'opacity-60 grayscale-[.3]' : ''} disabled:cursor-not-allowed disabled:opacity-55`}>
+                    <CardFace rank={card.rank} suit={card.suit} color={card.color} deck={myDeck} testid={`card-face-${index}`} colorblindBadge={access.colorblind ? <SuitBadge suit={card.suit} /> : null} />
                   </button>
                   );
                 })}

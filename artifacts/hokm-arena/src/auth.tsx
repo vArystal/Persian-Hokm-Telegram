@@ -23,6 +23,7 @@ export type SessionPlayer = {
   koots: number;
   streak: number;
   equippedCardBack?: string | null;
+  equippedCardDeck?: string | null;
   equippedTable?: string | null;
   equippedFrame?: string | null;
   equippedChatBubble?: string | null;
