@@ -3,6 +3,10 @@
     {
       "source": "/api/:path*",
       "destination": "https://persian-hokm-telegram.onrender.com/api/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ]
 }
