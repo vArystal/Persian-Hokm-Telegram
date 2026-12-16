@@ -29,7 +29,7 @@ export type SessionPlayer = {
   equippedKootEffect?: string | null;
 };
 
-export type NameOutcome = { ok: true } | { ok: false; error: string };
+export type NameOutcome = { ok: true } | { ok: false; error: string; errorEn?: string };
 
 type AuthContextValue = {
   player: SessionPlayer | null;
@@ -206,8 +206,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         adoptSession(result.token, result.player as SessionPlayer);
         return { ok: true };
       } catch (error: unknown) {
-        const message = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
-        return { ok: false, error: message ?? 'auth.login_failed' };
+        const payload = (error as { response?: { data?: { error?: string; errorEn?: string } } })?.response?.data;
+        return { ok: false, error: payload?.error ?? 'auth.login_failed', errorEn: payload?.errorEn };
       }
     },
     [adoptSession, guestAuth],
@@ -222,8 +222,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setNeedsNameChoice(false);
         return { ok: true };
       } catch (error: unknown) {
-        const message = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
-        return { ok: false, error: message ?? 'auth.register_failed' };
+        const payload = (error as { response?: { data?: { error?: string; errorEn?: string } } })?.response?.data;
+        return { ok: false, error: payload?.error ?? 'auth.register_failed', errorEn: payload?.errorEn };
       }
     },
     [updateProfile],

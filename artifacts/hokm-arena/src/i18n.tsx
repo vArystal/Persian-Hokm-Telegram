@@ -406,9 +406,9 @@ const EN: Record<string, string> = {
   'name.choose_other': 'I want another name',
   'name.browser_question': 'What should we call you in the game?',
   'name.continue': 'Continue',
-  'name.client_short': 'The name needs at least 2 characters.',
+  'name.client_short': 'The name needs at least 4 characters.',
   'name.client_long': 'The name can be at most 24 characters.',
-  'name.client_chars': 'Persian or English letters, numbers, spaces, and ZWNJ are allowed — no symbols.',
+  'name.client_chars': 'Only Persian or English letters, numbers, spaces, ZWNJ and hyphens are allowed — no dots or symbols.',
   'name.client_profane': 'That name is not right for the game; please choose another.',
   'name.client_fallback_error': 'Could not save the name; try again.',
   'name.telegram_failed': 'Telegram sign-in did not succeed; for now enter as a guest with your chosen name.',
@@ -897,9 +897,9 @@ const FA_EXTRA: Record<string, string> = {
   'name.choose_other': 'نام دیگری می‌خواهم',
   'name.browser_question': 'در بازی چه نامی برایت بگذاریم؟',
   'name.continue': 'ادامه',
-  'name.client_short': 'نام باید دست‌کم ۲ حرف داشته باشد.',
+  'name.client_short': 'نام باید دست‌کم ۴ حرف داشته باشد.',
   'name.client_long': 'نام حداکثر می‌تواند ۲۴ حرف باشد.',
-  'name.client_chars': 'فقط حروف فارسی یا انگلیسی، عدد، فاصله و نیم‌فاصله مجاز است؛ نماد نه.',
+  'name.client_chars': 'فقط حروف فارسی یا انگلیسی، عدد، فاصله، نیم‌فاصله و خط تیره مجاز است؛ نقطه و نماد نه.',
   'name.client_profane': 'این نام مناسب بازی نیست؛ لطفاً نام دیگری انتخاب کن.',
   'name.client_fallback_error': 'ثبت نام ممکن نشد؛ دوباره امتحان کن.',
   'name.telegram_failed': 'ورود تلگرام ممکن نشد؛ فعلاً با نام دلخواهت به‌عنوان مهمان وارد شو.',
@@ -1200,6 +1200,17 @@ export function useT() {
       }
     }
     return text;
+  };
+}
+
+/**
+ * Both catalogs for one key. Used where a warning must be legible in Persian
+ * AND English at the same time (name validation), regardless of UI locale.
+ */
+export function translateBoth(key: string): { fa: string; en: string } {
+  return {
+    fa: DICTS.fa[key] ?? key,
+    en: DICTS.en[key] ?? key,
   };
 }
 

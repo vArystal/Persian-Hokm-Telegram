@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 import { useAuth, type NameOutcome } from '@/auth';
 import { AccountLinkPanel, AccountRecoveryInline } from '@/account-security';
-import { useT } from '@/i18n';
+import { translateBoth, useT } from '@/i18n';
 
 // ---------------------------------------------------------------------------
 // Client-side name validation — mirrors the server rules exactly
@@ -39,56 +39,20 @@ import { useT } from '@/i18n';
 
 const NAME_RE = /^[\p{L}\p{M}\p{N}](?:[\p{L}\p{M}\p{N}\u200c '’\-]{0,22}[\p{L}\p{M}\p{N}])?$/u;
 
-// Mirror of the server SEVERE list (lib/moderation.ts). Keep in sync —
-// including the REM-009 word-boundary semantics below: a term matches only
-// as a whole word (bounded by whitespace, punctuation, or string edges), so
-// a banned substring inside a longer legitimate word (e.g. "کس" in "شکست")
-// is NOT rejected, while standalone/punctuation-bounded/variant spellings are.
-const SEVERE_CLIENT = [
-  'کیر',
-  'کص',
-  'کس',
-  'جنده',
-  'حرومزاده',
-  'عوضی',
-  'هرزه',
-  'پیس',
-  'ننه‌تو',
-  'fuck',
-  'shit',
-  'cunt',
-  'bitch',
-  'asshole',
-  'retard',
-];
+// Banned-name scan lives in @/lib/name-filter (mirror of the server).
+import { canonicalizeName, isNameProfane } from '@/lib/name-filter';
 
-const normalizeClient = (text: string) =>
-  text
-    .toLowerCase()
-    .replace(/ي/g, 'ی')
-    .replace(/ك/g, 'ک')
-    .replace(/[\u200c\u200f\u200e]/g, '');
+export const canonicalizeNameClient = canonicalizeName;
+export const isNameProfaneClient = isNameProfane;
 
-// REM-009 mirror of the server's whole-word matcher (see lib/moderation.ts):
-// a preceding/following letter, mark, digit, or ZWNJ blocks the match.
-const WORD_CHARS = '\\p{L}\\p{M}\\p{N}\\u200c';
-const escapeRe = (term: string) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const CLIENT_SEVERE_REGEXES = SEVERE_CLIENT.map((word) => {
-  const normalized = normalizeClient(word);
-  return new RegExp(`(?<![${WORD_CHARS}])${escapeRe(normalized)}(?![${WORD_CHARS}])`, 'u');
-});
+export type NameWarning = { fa: string; en: string };
 
-export function validateNameClient(raw: string, t: (key: string) => string): { ok: true } | { ok: false; error: string } {
+export function validateNameClient(raw: string): { ok: true } | { ok: false; error: NameWarning } {
   const name = raw.trim().replace(/\s+/g, ' ');
-  if (name.length < 2) return { ok: false, error: t('name.client_short') };
-  if (name.length > 24) return { ok: false, error: t('name.client_long') };
-  if (!NAME_RE.test(name)) return { ok: false, error: t('name.client_chars') };
-  const normalized = normalizeClient(name);
-  for (const severeRegex of CLIENT_SEVERE_REGEXES) {
-    if (severeRegex.test(normalized)) {
-      return { ok: false, error: t('name.client_profane') };
-    }
-  }
+  if (name.length < 4) return { ok: false, error: translateBoth('name.client_short') };
+  if (name.length > 24) return { ok: false, error: translateBoth('name.client_long') };
+  if (!NAME_RE.test(name)) return { ok: false, error: translateBoth('name.client_chars') };
+  if (isNameProfaneClient(name)) return { ok: false, error: translateBoth('name.client_profane') };
   return { ok: true };
 }
 
@@ -205,7 +169,7 @@ function NameField({
 }) {
   const t = useT();
   const [name, setName] = useState(initial);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<NameWarning | null>(null);
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -215,7 +179,7 @@ function NameField({
 
   const submit = async (event?: React.FormEvent) => {
     event?.preventDefault();
-    const client = validateNameClient(name, t);
+    const client = validateNameClient(name);
     if (!client.ok) {
       setError(client.error);
       return;
@@ -224,7 +188,7 @@ function NameField({
     setError(null);
     const result = await onSubmit(name);
     setBusy(false);
-    if (!result.ok) setError(result.error);
+    if (!result.ok) setError({ fa: result.error, en: result.errorEn ?? '' });
   };
 
   return (
@@ -243,14 +207,15 @@ function NameField({
         className={`w-full rounded-2xl border bg-[hsl(350_40%_14%/.7)] px-5 py-4 text-center text-lg font-bold text-[hsl(42_45%_93%)] outline-none backdrop-blur transition-colors focus:border-[hsl(42_82%_58%/.6)] ${error ? 'border-[hsl(353_75%_66%/.6)]' : 'border-[hsl(349_28%_26%)]'}`}
       />
       {error && (
-        <p data-testid="text-name-error" className="text-xs font-bold leading-6 text-[hsl(353_75%_66%)]">
-          {t(error)}
-        </p>
+        <div data-testid="text-name-error" className="space-y-1 text-xs font-bold leading-6 text-[hsl(353_75%_66%)]">
+          <p dir="rtl">{error.fa}</p>
+          {error.en && <p dir="ltr" className="opacity-90">{error.en}</p>}
+        </div>
       )}
       <button
         data-testid="button-submit-name"
         type="submit"
-        disabled={busy || pending || name.trim().length < 2}
+        disabled={busy || pending || name.trim().length < 4}
         className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[hsl(42_82%_58%)] px-6 py-4 text-sm font-extrabold text-[hsl(350_55%_12%)] shadow-[0_14px_40px_-10px_hsl(42_82%_58%/.6)] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-45"
       >
         {busy || pending ? <Loader2 size={16} className="animate-spin" /> : null}

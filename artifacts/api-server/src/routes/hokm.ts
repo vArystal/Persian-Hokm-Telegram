@@ -534,7 +534,7 @@ router.post("/auth/guest", async (req, res) => {
     player = await playerStore.createGuest(input.displayName);
   } catch (error) {
     if (error instanceof InvalidNameError) {
-      res.status(400).json({ error: error.validation.message, reason: error.validation.reason });
+      res.status(400).json({ error: error.validation.message, errorEn: error.validation.messageEn, reason: error.validation.reason });
       return;
     }
     throw error;
@@ -597,7 +597,7 @@ router.patch(
     if (body.name !== undefined) {
       const validation = validateGameName(body.name);
       if (!validation.ok) {
-        res.status(400).json({ error: validation.message, reason: validation.reason });
+        res.status(400).json({ error: validation.message, errorEn: validation.messageEn, reason: validation.reason });
         return;
       }
       const enteredName = body.name.trim().replace(/\s+/g, " ");
