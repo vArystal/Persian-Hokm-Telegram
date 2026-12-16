@@ -39,6 +39,8 @@ export const playerProfiles = pgTable("player_profiles", {
   /** Bumped on logout/ban/recovery; tokens with a stale ver are rejected (finding #6). */
   sessionVersion: integer("session_version").notNull().default(0),
   equippedCardBack: text("equipped_card_back"),
+  /** Card FACE deck cosmetic (the 52-card art), separate from the card back. */
+  equippedCardDeck: text("equipped_card_deck"),
   equippedTable: text("equipped_table"),
   equippedFrame: text("equipped_frame"),
   equippedChatBubble: text("equipped_chat_bubble"),

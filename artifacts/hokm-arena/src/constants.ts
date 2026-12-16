@@ -17,9 +17,10 @@ export const LADDER_PERIODS = [
 ] as const;
 export type LadderPeriodKey = (typeof LADDER_PERIODS)[number]['key'];
 
-export const EQUIPPABLE_CATEGORIES = ['پشت کارت', 'میز', 'قاب آواتار', 'حباب گفتگو', 'جشن کوت', 'لوازم میز', 'بسته‌ی جمله‌ها', 'بنر پروفایل'];
-export const EQUIP_SLOT_BY_CATEGORY: Record<string, 'cardBack' | 'table' | 'frame' | 'chatBubble' | 'kootEffect' | 'tableProp' | 'phrasePack' | 'banner'> = {
+export const EQUIPPABLE_CATEGORIES = ['پشت کارت', 'دستهٔ ورق', 'میز', 'قاب آواتار', 'حباب گفتگو', 'جشن کوت', 'لوازم میز', 'بسته‌ی جمله‌ها', 'بنر پروفایل'];
+export const EQUIP_SLOT_BY_CATEGORY: Record<string, 'cardBack' | 'cardDeck' | 'table' | 'frame' | 'chatBubble' | 'kootEffect' | 'tableProp' | 'phrasePack' | 'banner'> = {
   'پشت کارت': 'cardBack',
+  'دستهٔ ورق': 'cardDeck',
   'میز': 'table',
   'قاب آواتار': 'frame',
   'حباب گفتگو': 'chatBubble',

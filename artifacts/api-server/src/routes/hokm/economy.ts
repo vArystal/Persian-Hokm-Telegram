@@ -305,11 +305,12 @@ router.post(
     }
     player[slot] = item.id;
     await saveProfile(player);
-    if (slot === "equippedCardBack") {
+    if (slot === "equippedCardBack" || slot === "equippedCardDeck") {
       for (const match of allMatches()) {
         const seat = match.players.find((member) => member.playerId === player.id);
         if (!seat) continue;
-        seat.equippedCardBack = item.id;
+        if (slot === "equippedCardBack") seat.equippedCardBack = item.id;
+        else seat.equippedCardDeck = item.id;
         await saveMatch(match);
         broadcastMatch(match);
       }
@@ -327,6 +328,7 @@ router.get("/profile/inventory", requireAuth, async (req, res) => {
       items: shopItems.map((item) => ({ ...item, owned: owned.has(item.id) })),
       equipped: {
         cardBack: player.equippedCardBack ?? null,
+        cardDeck: player.equippedCardDeck ?? null,
         table: player.equippedTable ?? null,
         frame: player.equippedFrame ?? null,
         chatBubble: player.equippedChatBubble ?? null,

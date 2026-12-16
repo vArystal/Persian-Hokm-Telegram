@@ -901,6 +901,7 @@ export async function profileResponse(player: Player) {
     koots: player.koots,
     streak: player.streak,
     equippedCardBack: player.equippedCardBack ?? null,
+    equippedCardDeck: player.equippedCardDeck ?? null,
     equippedTable: player.equippedTable ?? null,
     equippedFrame: player.equippedFrame ?? null,
     equippedChatBubble: player.equippedChatBubble ?? null,
@@ -1596,8 +1597,9 @@ export const purchaseInFlight = new Set<string>();
 // --- Equipped cosmetics ------------------------------------------------------
 
 /** Shop categories that map onto a profile equip slot. */
-export const EQUIP_SLOTS: Record<string, "equippedCardBack" | "equippedTable" | "equippedFrame" | "equippedChatBubble" | "equippedKootEffect" | "equippedTableProp" | "equippedPhrasePack" | "equippedBanner"> = {
+export const EQUIP_SLOTS: Record<string, "equippedCardBack" | "equippedCardDeck" | "equippedTable" | "equippedFrame" | "equippedChatBubble" | "equippedKootEffect" | "equippedTableProp" | "equippedPhrasePack" | "equippedBanner"> = {
   "پشت کارت": "equippedCardBack",
+  "دستهٔ ورق": "equippedCardDeck",
   "میز": "equippedTable",
   "قاب آواتار": "equippedFrame",
   "حباب گفتگو": "equippedChatBubble",

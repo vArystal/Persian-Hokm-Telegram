@@ -27,6 +27,11 @@ export interface TablePlayer {
      */
   equippedCardBack?: string | null;
   /**
+     * Card face deck this player has equipped (null = default text faces)
+     * @nullable
+     */
+  equippedCardDeck?: string | null;
+  /**
      * Phase 26 — table prop decoration this player has equipped (null = none)
      * @nullable
      */

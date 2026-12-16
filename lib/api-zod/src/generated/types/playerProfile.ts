@@ -40,6 +40,11 @@ export interface PlayerProfile {
      */
   equippedCardBack?: string | null;
   /**
+     * Equipped 52-card face deck cosmetic id (null = the default text faces)
+     * @nullable
+     */
+  equippedCardDeck?: string | null;
+  /**
      * Equipped table felt cosmetic id (null = default skin)
      * @nullable
      */

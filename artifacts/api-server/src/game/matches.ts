@@ -59,6 +59,7 @@ export type MatchPlayer = {
   disconnectedAt?: string | null;
   /** Cosmetic card back this player has equipped (null = default). */
   equippedCardBack?: string | null;
+  equippedCardDeck?: string | null;
   /** Phase 26: table prop decoration this player has equipped (null = none). */
   equippedTableProp?: string | null;
   /** Phase 26: quick-phrase pack this player has equipped (null = no picker). */
@@ -217,6 +218,7 @@ export function createMatch(input: {
     displayName: string;
     seat: number;
     equippedCardBack?: string | null;
+  equippedCardDeck?: string | null;
     equippedTableProp?: string | null;
     equippedPhrasePack?: string | null;
     isBot?: boolean;
@@ -240,6 +242,7 @@ export function createMatch(input: {
     handStartPlayerId: member.playerId,
     disconnectedAt: null,
     equippedCardBack: member.equippedCardBack ?? null,
+    equippedCardDeck: member.equippedCardDeck ?? null,
     equippedTableProp: member.equippedTableProp ?? null,
     equippedPhrasePack: member.equippedPhrasePack ?? null,
   }));
@@ -491,6 +494,7 @@ export async function rematch(match: MatchState): Promise<MatchState> {
     displayName: player.name,
     seat: player.seat,
     equippedCardBack: player.equippedCardBack ?? null,
+    equippedCardDeck: player.equippedCardDeck ?? null,
     equippedTableProp: player.equippedTableProp ?? null,
     equippedPhrasePack: player.equippedPhrasePack ?? null,
   }));

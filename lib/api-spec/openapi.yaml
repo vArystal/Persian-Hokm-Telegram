@@ -2379,6 +2379,9 @@ components:
         equippedCardBack:
           type: [string, "null"]
           description: Equipped card back cosmetic id (null = default skin)
+        equippedCardDeck:
+          type: [string, "null"]
+          description: Equipped 52-card face deck cosmetic id (null = the default text faces)
         equippedTable:
           type: [string, "null"]
           description: Equipped table felt cosmetic id (null = default skin)
@@ -2754,6 +2757,9 @@ components:
         equippedCardBack:
           type: [string, "null"]
           description: Cosmetic card back this player has equipped (null = default)
+        equippedCardDeck:
+          type: [string, "null"]
+          description: Card face deck this player has equipped (null = default text faces)
         equippedTableProp:
           type: [string, "null"]
           description: Phase 26 — table prop decoration this player has equipped (null = none)
@@ -3579,9 +3585,11 @@ components:
             $ref: "#/components/schemas/ShopItem"
         equipped:
           type: object
-          required: [cardBack, table, frame, chatBubble, kootEffect, tableProp, phrasePack, banner]
+          required: [cardBack, cardDeck, table, frame, chatBubble, kootEffect, tableProp, phrasePack, banner]
           properties:
             cardBack:
+              type: [string, "null"]
+            cardDeck:
               type: [string, "null"]
             table:
               type: [string, "null"]

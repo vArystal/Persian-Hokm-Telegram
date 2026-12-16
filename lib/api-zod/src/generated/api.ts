@@ -40,6 +40,7 @@ export const AuthenticateTelegramResponse = zod.object({
   "isAdmin": zod.boolean().optional().describe('True when the caller is an admin (ADMIN_IDS)'),
   "vipUntil": zod.string().nullish().describe('VIP subscription expiry (ISO instant; null = never subscribed)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
+  "equippedCardDeck": zod.string().nullish().describe('Equipped 52-card face deck cosmetic id (null = the default text faces)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
   "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)'),
@@ -90,6 +91,7 @@ export const AuthenticateGuestResponse = zod.object({
   "isAdmin": zod.boolean().optional().describe('True when the caller is an admin (ADMIN_IDS)'),
   "vipUntil": zod.string().nullish().describe('VIP subscription expiry (ISO instant; null = never subscribed)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
+  "equippedCardDeck": zod.string().nullish().describe('Equipped 52-card face deck cosmetic id (null = the default text faces)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
   "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)'),
@@ -130,6 +132,7 @@ export const GetMySessionResponse = zod.object({
   "isAdmin": zod.boolean().optional().describe('True when the caller is an admin (ADMIN_IDS)'),
   "vipUntil": zod.string().nullish().describe('VIP subscription expiry (ISO instant; null = never subscribed)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
+  "equippedCardDeck": zod.string().nullish().describe('Equipped 52-card face deck cosmetic id (null = the default text faces)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
   "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)'),
@@ -252,6 +255,7 @@ export const SendTableChatResponse = zod.object({
   "disconnectedAt": zod.string().nullable().describe('Since when this seat\'s human is offline inside the grace window'),
   "cardCount": zod.number().int(),
   "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)'),
+  "equippedCardDeck": zod.string().nullish().describe('Card face deck this player has equipped (null = default text faces)'),
   "equippedTableProp": zod.string().nullish().describe('Phase 26 — table prop decoration this player has equipped (null = none)'),
   "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — quick-phrase pack this player has equipped (null = no picker)')
 })),
@@ -399,6 +403,7 @@ export const EquipItemResponse = zod.object({
   "isAdmin": zod.boolean().optional().describe('True when the caller is an admin (ADMIN_IDS)'),
   "vipUntil": zod.string().nullish().describe('VIP subscription expiry (ISO instant; null = never subscribed)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
+  "equippedCardDeck": zod.string().nullish().describe('Equipped 52-card face deck cosmetic id (null = the default text faces)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
   "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)'),
@@ -438,6 +443,7 @@ export const GetMyInventoryResponse = zod.object({
 })),
   "equipped": zod.object({
   "cardBack": zod.string().nullable(),
+  "cardDeck": zod.string().nullable(),
   "table": zod.string().nullable(),
   "frame": zod.string().nullable(),
   "chatBubble": zod.string().nullable(),
@@ -1311,6 +1317,7 @@ export const ChooseTrumpResponse = zod.object({
   "disconnectedAt": zod.string().nullable().describe('Since when this seat\'s human is offline inside the grace window'),
   "cardCount": zod.number().int(),
   "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)'),
+  "equippedCardDeck": zod.string().nullish().describe('Card face deck this player has equipped (null = default text faces)'),
   "equippedTableProp": zod.string().nullish().describe('Phase 26 — table prop decoration this player has equipped (null = none)'),
   "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — quick-phrase pack this player has equipped (null = no picker)')
 })),
@@ -1423,6 +1430,7 @@ export const PlaceBidResponse = zod.object({
   "disconnectedAt": zod.string().nullable().describe('Since when this seat\'s human is offline inside the grace window'),
   "cardCount": zod.number().int(),
   "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)'),
+  "equippedCardDeck": zod.string().nullish().describe('Card face deck this player has equipped (null = default text faces)'),
   "equippedTableProp": zod.string().nullish().describe('Phase 26 — table prop decoration this player has equipped (null = none)'),
   "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — quick-phrase pack this player has equipped (null = no picker)')
 })),
@@ -1492,6 +1500,7 @@ export const GetMyProfileResponse = zod.object({
   "isAdmin": zod.boolean().optional().describe('True when the caller is an admin (ADMIN_IDS)'),
   "vipUntil": zod.string().nullish().describe('VIP subscription expiry (ISO instant; null = never subscribed)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
+  "equippedCardDeck": zod.string().nullish().describe('Equipped 52-card face deck cosmetic id (null = the default text faces)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
   "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)'),
@@ -1538,6 +1547,7 @@ export const UpdateMyProfileResponse = zod.object({
   "isAdmin": zod.boolean().optional().describe('True when the caller is an admin (ADMIN_IDS)'),
   "vipUntil": zod.string().nullish().describe('VIP subscription expiry (ISO instant; null = never subscribed)'),
   "equippedCardBack": zod.string().nullish().describe('Equipped card back cosmetic id (null = default skin)'),
+  "equippedCardDeck": zod.string().nullish().describe('Equipped 52-card face deck cosmetic id (null = the default text faces)'),
   "equippedTable": zod.string().nullish().describe('Equipped table felt cosmetic id (null = default skin)'),
   "equippedFrame": zod.string().nullish().describe('Equipped avatar frame cosmetic id (null = default skin)'),
   "equippedChatBubble": zod.string().nullish().describe('Equipped chat bubble cosmetic id (null = default skin)'),
@@ -2474,6 +2484,7 @@ export const GetTableStateResponse = zod.object({
   "disconnectedAt": zod.string().nullable().describe('Since when this seat\'s human is offline inside the grace window'),
   "cardCount": zod.number().int(),
   "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)'),
+  "equippedCardDeck": zod.string().nullish().describe('Card face deck this player has equipped (null = default text faces)'),
   "equippedTableProp": zod.string().nullish().describe('Phase 26 — table prop decoration this player has equipped (null = none)'),
   "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — quick-phrase pack this player has equipped (null = no picker)')
 })),
@@ -2586,6 +2597,7 @@ export const RematchTableResponse = zod.object({
   "disconnectedAt": zod.string().nullable().describe('Since when this seat\'s human is offline inside the grace window'),
   "cardCount": zod.number().int(),
   "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)'),
+  "equippedCardDeck": zod.string().nullish().describe('Card face deck this player has equipped (null = default text faces)'),
   "equippedTableProp": zod.string().nullish().describe('Phase 26 — table prop decoration this player has equipped (null = none)'),
   "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — quick-phrase pack this player has equipped (null = no picker)')
 })),
@@ -2695,6 +2707,7 @@ export const PlayCardResponse = zod.object({
   "disconnectedAt": zod.string().nullable().describe('Since when this seat\'s human is offline inside the grace window'),
   "cardCount": zod.number().int(),
   "equippedCardBack": zod.string().nullish().describe('Cosmetic card back this player has equipped (null = default)'),
+  "equippedCardDeck": zod.string().nullish().describe('Card face deck this player has equipped (null = default text faces)'),
   "equippedTableProp": zod.string().nullish().describe('Phase 26 — table prop decoration this player has equipped (null = none)'),
   "equippedPhrasePack": zod.string().nullish().describe('Phase 26 — quick-phrase pack this player has equipped (null = no picker)')
 })),

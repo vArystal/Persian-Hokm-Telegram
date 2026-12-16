@@ -214,6 +214,11 @@ export interface PlayerProfile {
      */
   equippedCardBack?: string | null;
   /**
+     * Equipped 52-card face deck cosmetic id (null = the default text faces)
+     * @nullable
+     */
+  equippedCardDeck?: string | null;
+  /**
      * Equipped table felt cosmetic id (null = default skin)
      * @nullable
      */
@@ -651,6 +656,11 @@ export interface TablePlayer {
      * @nullable
      */
   equippedCardBack?: string | null;
+  /**
+     * Card face deck this player has equipped (null = default text faces)
+     * @nullable
+     */
+  equippedCardDeck?: string | null;
   /**
      * Phase 26 — table prop decoration this player has equipped (null = none)
      * @nullable
@@ -1303,6 +1313,8 @@ export interface EquipItemInput {
 export type InventoryResponseEquipped = {
   /** @nullable */
   cardBack: string | null;
+  /** @nullable */
+  cardDeck: string | null;
   /** @nullable */
   table: string | null;
   /** @nullable */

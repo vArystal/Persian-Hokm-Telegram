@@ -43,6 +43,7 @@ export type ProfileSnapshot = {
   sessionVersion?: number;
   /** Equipped cosmetic ids (null = default skin). Mirrored to Postgres. */
   equippedCardBack?: string | null;
+  equippedCardDeck?: string | null;
   equippedTable?: string | null;
   equippedFrame?: string | null;
   equippedChatBubble?: string | null;
@@ -340,6 +341,7 @@ export async function findProfile(playerId: string): Promise<ProfileSnapshot | n
       banned: Boolean(row.banned),
       sessionVersion: row.sessionVersion ?? 0,
       equippedCardBack: row.equippedCardBack ?? null,
+      equippedCardDeck: row.equippedCardDeck ?? null,
       equippedTable: row.equippedTable ?? null,
       equippedFrame: row.equippedFrame ?? null,
       equippedChatBubble: row.equippedChatBubble ?? null,

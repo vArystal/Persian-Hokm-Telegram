@@ -10,6 +10,8 @@ export type InventoryResponseEquipped = {
   /** @nullable */
   cardBack: string | null;
   /** @nullable */
+  cardDeck: string | null;
+  /** @nullable */
   table: string | null;
   /** @nullable */
   frame: string | null;
