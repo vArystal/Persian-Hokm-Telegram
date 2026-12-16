@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { sfx } from '../sfx';
 import { useQueryClient } from '@tanstack/react-query';
@@ -10,6 +10,7 @@ import { Feedback } from '../components/Feedback';
 import { Shell } from '../components/Shell';
 import { errorText, formatNumber } from '../lib/format';
 import { ReferralCard } from '../components/ReferralCard';
+import { TestLock } from '../components/TestLock';
 import { PageHeader, Panel, PrimaryButton } from '@/components/ui-system';
 import { ErrorBanner } from '../components/ErrorBanner';
 
@@ -92,20 +93,44 @@ export function PassPage() {
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
   const onFeedback = (kind: 'success' | 'error', message: string) => setFeedback({ kind, message });
   return (
-    <Shell onFeedback={onFeedback} contentLock>
-      <SeasonPassPanel onFeedback={onFeedback} />
-      <div className="mt-7 grid gap-7 lg:grid-cols-2">
-        <DailyRewardPanel onFeedback={onFeedback} />
-        <WheelCard onFeedback={onFeedback} />
-      </div>
-      <div className="mt-7 grid gap-7 lg:grid-cols-2">
-        <MissionsPanel kind="daily" onFeedback={onFeedback} />
-        <MissionsPanel kind="weekly" onFeedback={onFeedback} />
-      </div>
-      <ReferralCard onFeedback={onFeedback} />
+    <Shell onFeedback={onFeedback}>
+      {/* Owner decision (2026-12-16): the invitations panel stays ABOVE the
+          TEST/LOCKED region and is fully usable, because the Friends page now
+          only links here. Everything below it keeps the locked treatment. */}
+      <InvitationsAnchor />
+      <section id="invitations" data-testid="section-invitations" className="scroll-mt-24">
+        <ReferralCard onFeedback={onFeedback} />
+      </section>
+      <TestLock className="mt-7">
+        <SeasonPassPanel onFeedback={onFeedback} />
+        <div className="mt-7 grid gap-7 lg:grid-cols-2">
+          <DailyRewardPanel onFeedback={onFeedback} />
+          <WheelCard onFeedback={onFeedback} />
+        </div>
+        <div className="mt-7 grid gap-7 lg:grid-cols-2">
+          <MissionsPanel kind="daily" onFeedback={onFeedback} />
+          <MissionsPanel kind="weekly" onFeedback={onFeedback} />
+        </div>
+      </TestLock>
       {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
     </Shell>
   );
+}
+
+/**
+ * The Friends page links here as /pass#invitations. Client-side routing does
+ * not run the browser's hash scroll, so the anchor is applied explicitly once
+ * the page has painted.
+ */
+function InvitationsAnchor() {
+  useEffect(() => {
+    if (window.location.hash !== '#invitations') return;
+    const target = document.getElementById('invitations');
+    if (!target) return;
+    const id = window.setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+    return () => window.clearTimeout(id);
+  }, []);
+  return null;
 }
 
 function SeasonPassPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'error', message: string) => void }) {

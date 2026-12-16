@@ -31,13 +31,16 @@ export function PlayPage() {
   const roomsQuery = useListRooms();
   const rooms = roomsQuery.data ?? [];
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | undefined>(undefined);
-  const cardBase = 'mode-card group relative flex w-full flex-col items-center gap-1 overflow-hidden rounded-3xl border p-6 pt-7 text-center shadow-lg active:scale-[.98]';
-  const titleCls = 'mt-2 font-display text-[26px] leading-tight text-[hsl(42_45%_93%)]';
-  const descCls = 'mt-2 text-[11px] leading-6 text-[hsl(42_45%_93%/.62)]';
+  // Compact mode rows (owner: "shorter hero + compact cards" so the Play screen
+  // fits without scrolling). Same identity, less height: icon chip on the
+  // start side, title + tag beside it, description only where there is room.
+  const cardBase = 'mode-card group relative flex w-full items-center gap-3 overflow-hidden rounded-2xl border p-3 text-right shadow-lg active:scale-[.98]';
+  const titleCls = 'font-display text-lg leading-tight text-[hsl(42_45%_93%)]';
+  const descCls = 'mt-1 hidden text-[11px] leading-5 text-[hsl(42_45%_93%/.62)] sm:block';
   return (
     <Shell onFeedback={(kind, message) => setFeedback({ kind, message })}>
       {/* Full-bleed carpet hero (margins exactly cancel the Shell's px-5 py-7 / sm:px-8 / lg:px-10) */}
-      <div className="reveal carpet-night carpet-vignette relative -mx-5 -mt-7 mb-8 overflow-hidden px-6 pb-16 pt-12 text-center sm:-mx-8 lg:-mx-10">
+      <div className="reveal carpet-night carpet-vignette relative -mx-5 -mt-7 mb-5 overflow-hidden px-6 pb-8 pt-6 text-center sm:-mx-8 lg:-mx-10">
         <div className="play-aura absolute inset-0" />
         <div className="medallion absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -47,39 +50,45 @@ export function PlayPage() {
         </div>
         <div className="relative">
           <div className="eyebrow mb-2 text-[10px] font-bold tracking-[.3em] text-[hsl(42_82%_58%)]">{t('play.kicker')}</div>
-          <h1 className="foil-text font-display text-5xl drop-shadow-[0_6px_24px_hsl(351_60%_4%/.9)]">{t('play.title')}</h1>
-          <div className="title-rule mx-auto mt-4 h-px w-40" />
-          <p className="mx-auto mt-4 max-w-sm text-xs leading-6 text-[hsl(42_45%_93%/.7)]">{t('play.subtitle')}</p>
+          <h1 className="foil-text font-display text-3xl drop-shadow-[0_6px_24px_hsl(351_60%_4%/.9)] sm:text-4xl">{t('play.title')}</h1>
+          <div className="title-rule mx-auto mt-2 h-px w-32" />
+          <p className="mx-auto mt-2 max-w-sm text-[11px] leading-5 text-[hsl(42_45%_93%/.7)]">{t('play.subtitle')}</p>
         </div>
-        <div className="carpet-border absolute inset-x-5 bottom-4 flex h-10 items-center justify-center sm:inset-x-8 lg:inset-x-10">
-          <span className="text-[10px] font-bold tracking-[.22em] text-[hsl(42_70%_70%/.75)]">{t('play.carpet_caption')}</span>
+        <div className="carpet-border absolute inset-x-5 bottom-1.5 flex h-6 items-center justify-center sm:inset-x-8 lg:inset-x-10">
+          <span className="text-[9px] font-bold tracking-[.22em] text-[hsl(42_70%_70%/.75)]">{t('play.carpet_caption')}</span>
         </div>
       </div>
       {mode === 'idle' ? (
-        <div className="grid gap-4">
+        <div className="grid gap-2.5">
           <button data-testid="mode-quick-match" onClick={() => setMode('quick')} className={'reveal ' + cardBase + ' mode-bg-quick border-[hsl(151_45%_40%/.45)] shadow-[0_24px_50px_-20px_hsl(151_45%_35%/.55)]'}>
             <span className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.06]" />
-            <Zap size={96} className="pointer-events-none absolute -left-4 -top-5 rotate-12 text-emerald-300/10" strokeWidth={1.4} />
-            <span className="mode-badge float-soft"><Zap size={27} className="mode-icon text-emerald-300" /></span>
-            <div className={titleCls}>{t('play.quick_title')}</div>
-            <div className="text-[11px] font-bold text-emerald-300/90">{t('play.quick_tag')}</div>
-            <p className={descCls}>{t('play.quick_desc')}</p>
+            <Zap size={70} className="pointer-events-none absolute -left-3 -top-4 rotate-12 text-emerald-300/10" strokeWidth={1.4} />
+            <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-black/25"><Zap size={20} className="text-emerald-300" /></span>
+            <div className="relative flex-1 text-right">
+              <div className={titleCls}>{t('play.quick_title')}</div>
+              <div className="text-[11px] font-bold text-emerald-300/90">{t('play.quick_tag')}</div>
+              <p className={descCls}>{t('play.quick_desc')}</p>
+            </div>
           </button>
           <button data-testid="mode-ranked" onClick={() => setMode('ranked')} className={'reveal-2 ' + cardBase + ' mode-bg-ranked border-[hsl(42_80%_55%/.4)] shadow-[0_24px_50px_-20px_hsl(42_88%_45%/.6)]'}>
             <span className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.06]" />
-            <Crown size={96} className="pointer-events-none absolute -right-4 -top-5 -rotate-12 text-[hsl(44_90%_60%/.12)]" strokeWidth={1.4} />
-            <span className="mode-badge float-soft"><Trophy size={27} className="mode-icon text-[hsl(42_88%_62%)]" /></span>
-            <div className={titleCls}>{t('play.ranked_title')}</div>
-            <div className="text-[11px] font-bold text-[hsl(42_88%_62%)]">{t('play.ranked_tag')}</div>
-            <p className={descCls}>{t('play.ranked_desc')}</p>
+            <Crown size={70} className="pointer-events-none absolute -right-3 -top-4 -rotate-12 text-[hsl(44_90%_60%/.12)]" strokeWidth={1.4} />
+            <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-black/25"><Trophy size={20} className="text-[hsl(42_88%_62%)]" /></span>
+            <div className="relative flex-1 text-right">
+              <div className={titleCls}>{t('play.ranked_title')}</div>
+              <div className="text-[11px] font-bold text-[hsl(42_88%_62%)]">{t('play.ranked_tag')}</div>
+              <p className={descCls}>{t('play.ranked_desc')}</p>
+            </div>
           </button>
           <button data-testid="mode-friends" onClick={() => setMode('friends')} className={'reveal-3 ' + cardBase + ' mode-bg-friends border-[hsl(352_60%_50%/.4)] shadow-[0_24px_50px_-20px_hsl(351_60%_38%/.6)]'}>
             <span className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.06]" />
-            <Users size={96} className="pointer-events-none absolute -left-4 -top-5 rotate-12 text-[hsl(352_70%_62%/.11)]" strokeWidth={1.4} />
-            <span className="mode-badge float-soft"><Users size={27} className="mode-icon text-[hsl(352_70%_68%)]" /></span>
-            <div className={titleCls}>{t('play.friends_title')}</div>
-            <div className="text-[11px] font-bold text-[hsl(352_70%_68%)]">{t('play.friends_tag')}</div>
-            <p className={descCls}>{t('play.friends_desc')}</p>
+            <Users size={70} className="pointer-events-none absolute -left-3 -top-4 rotate-12 text-[hsl(352_70%_62%/.11)]" strokeWidth={1.4} />
+            <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-black/25"><Users size={20} className="text-[hsl(352_70%_68%)]" /></span>
+            <div className="relative flex-1 text-right">
+              <div className={titleCls}>{t('play.friends_title')}</div>
+              <div className="text-[11px] font-bold text-[hsl(352_70%_68%)]">{t('play.friends_tag')}</div>
+              <p className={descCls}>{t('play.friends_desc')}</p>
+            </div>
           </button>
         </div>
       ) : (
@@ -90,7 +99,7 @@ export function PlayPage() {
         />
       )}
       {mode === 'idle' && (
-      <div className="reveal-3 mt-10">
+      <div className="reveal-3 mt-5">
         <PageHeader
           size="section"
           className="mb-4"

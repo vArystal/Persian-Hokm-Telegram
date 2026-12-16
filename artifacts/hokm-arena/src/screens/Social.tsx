@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
-import { ChevronDown, ChevronUp, UserPlus, Trophy, Users, X } from 'lucide-react';
+import { Gift, UserPlus, Trophy, Users, X } from 'lucide-react';
 import { useListMyFriends, useAddFriend, useRemoveFriend, getListMyNotificationsQueryKey } from '@workspace/api-client-react';
 import { useT } from '@/i18n';
 import { Skeleton } from '../components/Skeleton';
@@ -10,7 +10,6 @@ import { Avatar } from '../components/Avatar';
 import { Shell } from '../components/Shell';
 import { errorText, formatNumber } from '../lib/format';
 import { PartnerCard } from '../components/PartnerCard';
-import { ReferralCard } from '../components/ReferralCard';
 import { PageHeader, Panel, PrimaryButton, EmptyBlock } from '@/components/ui-system';
 import { ErrorBanner } from '../components/ErrorBanner';
 
@@ -89,7 +88,6 @@ function FriendsPanel({ onFeedback }: { onFeedback: (kind: 'success' | 'error', 
 export function Social() {
   const t = useT();
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | undefined>(undefined);
-  const [showMore, setShowMore] = useState(false);
   const friendsQuery = useListMyFriends();
   const friends = friendsQuery.data ?? [];
   const onlineCount = friends.filter((friend) => friend.online).length;
@@ -97,8 +95,8 @@ export function Social() {
   return (
     <Shell onFeedback={onFeedback}>
       <div data-testid="social-page" className="carpet-night carpet-vignette relative -mx-5 -mt-7 -mb-24 px-5 pb-24 pt-7 text-[hsl(42_45%_93%)] sm:-mx-8 lg:-mx-10 sm:px-8 lg:px-10">
-        <Panel testid="social-hero" variant="dark" crest khatam padding="p-6" className="reveal relative mb-8">
-          <div className="float-soft pointer-events-none absolute -left-8 -top-10 text-[hsl(42_82%_58%/.1)]"><Users size={150} strokeWidth={1} /></div>
+        <Panel testid="social-hero" variant="dark" crest khatam padding="p-4" className="reveal relative mb-4">
+          <div className="float-soft pointer-events-none absolute -left-6 -top-8 text-[hsl(42_82%_58%/.1)]"><Users size={110} strokeWidth={1} /></div>
           <PageHeader
             dark
             className="flex-wrap"
@@ -120,35 +118,36 @@ export function Social() {
         </Panel>
         <FriendsPanel onFeedback={onFeedback} />
         {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
-        <div className="reveal-2 mt-7">
+        {/* Owner decision (2026-12-16): every invitation detail moved to the
+            Rewards page, so Friends carries ONE button into that section. The
+            "more" fold is gone with it — everything left here is compact. */}
+        <Link href="/pass#invitations" data-testid="button-social-invitations" className="reveal-2 mt-4 flex items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-6 py-3 text-xs font-extrabold text-[hsl(350_55%_12%)] shadow-[0_10px_24px_-10px_hsl(42_80%_50%/.8)] transition-transform hover:-translate-y-0.5 active:scale-95">
+          <Gift size={15} /> {t('social.invitations_cta')}
+        </Link>
+        <div className="reveal-2 mt-4">
           <PartnerCard onFeedback={onFeedback} />
         </div>
-        {showMore && (
-          <>
-            <ReferralCard onFeedback={onFeedback} />
-            <div className="reveal-3 mt-7 grid gap-3 sm:grid-cols-2">
-              <Link href="/play" className="panel-surface relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 transition-transform hover:-translate-y-0.5">
-                <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
-                <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
-                <div className="relative"><Users size={20} className="mb-2 text-[hsl(42_88%_62%)]" />
-                <div className="text-sm font-extrabold">{t('social.private_title')}</div>
-                <p className="mt-1 text-[11px] leading-6 text-[hsl(42_45%_93%/.62)]">{t('social.private_desc')}</p></div>
-              </Link>
-              <Link href="/rankings" className="panel-surface relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-5 transition-transform hover:-translate-y-0.5">
-                <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
-                <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
-                <div className="relative"><Trophy size={20} className="mb-2 text-[hsl(42_88%_62%)]" />
-                <div className="text-sm font-extrabold">{t('social.rankings_title')}</div>
-                <p className="mt-1 text-[11px] leading-6 text-[hsl(42_45%_93%/.62)]">{t('social.rankings_desc')}</p></div>
-              </Link>
+        {/* Two sections, one horizontal row, compact (owner request). */}
+        <div className="reveal-3 mt-4 grid grid-cols-2 gap-2.5">
+          <Link href="/play" data-testid="link-social-private" className="panel-surface relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-3 transition-transform hover:-translate-y-0.5">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
+            <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
+            <div className="relative flex items-center gap-2">
+              <Users size={16} className="shrink-0 text-[hsl(42_88%_62%)]" />
+              <div className="text-[11px] font-extrabold leading-5">{t('social.private_title')}</div>
             </div>
-          </>
-        )}
-        {/* UI-4: kept bespoke — the rounded-full gold fold toggle is the owner-approved
-            identity pattern (74579a3); PrimaryButton is rounded-xl and reserved for primary CTAs. */}
-        <button data-testid="button-social-more" onClick={() => setShowMore(!showMore)} className="reveal-3 mx-auto mt-7 flex items-center gap-2 rounded-full bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-7 py-2.5 text-xs font-extrabold text-[hsl(350_55%_12%)] shadow-[0_10px_24px_-10px_hsl(42_80%_50%/.8)] transition-transform hover:-translate-y-0.5 active:scale-95">
-          {showMore ? <ChevronUp size={14} /> : <ChevronDown size={14} />} {showMore ? t('social.less') : t('social.more')}
-        </button>
+            <p className="relative mt-0.5 hidden text-[10px] leading-4 text-[hsl(42_45%_93%/.62)] sm:block">{t('social.private_desc')}</p>
+          </Link>
+          <Link href="/rankings" data-testid="link-social-ladder" className="panel-surface relative overflow-hidden rounded-2xl border border-[hsl(42_82%_58%/.3)] p-3 transition-transform hover:-translate-y-0.5">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-[hsl(42_88%_62%/.65)] to-transparent" />
+            <div className="pattern-khatam pointer-events-none absolute inset-0 opacity-[.07]" />
+            <div className="relative flex items-center gap-2">
+              <Trophy size={16} className="shrink-0 text-[hsl(42_88%_62%)]" />
+              <div className="text-[11px] font-extrabold leading-5">{t('social.rankings_title')}</div>
+            </div>
+            <p className="relative mt-0.5 hidden text-[10px] leading-4 text-[hsl(42_45%_93%/.62)] sm:block">{t('social.rankings_desc')}</p>
+          </Link>
+        </div>
       </div>
     </Shell>
   );
