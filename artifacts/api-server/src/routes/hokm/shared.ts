@@ -1023,6 +1023,7 @@ export async function startRoomMatch(room: Room): Promise<void> {
       room.members.map(async (member) => ({
         ...member,
         equippedCardBack: (await playerStore.get(member.playerId))?.equippedCardBack ?? null,
+        equippedCardDeck: (await playerStore.get(member.playerId))?.equippedCardDeck ?? null,
         equippedTableProp: (await playerStore.get(member.playerId))?.equippedTableProp ?? null,
         equippedPhrasePack: (await playerStore.get(member.playerId))?.equippedPhrasePack ?? null,
       })),
@@ -1681,6 +1682,7 @@ export async function tryQuickMatch() {
         room.members.map(async (member) => ({
           ...member,
           equippedCardBack: (await playerStore.get(member.playerId))?.equippedCardBack ?? null,
+          equippedCardDeck: (await playerStore.get(member.playerId))?.equippedCardDeck ?? null,
           equippedTableProp: (await playerStore.get(member.playerId))?.equippedTableProp ?? null,
           equippedPhrasePack: (await playerStore.get(member.playerId))?.equippedPhrasePack ?? null,
         })),

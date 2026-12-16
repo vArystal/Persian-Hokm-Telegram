@@ -456,6 +456,7 @@ export async function saveProfile(profile: ProfileSnapshot) {
           banned: profile.banned ? 1 : 0,
           sessionVersion: profile.sessionVersion ?? 0,
           equippedCardBack: profile.equippedCardBack ?? null,
+          equippedCardDeck: profile.equippedCardDeck ?? null,
           equippedTable: profile.equippedTable ?? null,
           equippedFrame: profile.equippedFrame ?? null,
           equippedChatBubble: profile.equippedChatBubble ?? null,
