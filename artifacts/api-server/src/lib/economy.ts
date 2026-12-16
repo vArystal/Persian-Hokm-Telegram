@@ -25,7 +25,7 @@ import {
 } from "./persistence";
 import { HydratedMap } from "./hydrated-map";
 import { notify } from "./progression";
-import { festivalCalendar, festivalsForYear } from "./iran-calendar";
+import { faDigits, festivalCalendar, festivalsForYear, iranWeekOfYear } from "./iran-calendar";
 
 // ---------------------------------------------------------------------------
 // Transaction ledger
@@ -105,7 +105,10 @@ export function currentSeason(now = new Date()): Season {
   nextMonday.setUTCDate(monday.getUTCDate() + 7);
   return {
     id: `season-${key}`,
-    title: `فصل ${key.replace("season-", "")}`,
+    // Solar Hijri label (owner request): the season NAME follows the Persian
+    // calendar. The id stays the ISO week key so existing season-pass claims,
+    // prizes and tournament rows keep resolving to the same season.
+    title: `فصل ${faDigits(iranWeekOfYear(now).year)} · هفتهٔ ${faDigits(iranWeekOfYear(now).week)}`,
     startsAt: monday.toISOString(),
     endsAt: nextMonday.toISOString(),
     accent,

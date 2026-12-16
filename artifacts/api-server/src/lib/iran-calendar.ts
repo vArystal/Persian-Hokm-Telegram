@@ -24,6 +24,24 @@ export function iranMidnight(year: number, month: number, day: number): Date {
   if (!value) throw new Error(`Invalid Iranian date: ${year}/${month}/${day}`);
   return new Date(value);
 }
+/**
+ * Solar Hijri week-of-year for season naming. Week 1 starts on 1 Farvardin;
+ * weeks are plain 7-day blocks from there (not Gregorian ISO weeks), so the
+ * label a player sees always matches the Persian calendar.
+ */
+export function iranWeekOfYear(now = new Date()): { year: number; week: number } {
+  const { year } = iranDate(now);
+  const yearStart = iranMidnight(year, 1, 1);
+  const days = Math.floor((now.getTime() - yearStart.getTime()) / DAY);
+  return { year, week: Math.max(1, Math.floor(days / 7) + 1) };
+}
+
+const FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
+/** Latin digits → Persian digits for user-facing Persian labels. */
+export function faDigits(value: number | string): string {
+  return String(value).replace(/\d/g, (digit) => FA_DIGITS[Number(digit)]);
+}
+
 export const FESTIVALS = [
   { key: 'nowruz', name: 'نوروز', title: 'جام هفت‌سین', subtitle: 'بهار تازه، دست تازه؛ کنار سفره‌ی هفت‌سین رقابت کن.', motif: 'هفت‌سین و شکوفه', dateRule: '۱ تا ۱۲ فروردین', month: 1, day: 1, duration: 12 },
   { key: 'sizdah', name: 'سیزده‌به‌در', title: 'جام باغ ایرانی', subtitle: 'یک روز زیر آسمان بهار؛ سبزه، باغ و رفاقت.', motif: 'سبزه و باغ', dateRule: '۱۳ فروردین', month: 1, day: 13, duration: 1 },
