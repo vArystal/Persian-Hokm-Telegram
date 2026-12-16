@@ -39,19 +39,6 @@ async function main() {
   await migrate(database.db, { migrationsFolder });
   logger.info({ migrationsFolder }, "Schema migrations applied");
 
-  // TEMP VERIFICATION (removed in the next commit): prove the owner comp from
-  // migration 0020 actually landed on the account.
-  try {
-    const check = await database.pool.query(
-      `select p.public_id, p.display_name, p.equipped_card_deck,
-              exists (select 1 from shop_inventory i where i.player_id = p.id and i.item_id = 'deck-achaemenid') as owns_deck
-         from player_profiles p where p.public_id = '10000027'`,
-    );
-    logger.info({ compCheck: check.rows }, "COMP-CHECK");
-  } catch (error) {
-    logger.error({ err: error }, "COMP-CHECK failed");
-  }
-
   await database.pool.end();
   // Defensive: guarantee the process terminates even if some transitive
   // module ever leaves a handle open — the CMD chain must advance to the
