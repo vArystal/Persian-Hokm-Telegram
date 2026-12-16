@@ -10,7 +10,7 @@ import os
 
 W, H = 512, 716          # 5:7, the ratio of the trick slot and a real card
 EL = 'hokm-project/Persian-Hokm-Telegram/tmp/deck/elements'
-OUT = 'hokm-project/Persian-Hokm-Telegram/artifacts/hokm-arena/public/art/decks/achaemenid'
+OUT = 'hokm-project/Persian-Hokm-Telegram/artifacts/hokm-arena/public/art/decks/deck-achaemenid'
 
 SUITS = {
     'hearts':   'emblem-hearts',
