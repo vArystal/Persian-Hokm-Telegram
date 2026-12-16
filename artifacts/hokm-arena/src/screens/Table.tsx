@@ -199,7 +199,11 @@ export function Table() {
   // Card-deck cosmetic: every face on this screen is drawn with the deck its
   // owner equipped, so your own hand and the cards you play use your skin.
   const deckOf = (playerId: string | undefined | null) => (playerId ? seats.find((seat) => seat.id === playerId)?.equippedCardDeck ?? null : null);
-  const myDeck = deckOf(myId);
+  // Fall back to the equipped slot from the inventory when the seat payload is
+  // older than the player's profile (a match created before an equip, or a
+  // state snapshot cached before the field existed). Without this the hand
+  // silently renders the default white faces.
+  const myDeck = deckOf(myId) ?? equipped?.cardDeck ?? null;
 
   const [clockNow, setClockNow] = useState(Date.now());
   useEffect(() => {
