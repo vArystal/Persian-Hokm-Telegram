@@ -523,6 +523,43 @@ export async function saveSession(session: SessionSnapshot) {
 }
 
 /**
+ * The player's copyable numeric id. Sequence-assigned in Postgres, so it is
+ * read back once and cached on the in-memory profile; profiles created before
+ * migration 0018 were backfilled, so every row has one.
+ */
+export async function publicIdFor(playerId: string): Promise<string | null> {
+  const pool = persistencePool();
+  if (!pool) return null;
+  try {
+    const result = await pool.query<{ public_id: string | null }>(
+      "SELECT public_id FROM player_profiles WHERE id=$1",
+      [playerId],
+    );
+    return result.rows[0]?.public_id ?? null;
+  } catch (error) {
+    logger.warn({ err: error, playerId }, "public id lookup failed");
+    return null;
+  }
+}
+
+/** Resolve a numeric public id to the internal player id (friend invites). */
+export async function playerIdByPublicId(publicId: string): Promise<string | null> {
+  const pool = persistencePool();
+  if (!pool) return null;
+  if (!/^\d{6,12}$/.test(publicId)) return null;
+  try {
+    const result = await pool.query<{ id: string }>(
+      "SELECT id FROM player_profiles WHERE public_id=$1 LIMIT 1",
+      [publicId],
+    );
+    return result.rows[0]?.id ?? null;
+  } catch (error) {
+    logger.warn({ err: error }, "public id reverse lookup failed");
+    return null;
+  }
+}
+
+/**
  * Stamp player_profiles.last_seen. The real-player metric depends on this
  * column (active accounts), and before this helper nothing ever wrote it, so
  * the roadmap progress bar always read 0. Called on session open and from a

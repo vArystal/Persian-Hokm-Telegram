@@ -31,6 +31,8 @@ export const playerProfiles = pgTable("player_profiles", {
   streak: integer("streak").notNull().default(0),
   banned: integer("banned").notNull().default(0),
   protected: integer("protected").notNull().default(0),
+  /** Copyable 8-digit public id (sequence-assigned, unique). */
+  publicId: text("public_id"),
   isBot: integer("is_bot").notNull().default(0),
   isFake: integer("is_fake").notNull().default(0),
   lastSeen: timestamp("last_seen", { withTimezone: true }),

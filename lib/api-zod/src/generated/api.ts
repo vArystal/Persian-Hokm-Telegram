@@ -22,6 +22,7 @@ export const AuthenticateTelegramResponse = zod.object({
   "token": zod.string(),
   "player": zod.object({
   "id": zod.string(),
+  "publicId": zod.string().describe('Copyable numeric player id used to add friends (8 digits)'),
   "displayName": zod.string(),
   "handle": zod.string(),
   "level": zod.number().int(),
@@ -71,6 +72,7 @@ export const AuthenticateGuestResponse = zod.object({
   "token": zod.string(),
   "player": zod.object({
   "id": zod.string(),
+  "publicId": zod.string().describe('Copyable numeric player id used to add friends (8 digits)'),
   "displayName": zod.string(),
   "handle": zod.string(),
   "level": zod.number().int(),
@@ -110,6 +112,7 @@ export const AuthenticateGuestResponse = zod.object({
  */
 export const GetMySessionResponse = zod.object({
   "id": zod.string(),
+  "publicId": zod.string().describe('Copyable numeric player id used to add friends (8 digits)'),
   "displayName": zod.string(),
   "handle": zod.string(),
   "level": zod.number().int(),
@@ -378,6 +381,7 @@ export const EquipItemBody = zod.object({
 
 export const EquipItemResponse = zod.object({
   "id": zod.string(),
+  "publicId": zod.string().describe('Copyable numeric player id used to add friends (8 digits)'),
   "displayName": zod.string(),
   "handle": zod.string(),
   "level": zod.number().int(),
@@ -1470,6 +1474,7 @@ export const HealthCheckResponse = zod.object({
  */
 export const GetMyProfileResponse = zod.object({
   "id": zod.string(),
+  "publicId": zod.string().describe('Copyable numeric player id used to add friends (8 digits)'),
   "displayName": zod.string(),
   "handle": zod.string(),
   "level": zod.number().int(),
@@ -1515,6 +1520,7 @@ export const UpdateMyProfileBody = zod.object({
 
 export const UpdateMyProfileResponse = zod.object({
   "id": zod.string(),
+  "publicId": zod.string().describe('Copyable numeric player id used to add friends (8 digits)'),
   "displayName": zod.string(),
   "handle": zod.string(),
   "level": zod.number().int(),

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { UserPlus, Coins, Copy, Share2 } from 'lucide-react';
-import { getGetMyProfileQueryKey, useGetReferralState, useRedeemReferralCode, getGetReferralStateQueryKey } from '@workspace/api-client-react';
+import { getGetMyProfileQueryKey, useGetMyProfile, useGetReferralState, useRedeemReferralCode, getGetReferralStateQueryKey } from '@workspace/api-client-react';
 import { Skeleton } from './Skeleton';
 import { errorText, formatNumber } from '../lib/format';
 import { useT } from '../i18n';
@@ -14,6 +14,13 @@ export function ReferralCard({ onFeedback }: { onFeedback: (kind: 'success' | 'e
   const redeem = useRedeemReferralCode();
   const [code, setCode] = useState('');
   const state = referralQuery.data;
+  const profileQuery = useGetMyProfile();
+  const publicId = profileQuery.data?.publicId;
+  const copyPlayerId = async () => {
+    if (!publicId) return;
+    try { await navigator.clipboard.writeText(publicId); onFeedback('success', t('player.id_copied')); }
+    catch { onFeedback('error', t('player.id_copy_failed')); }
+  };
   const copyCode = async () => {
     if (!state?.code) return;
     try { await navigator.clipboard.writeText(state.code); onFeedback('success', t('referral.copy_done')); }
@@ -59,6 +66,14 @@ export function ReferralCard({ onFeedback }: { onFeedback: (kind: 'success' | 'e
               <div dir="ltr" className="flex-1 text-center font-mono text-lg font-extrabold tracking-[.2em] text-[hsl(42_88%_62%)]">{state?.code ?? '—'}</div>
               <button data-testid="button-copy-referral" onClick={copyCode} className="flex items-center gap-1 rounded-lg bg-gradient-to-b from-[hsl(42_88%_62%)] to-[hsl(36_84%_50%)] px-3 py-1.5 text-[11px] font-extrabold text-[hsl(350_55%_12%)]"><Copy size={13} /> {t('referral.copy')}</button>
               <button data-testid="button-share-referral" onClick={share} className="flex items-center gap-1 rounded-lg border border-[hsl(42_45%_93%/.2)] px-3 py-1.5 text-[11px] font-extrabold text-[hsl(42_45%_93%/.85)] hover:bg-[hsl(42_45%_93%/.08)]"><Share2 size={13} /> {t('referral.invite')}</button>
+            </div>
+            <div className="rounded-xl border border-[hsl(42_45%_93%/.15)] bg-[hsl(351_60%_8%/.45)] p-3">
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <span className="text-[10px] font-extrabold tracking-[.12em] text-[hsl(42_82%_58%)]">{t('player.id_label')}</span>
+                <button data-testid="button-copy-player-id" onClick={copyPlayerId} disabled={!publicId} className="flex items-center gap-1 rounded-lg border border-[hsl(42_45%_93%/.2)] px-2.5 py-1 text-[10px] font-extrabold text-[hsl(42_45%_93%/.85)] hover:bg-[hsl(42_45%_93%/.08)] disabled:opacity-40"><Copy size={12} /> {t('player.id_copy')}</button>
+              </div>
+              <div data-testid="text-player-id" dir="ltr" className="font-mono text-lg font-extrabold tracking-[.22em] text-[hsl(42_45%_93%)]">{publicId ?? '—'}</div>
+              <p className="mt-1 text-[10px] leading-5 text-[hsl(42_45%_93%/.55)]">{t('player.id_hint')}</p>
             </div>
             <div className="flex items-center justify-between text-xs">
               <span className="text-[hsl(42_45%_93%/.6)]">{t('referral.invited_friends')}</span>

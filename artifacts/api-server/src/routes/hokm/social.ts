@@ -5,7 +5,7 @@
 import { Player, playerStore } from "../../auth/players";
 import { createClan, getClan, joinClan, leaveClan, listClans } from "../../lib/clans";
 import { acceptPartnership, declinePartnership, dissolvePartnership, invitePartnership, listPartnerships, pendingInvitationsFor } from "../../lib/partners";
-import { ReportSnapshot, findProfile, listPersistedProfiles, saveReport } from "../../lib/persistence";
+import { ReportSnapshot, findProfile, listPersistedProfiles, playerIdByPublicId, saveReport } from "../../lib/persistence";
 import { respondWithCaughtError } from "../../lib/persistence-error";
 import { addFriendFor, friendIdsFor, markNotificationsRead, notificationsFor, notify, removeFriendFor } from "../../lib/progression";
 import { AuthedRequest, requireAuth } from "../../middlewares/auth";
@@ -74,14 +74,21 @@ router.post("/friends", requireAuth, async (req, res) => {
     res.status(400).json({ error: "خودت را نمی‌توانی به فهرست دوستان اضافه کنی." });
     return;
   }
+  // Numeric public id is the unambiguous handle (names are not unique).
+  const numeric = /^\d{6,12}$/.test(query) ? query : null;
+  const resolvedByPublicId = numeric ? await playerIdByPublicId(numeric) : null;
   // Exact id match wins; otherwise the first live player with that display name.
   let target: Player | null =
+    (resolvedByPublicId ? await playerStore.get(resolvedByPublicId) : null) ??
     playerStore.list().find((candidate) => candidate.id === query) ??
     playerStore.list().find((candidate) => candidate.displayName === query) ??
     null;
   if (!target) {
     const persisted = (await listPersistedProfiles()).find(
-      (candidate) => candidate.id === query || candidate.displayName === query,
+      (candidate) =>
+        candidate.id === query ||
+        candidate.displayName === query ||
+        (resolvedByPublicId ? candidate.id === resolvedByPublicId : false),
     );
     if (persisted) target = { ...persisted, isGuest: persisted.id.startsWith("guest-"), createdAt: "" };
   }

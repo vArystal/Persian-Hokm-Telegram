@@ -183,6 +183,8 @@ export const PlayerProfileLocale = {
 
 export interface PlayerProfile {
   id: string;
+  /** Copyable numeric player id used to add friends (8 digits) */
+  publicId: string;
   displayName: string;
   handle: string;
   level: number;

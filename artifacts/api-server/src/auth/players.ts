@@ -10,6 +10,8 @@ import { InvalidNameError, validateGameName } from "../lib/moderation";
 import { logger } from "../lib/logger";
 
 export type Player = ProfileSnapshot & {
+  /** Cached copyable numeric id (see persistence.publicIdFor). */
+  publicId?: string | null;
   isGuest: boolean;
   /** True for server bots — memory-only profiles, never persisted or rewarded. */
   isBot?: boolean;

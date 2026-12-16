@@ -2328,6 +2328,7 @@ components:
       type: object
       required:
         - id
+        - publicId
         - displayName
         - handle
         - level
@@ -2347,6 +2348,9 @@ components:
         - achievementsPercent
       properties:
         id: { type: string }
+        publicId:
+          type: string
+          description: Copyable numeric player id used to add friends (8 digits)
         displayName: { type: string }
         handle: { type: string }
         level: { type: integer }

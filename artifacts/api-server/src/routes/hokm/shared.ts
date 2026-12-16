@@ -27,6 +27,8 @@ import {
   saveSession,
   touchSession,
   touchPlayerLastSeen,
+  publicIdFor,
+  playerIdByPublicId,
   listReports,
   listAudit,
   findReport,
@@ -881,8 +883,11 @@ export async function persistRoom(room: Room) {
 
 export async function profileResponse(player: Player) {
   const achievements = await achievementStats(player.id);
+  const publicId = player.publicId ?? (await publicIdFor(player.id)) ?? undefined;
+  if (publicId && !player.publicId) player.publicId = publicId;
   return GetMyProfileResponse.parse({
     id: player.id,
+    publicId,
     displayName: player.displayName,
     handle: player.handle,
     level: player.level,
