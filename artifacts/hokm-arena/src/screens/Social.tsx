@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
-import { Gift, UserPlus, Trophy, Users, X } from 'lucide-react';
-import { useListMyFriends, useAddFriend, useRemoveFriend, getListMyNotificationsQueryKey } from '@workspace/api-client-react';
+import { Copy, Gift, UserPlus, Trophy, Users, X } from 'lucide-react';
+import { useListMyFriends, useAddFriend, useRemoveFriend, useGetMyProfile, getListMyNotificationsQueryKey } from '@workspace/api-client-react';
 import { useT } from '@/i18n';
 import { Skeleton } from '../components/Skeleton';
 import { Feedback } from '../components/Feedback';
@@ -89,9 +89,18 @@ export function Social() {
   const t = useT();
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | undefined>(undefined);
   const friendsQuery = useListMyFriends();
+  const profileQuery = useGetMyProfile();
+  const publicId = profileQuery.data?.publicId;
   const friends = friendsQuery.data ?? [];
   const onlineCount = friends.filter((friend) => friend.online).length;
   const onFeedback = (kind: 'success' | 'error', message: string) => setFeedback({ kind, message });
+  // Owner request 2026-12-16: the numeric player id belongs on the friends hub
+  // too, so a player can hand it to someone without leaving the tab.
+  const copyPublicId = async () => {
+    if (!publicId) return;
+    try { await navigator.clipboard.writeText(publicId); onFeedback('success', t('player.id_copied')); }
+    catch { onFeedback('error', t('player.id_copy_failed')); }
+  };
   return (
     <Shell onFeedback={onFeedback}>
       <div data-testid="social-page" className="carpet-night carpet-vignette relative -mx-5 -mt-7 -mb-24 px-5 pb-24 pt-7 text-[hsl(42_45%_93%)] sm:-mx-8 lg:-mx-10 sm:px-8 lg:px-10">
@@ -115,6 +124,12 @@ export function Social() {
               </div>
             </div>}
           />
+          <div data-testid="row-social-player-id" className="relative mt-3 flex flex-wrap items-center gap-2 border-t border-[hsl(42_45%_93%/.12)] pt-3">
+            <span className="text-[10px] font-extrabold tracking-[.12em] text-[hsl(42_88%_62%)]">{t('player.id_label')}</span>
+            <span data-testid="text-social-player-id" dir="ltr" className="font-mono text-sm font-extrabold tracking-[.18em] text-[hsl(42_45%_93%)]">{profileQuery.isLoading ? '…' : (publicId ?? '—')}</span>
+            <button data-testid="button-copy-social-id" onClick={copyPublicId} disabled={!publicId} className="inline-flex items-center gap-1 rounded-lg border border-[hsl(42_45%_93%/.2)] px-2 py-1 text-[10px] font-extrabold text-[hsl(42_45%_93%/.85)] hover:bg-[hsl(42_45%_93%/.08)] disabled:opacity-40"><Copy size={11} /> {t('player.id_copy')}</button>
+            <span className="w-full text-[9px] leading-4 text-[hsl(42_45%_93%/.45)]">{t('social.id_hint')}</span>
+          </div>
         </Panel>
         <FriendsPanel onFeedback={onFeedback} />
         {feedback && <Feedback {...feedback} onClose={() => setFeedback(undefined)} />}
