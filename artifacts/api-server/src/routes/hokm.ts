@@ -540,6 +540,8 @@ router.post("/auth/guest", async (req, res) => {
     throw error;
   }
   pushActivity(`${player.displayName} به‌عنوان مهمان وارد شد`);
+  // Browser guests are most of the player base: report them like Telegram logins.
+  await emitEvent({ type: "signup", action: "guest_signup", userId: player.id, username: player.handle, ip: req.ip });
   await openSession(res, player, true);
 });
 
