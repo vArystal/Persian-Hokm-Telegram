@@ -162,6 +162,10 @@ export const env = {
   /** ADMIN_LOG_ENABLED is only disabled by the exact string "false". */
   adminLogEnabled: (raw.ADMIN_LOG_ENABLED ?? "true").toLowerCase() !== "false",
   adminLogLevel: (STRING("ADMIN_LOG_LEVEL") ?? "INFO").toUpperCase(),
+  /** Minimum gap between two report messages (Telegram floods at ~1/s per chat). */
+  adminLogMinIntervalMs: NUMBER("ADMIN_LOG_MIN_INTERVAL_MS", 1100),
+  /** Bounded queue: reports never grow memory without limit. */
+  adminLogQueueMax: NUMBER("ADMIN_LOG_QUEUE_MAX", 300),
   rateLimitProfile: raw.RATE_LIMIT_PROFILE === "test" ? ("test" as const) : ("production" as const),
   /** 0 = not set; the global budget then keeps its profile default. */
   rateLimitGlobalMax: NUMBER("RATE_LIMIT_GLOBAL_MAX", 0),

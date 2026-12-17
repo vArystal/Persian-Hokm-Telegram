@@ -109,6 +109,15 @@ type PendingNotification = { text: string; attempts: number };
 const queue: PendingNotification[] = [];
 let draining = false;
 
+/** One message per event, paced so Telegram never rate-limits the channel. */
+let lastSentAt = 0;
+const pace = async () => {
+  const gap = Math.max(0, env.adminLogMinIntervalMs);
+  const wait = lastSentAt + gap - Date.now();
+  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+  lastSentAt = Date.now();
+};
+
 /** Drain with bounded retries; never throws, never blocks the caller. */
 const drain = async () => {
   if (draining) return;
@@ -116,6 +125,7 @@ const drain = async () => {
   try {
     while (queue.length > 0) {
       const entry = queue[0];
+      await pace();
       try {
         const response = await fetch(
           `https://api.telegram.org/bot${env.telegramBotToken}/sendMessage`,
@@ -131,6 +141,7 @@ const drain = async () => {
         );
         if (response.ok) {
           queue.shift();
+          logger.info({ remaining: queue.length }, "Activity report delivered");
           continue;
         }
         // Only 4xx (except 429) is a permanent misconfiguration — drop, don't
@@ -164,6 +175,18 @@ const drain = async () => {
  */
 export function adminNotify(fields: AdminLogFields): void {
   if (!shouldSend(fields.level ?? "INFO")) return;
-  queue.push({ text: formatAdminLog(fields), attempts: 0 });
+  const max = Math.max(1, env.adminLogQueueMax);
+  if (queue.length >= max) {
+    // Keep the newest activity: drop the oldest so the report never lags hours
+    // behind, and say how many were skipped on the next delivered message.
+    queue.shift();
+    dropped += 1;
+  }
+  const text = dropped > 0 ? `${formatAdminLog(fields)}\n\n⚠️ ${dropped} رویداد قدیمی‌تر به‌دلیل حجم، ارسال نشد.` : formatAdminLog(fields);
+  if (dropped > 0) dropped = 0;
+  queue.push({ text, attempts: 0 });
   void drain().catch((error) => logger.warn({ err: error }, "Admin log drain failed"));
 }
+
+/** Reports skipped because the queue was full (reported once, on the next send). */
+let dropped = 0;
