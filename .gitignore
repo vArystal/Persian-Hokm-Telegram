@@ -57,3 +57,12 @@ backups/
 
 # Local one-time owner secret, never commit
 SECRET_OWNER.txt
+
+# Code-only downloads: screenshots, sample art, backups and build output are working artifacts, not source.
+artifacts/ui-shots/
+docs/art-samples/
+backups/
+tmp/
+dist/
+node_modules/
+*.zip
