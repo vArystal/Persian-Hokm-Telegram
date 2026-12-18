@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Link, useLocation, useParams } from 'wouter';
 import {
@@ -38,6 +38,7 @@ import { useT } from '@/i18n';
 import { SUIT_SYMBOLS, useAccessibilitySettings } from '@/settings';
 import { CardFace, deckFaceSrc } from '@/components/CardFace';
 import { errorText, formatNumber } from '../lib/format';
+import { sortHand } from '../lib/handOrder';
 import { apiBaseUrl, TABLE_PROP_NAMES } from '../constants';
 import { AnimatedNumber } from '../components/AnimatedNumber';
 import { Pips } from '../components/Pips';
@@ -251,7 +252,8 @@ export function Table() {
   const kootTeam = table?.matchWinner
     ? ((table.matchWinner === 'blue' ? (table.handsWon?.red ?? 0) : (table.handsWon?.blue ?? 0)) === 0 ? table.matchWinner : null)
     : null;
-  const hand = table?.hand ?? [];
+  // CP50: high-to-low inside alternating red/black suits, so the fan reads like a real hand.
+  const hand = useMemo(() => sortHand(table?.hand ?? []), [table?.hand]);
   // Fast exit: instantly hand the seat to a bot instead of waiting for the
   // reconnect-grace sweep. Server-side it reuses the same swap machinery.
   const leaveTable = async () => {
@@ -404,14 +406,14 @@ export function Table() {
   };
 
   const trickCards = table?.currentTrick?.length
-    ? <div className="absolute bottom-20 left-1/2 flex -translate-x-1/2 items-end gap-1.5">
+    ? <div className="absolute bottom-20 left-1/2 flex max-w-[min(92vw,420px)] -translate-x-1/2 flex-wrap items-end justify-center gap-1.5">
         {table.currentTrick.map((played: any) => {
           const seat = table.players.find((item: any) => item.playerId === played.playerId);
           const rel = seats.findIndex((item) => item.id === played.playerId);
           const offsets: Record<number, string> = { 0: 'translate-y-16', 1: '-translate-x-20', 2: '-translate-y-14', 3: 'translate-x-20' };
           return (
             <div key={`${played.playerId}-${played.card.id}`} className={`flex flex-col items-center gap-1 ${offsets[rel < 0 ? 2 : rel] ?? ''}`}>
-              <div className={`trick-card-pop relative flex h-14 w-10 items-center justify-center rounded-lg border bg-[#fbf7ed] text-[10px] font-extrabold shadow-lg ${played.card.color === 'red' ? 'text-[hsl(var(--suit-red))]' : 'text-[hsl(var(--suit-black))]'}`}>
+              <div className={`trick-card-pop relative flex h-[72px] w-[52px] items-center justify-center rounded-lg border bg-[#fbf7ed] text-[11px] font-extrabold shadow-lg ${played.card.color === 'red' ? 'text-[hsl(var(--suit-red))]' : 'text-[hsl(var(--suit-black))]'}`}>
                 <CardFace rank={played.card.rank} suit={played.card.suit} color={played.card.color} deck={deckOf(played.playerId)} testid={`trick-card-face-${played.card.id}`} indexClassName="text-[9px]" colorblindBadge={access.colorblind ? <SuitBadge suit={played.card.suit} className="mr-0.5 scale-[.7]" /> : null} />
               </div>
               <span className="max-w-12 truncate text-[8px] text-[hsl(var(--sidebar-foreground)/.6)]">{seat?.playerId === myId ? t('common.you') : played.playerName}</span>
@@ -582,16 +584,14 @@ export function Table() {
                 <div data-frame-skin={equipped?.frame ?? undefined} className="flex items-center gap-2 text-xs font-bold"><Avatar name={player?.displayName ?? t('common.you')} size="sm" online /><span>{t('table.your_hand')} · {t('table.team_side', { team: seats.find((seat) => seat.isMe)?.team === 'blue' ? t('common.blue') : t('common.red') })}</span>{seats.find((seat) => seat.isMe)?.isHakem && <span className="hakem-badge" title={t('table.hakem')}><Crown size={12} /> {t('table.hakem')}</span>}</div>
                 <div className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold ${isMyTurn ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'bg-[hsl(var(--sidebar-foreground)/.15)] text-[hsl(var(--sidebar-foreground)/.6)]'}`} data-testid="text-turn-indicator">{finished ? t('table.hand_over') : isMyTurn ? t('table.your_turn') : t('table.turn_of', { name: currentPlayerName ?? '…' })}</div>
               </div>
-              <div data-testid="hand-fan" data-left-handed={access.leftHanded ? 'true' : undefined} className={`scrollbar-thin flex max-w-full justify-start gap-1 overflow-x-auto px-1 pb-2 sm:gap-2 ${access.leftHanded ? 'flex-row-reverse' : ''}`}>
+              <div data-testid="hand-fan" data-left-handed={access.leftHanded ? 'true' : undefined} className={`flex w-full flex-wrap items-end justify-center gap-1.5 px-1 pb-2 sm:gap-2 ${access.leftHanded ? 'flex-row-reverse' : ''}`}>
                 {hand.map((card, index) => {
-                  const mid = (hand.length - 1) / 2;
                   const hasLed = !!table?.ledSuit && hand.some((candidate: any) => candidate.suit === table?.ledSuit);
                   const legal = !table?.ledSuit || !hasLed || card.suit === table?.ledSuit;
                   const myMove = isMyTurn && !finished && !table?.awaitingTrump;
-                  const arcY = -Math.abs(index - mid) * 2.5 + (myMove ? (legal ? -10 : 6) : 0);
-                  const arcRot = (index - mid) * 2.4;
+                  const lift = myMove ? (legal ? -8 : 4) : 0;
                   return (
-                  <button key={card.id} data-testid={`button-card-${index}`} disabled={finished || !isMyTurn || playCard.isPending || !!table?.awaitingTrump} onClick={() => { sfx.play('card'); setSelected(card.id); }} style={{ animationDelay: `${index * 45}ms`, '--arc-y': `${arcY}px`, '--arc-r': `${arcRot}deg`, marginInlineStart: index === 0 ? undefined : '-10px' } as any} className={`card-deal playing-card relative flex h-[67px] min-w-[48px] w-[48px] flex-col items-center justify-between rounded-xl border-2 border-[hsl(var(--sidebar)/.18)] bg-[#fbf7ed] p-1.5 text-[hsl(var(--suit-black))] sm:h-[95px] sm:min-w-[68px] sm:w-[68px] sm:p-2 ${card.color === 'red' ? 'text-[hsl(var(--suit-red))]' : ''} ${selected === card.id ? 'selected' : ''} ${myMove && !legal ? 'opacity-60 grayscale-[.3]' : ''} disabled:cursor-not-allowed disabled:opacity-55`}>
+                  <button key={card.id} data-testid={`button-card-${index}`} disabled={finished || !isMyTurn || playCard.isPending || !!table?.awaitingTrump} onClick={() => { sfx.play('card'); setSelected(card.id); }} style={{ animationDelay: `${index * 45}ms`, '--arc-y': `${lift}px`, '--arc-r': '0deg' } as any} className={`card-deal playing-card relative flex h-[96px] w-[66px] shrink-0 flex-col items-center justify-between rounded-xl border-2 border-[hsl(var(--sidebar)/.18)] bg-[#fbf7ed] p-1.5 text-[hsl(var(--suit-black))] sm:h-[124px] sm:w-[86px] sm:p-2 ${card.color === 'red' ? 'text-[hsl(var(--suit-red))]' : ''} ${selected === card.id ? 'selected' : ''} ${myMove && !legal ? 'opacity-60 grayscale-[.3]' : ''} disabled:cursor-not-allowed disabled:opacity-55`}>
                     <CardFace rank={card.rank} suit={card.suit} color={card.color} deck={myDeck} testid={`card-face-${index}`} colorblindBadge={access.colorblind ? <SuitBadge suit={card.suit} /> : null} />
                   </button>
                   );
