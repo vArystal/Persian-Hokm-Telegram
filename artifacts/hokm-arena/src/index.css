@@ -1019,3 +1019,23 @@ button:not(:disabled):active { transform: scale(.96); }
 
 .news-ticker-track { display:inline-block; min-width:200%; animation: news-ticker-scroll 24s linear infinite; }
 @keyframes news-ticker-scroll { from { transform:translateX(0); } to { transform:translateX(50%); } }
+
+/* CP54: gameplay can take the whole screen, and a phone held sideways gets a portrait table instead of a squeezed one.
+   The rotation keeps the felt's own scroll, so nothing is clipped: the wrapper swaps the viewport axes and turns. */
+.table-immersive {
+  position: fixed; inset: 0; z-index: 45; overflow: auto;
+  padding: 8px; background: hsl(var(--background));
+}
+@media (max-width: 1279px) {
+  .table-immersive { display: block; }
+  .table-immersive > aside { display: none; }
+  .table-immersive .table-felt { min-height: calc(100dvh - 16px); }
+}
+/* Landscape phone: rotate the felt to portrait so the hand and trick zone keep their intended proportions. */
+@media (orientation: landscape) and (max-height: 560px) and (pointer: coarse) {
+  .table-portrait {
+    position: fixed; top: 0; left: 100vw; width: 100dvh; height: 100dvw;
+    transform: rotate(90deg); transform-origin: top left; z-index: 46;
+    border-radius: 0; overflow-y: auto;
+  }
+}

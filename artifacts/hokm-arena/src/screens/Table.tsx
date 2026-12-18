@@ -17,6 +17,7 @@ import {
   Sparkles,
   Swords,
   Trophy,
+  Maximize2,
   Users,
   X,
 } from 'lucide-react';
@@ -125,6 +126,19 @@ export function Table() {
   // a polling fallback keeps the table fresh after the third failure, and the player can force a reconnect.
   const [reconnectNonce, setReconnectNonce] = useState(0);
   const [chatOpen, setChatOpen] = useState(false);
+  // CP54: gameplay is the product, so a phone player can take the whole screen. The felt keeps its own scroll and the
+  // chrome disappears; leaving fullscreen restores the shell. The button is the same 44px target as every other control.
+  const [immersive, setImmersive] = useState(false);
+  const toggleImmersive = async () => {
+    const next = !immersive;
+    setImmersive(next);
+    try {
+      if (next && !document.fullscreenElement) await document.documentElement.requestFullscreen?.();
+      if (!next && document.fullscreenElement) await document.exitFullscreen?.();
+    } catch {
+      // Fullscreen can be refused (iOS Safari, iframe without allowfullscreen); the immersive layout still applies.
+    }
+  };
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
   const [leaving, setLeaving] = useState(false);
   const table = tableQuery.data;
@@ -613,8 +627,13 @@ export function Table() {
           <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[hsl(var(--muted))]"><span className="block h-full rounded-full bg-[hsl(var(--primary))] transition-all" style={{ width: `${(turnSecondsLeft / 30) * 100}%` }} /></span>
         </div>
       )}
-      <div className="grid gap-4 xl:grid-cols-[1fr_290px]">
-        <section data-table-skin={equipped?.table ?? undefined} className="table-felt relative min-h-[650px] overflow-hidden rounded-[30px] border-8 border-[hsl(var(--primary)/.17)] p-4 text-[hsl(var(--sidebar-foreground))] sm:p-7">
+      <div data-testid="table-immersive-toggle" className="mb-2 flex items-center justify-end gap-2">
+        <button type="button" data-testid="button-immersive" aria-pressed={immersive} onClick={() => void toggleImmersive()} className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 text-[11px] font-extrabold">
+          <Maximize2 size={14} /> {immersive ? t('table.exit_fullscreen') : t('table.fullscreen')}
+        </button>
+      </div>
+      <div data-immersive={immersive ? 'true' : undefined} className={`grid gap-4 xl:grid-cols-[1fr_290px] ${immersive ? 'table-immersive' : ''}`}>
+        <section data-table-skin={equipped?.table ?? undefined} className="table-felt table-portrait relative min-h-[650px] overflow-hidden rounded-[30px] border-8 border-[hsl(var(--primary)/.17)] p-4 text-[hsl(var(--sidebar-foreground))] sm:p-7">
           <div className="pointer-events-none absolute inset-0 z-0"><div className="absolute left-1/2 top-1/2 h-[88%] w-[86%] -translate-x-1/2 -translate-y-1/2 rounded-[40%] border border-[hsl(var(--primary)/.2)]" /><div className="felt-landing pointer-events-none absolute bottom-12 left-1/2 z-0 h-[112px] w-[250px] -translate-x-1/2 rounded-[50%]" /></div>
           {festivalTheme && <div data-testid="festival-table-decoration" data-festival={festivalTheme} className="festival-table-decoration pointer-events-none absolute inset-0 z-[1]"><div className="absolute bottom-8 left-5 w-20 opacity-30"><FestivalArtwork theme={festivalTheme}/></div><span className="absolute bottom-4 right-5 rounded-full bg-[hsl(350_44%_10%/.85)] px-3 py-1 text-[9px] text-[hsl(42_45%_93%)]">{festivalQuery.data?.calendar?.active?.name} · {t('festival.table_badge')}</span></div>}
           <div className="felt-vignette pointer-events-none absolute inset-0 z-[1]" />
