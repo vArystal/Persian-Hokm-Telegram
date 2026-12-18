@@ -120,6 +120,9 @@ export function Table() {
   // Cleared by the first successful message (or a fresh open) —
   // EventSource auto-reconnects, so no manual retry is needed here.
   const [sseClosed, setSseClosed] = useState(false);
+  // CP51: a dropped stream used to retry a dead ticket every 5s forever while the banner spun. Attempts now back off,
+  // a polling fallback keeps the table fresh after the third failure, and the player can force a reconnect.
+  const [reconnectNonce, setReconnectNonce] = useState(0);
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
   const [leaving, setLeaving] = useState(false);
   const table = tableQuery.data;
@@ -153,27 +156,43 @@ export function Table() {
     let cancelled = false;
     let source: EventSource | null = null;
     let retry: ReturnType<typeof setTimeout> | null = null;
+    let poll: ReturnType<typeof setInterval> | null = null;
+    let attempts = 0;
+    const stopPolling = () => { if (poll) { clearInterval(poll); poll = null; } };
+    const startPolling = () => {
+      if (poll || cancelled) return;
+      // After three failed streams the table still has to stay playable: poll the same state the stream would push.
+      poll = setInterval(() => { void queryClient.invalidateQueries({ queryKey: getGetTableStateQueryKey(id) }); }, 6000);
+    };
+    const scheduleRetry = () => {
+      attempts += 1;
+      if (attempts >= 3) startPolling();
+      const delay = Math.min(15000, 2000 * 2 ** Math.min(attempts - 1, 3));
+      retry = setTimeout(connect, delay);
+    };
     const connect = async () => {
       const url = await sseTicketUrl(`/tables/${id}/events`);
       if (cancelled) return;
-      if (!url) { setSseClosed(true); retry = setTimeout(connect, 5000); return; }
+      if (!url) { setSseClosed(true); scheduleRetry(); return; }
       source = new EventSource(url);
       source.onopen = () => setSseClosed(false);
       source.onerror = () => {
         source?.close();
         source = null;
         setSseClosed(true);
-        if (!cancelled) retry = setTimeout(connect, 5000);
+        if (!cancelled) scheduleRetry();
       };
       source.addEventListener('table-state', (event) => {
         const nextState = JSON.parse((event as MessageEvent).data);
         queryClient.setQueryData(getGetTableStateQueryKey(id), nextState);
+        attempts = 0;
+        stopPolling();
         setSseClosed(false);
       });
     };
     connect();
-    return () => { cancelled = true; source?.close(); if (retry) clearTimeout(retry); setSseClosed(false); };
-  }, [id, myId, queryClient]);
+    return () => { cancelled = true; source?.close(); if (retry) clearTimeout(retry); stopPolling(); setSseClosed(false); };
+  }, [id, myId, queryClient, reconnectNonce]);
 
   const seats: SeatView[] = (() => {
     const players = table?.players ?? [];
@@ -478,8 +497,9 @@ export function Table() {
   return (
     <Shell onFeedback={(kind, text) => setFeedback({ kind, message: text })}>
       {sseClosed && (
-        <div data-testid="banner-sse-lost" role="status" className="fixed inset-x-0 top-0 z-40 flex items-center justify-center gap-2 bg-amber-500/95 px-4 py-1.5 text-[11px] font-extrabold text-amber-950 shadow-lg">
+        <div data-testid="banner-sse-lost" role="status" className="fixed inset-x-0 top-0 z-40 flex flex-wrap items-center justify-center gap-2 bg-amber-500/95 px-4 py-1.5 text-[11px] font-extrabold text-amber-950 shadow-lg">
           <RefreshCw size={13} className="animate-spin" /> {t('table.sse_reconnecting')}
+          <button type="button" data-testid="button-sse-retry" onClick={() => { setSseClosed(false); setReconnectNonce((value) => value + 1); }} className="min-h-[44px] rounded-lg bg-amber-950/90 px-3 text-[11px] font-extrabold text-amber-50">{t('table.sse_retry')}</button>
         </div>
       )}
       <PageHeader
