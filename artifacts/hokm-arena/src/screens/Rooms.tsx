@@ -105,20 +105,29 @@ export function RoomRow({ room, onFeedback, dark = false }: { room: any; onFeedb
       {expiringSoon && <div data-testid={`text-room-expiry-${room.id}`} className="rounded-lg bg-[hsl(var(--accent)/.08)] px-3 py-1.5 text-[10px] font-bold text-[hsl(var(--accent))]">⚠ {t('rooms.expiring_soon')}</div>}
       {botFill && room.status !== 'در حال بازی' && <div data-testid={`banner-bot-fill-${room.id}`} className='flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[hsl(var(--primary)/.4)] bg-[hsl(var(--primary)/.08)] px-3 py-2.5'><div className='text-[11px] font-bold text-[hsl(var(--primary))]'>{t('room.bot_fill_question', { approvals: formatNumber(approvals), total: formatNumber(room.members?.length ?? 0) })}</div>{myVote !== undefined ? <div className={`text-[10px] ${meta}`}>{t('room.awaiting_votes')}</div> : <div className='flex items-center gap-2'><button data-testid={`button-bot-approve-${room.id}`} onClick={() => castBotVote(true)} disabled={botVote.isPending} className='rounded-lg bg-[hsl(var(--primary))] px-3 py-1.5 text-[11px] font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-50'>{t('common.approve')}</button><button data-testid={`button-bot-decline-${room.id}`} onClick={() => castBotVote(false)} disabled={botVote.isPending} className={`rounded-lg ${ghost} px-3 py-1.5 text-[11px] font-bold ${meta} disabled:opacity-50`}>{t('common.reject')}</button></div>}</div>}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[hsl(var(--border))] pt-3">
-        <div className="flex -space-x-2 space-x-reverse">
-          {(room.members ?? []).map((item: any) => (
-            <div key={item.playerId} className="group relative">
-              <div title={`${item.displayName}${item.ready ? t('common.ready_dot') : ''}`} className={`flex h-7 w-7 items-center justify-center rounded-full border-2 text-[9px] font-extrabold ${dark ? 'border-[hsl(350_44%_10%)]' : 'border-[hsl(var(--card))]'} ${item.ready ? (dark ? 'bg-emerald-400/10 text-emerald-300' : 'bg-emerald-100 text-emerald-700') : (dark ? 'bg-[hsl(351_60%_8%/.65)] text-[hsl(42_45%_93%/.7)]' : 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]')}`}>{item.displayName.slice(0, 1)}</div>
-              {item.playerId === room.hostPlayerId && <div title={t('rooms.host_tag')} className="absolute -right-1 -top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[hsl(var(--accent))] text-white"><Crown size={9} /></div>}
-              {isHost && waiting && item.playerId !== myId && (
-                <div className="absolute -bottom-1 left-1/2 z-10 hidden -translate-x-1/2 gap-0.5 group-hover:flex">
-                  <button data-testid={`button-kick-${item.playerId}-room-${room.id}`} title={t('rooms.kick')} onClick={() => doKick(item.playerId)} className="flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-white"><UserMinus size={10} /></button>
-                  <button data-testid={`button-makehost-${item.playerId}-room-${room.id}`} title={t('rooms.make_host')} onClick={() => doTransferHost(item.playerId)} className="flex h-5 w-5 items-center justify-center rounded-full bg-[hsl(var(--accent))] text-white"><Crown size={10} /></button>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
+        {/* CP53: the roster names every seat and shows its live connection state. It used to be a stack of
+            initial-only circles with no status, and a member without a displayName crashed the whole card. */}
+        <ul data-testid={`room-roster-${room.id}`} className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+          {(room.members ?? []).map((item: any) => {
+            const name = String(item.displayName ?? '').trim() || t('common.player');
+            const online = item.connected !== false;
+            return (
+              <li key={item.playerId} data-testid={`roster-member-${item.playerId}`} className={`flex min-h-[32px] items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-bold ${dark ? 'border-[hsl(42_45%_93%/.18)] bg-[hsl(351_60%_8%/.55)]' : 'border-[hsl(var(--border))] bg-[hsl(var(--muted))]'}`}>
+                <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${online ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+                <span className="max-w-[7rem] truncate">{name}</span>
+                <span className={`text-[9px] font-extrabold ${online ? 'text-emerald-400' : 'text-amber-400'}`}>{online ? t('common.online') : t('common.offline')}</span>
+                {item.ready && <span className="text-[9px] text-emerald-400">{t('common.ready_dot')}</span>}
+                {item.playerId === room.hostPlayerId && <span title={t('rooms.host_tag')} className="text-[hsl(var(--accent))]"><Crown size={10} /></span>}
+                {isHost && waiting && item.playerId !== myId && (
+                  <span className="flex gap-0.5">
+                    <button data-testid={`button-kick-${item.playerId}-room-${room.id}`} title={t('rooms.kick')} aria-label={t('rooms.kick')} onClick={() => doKick(item.playerId)} className="flex h-[24px] w-[24px] items-center justify-center rounded-full bg-destructive text-white"><UserMinus size={10} /></button>
+                    <button data-testid={`button-makehost-${item.playerId}-room-${room.id}`} title={t('rooms.make_host')} aria-label={t('rooms.make_host')} onClick={() => doTransferHost(item.playerId)} className="flex h-[24px] w-[24px] items-center justify-center rounded-full bg-[hsl(var(--accent))] text-white"><Crown size={10} /></button>
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
         <div className="flex flex-wrap items-center gap-2">
           {!member && <button data-testid={`button-join-room-${room.id}`} onClick={handleJoin} disabled={join.isPending || room.players >= room.maxPlayers || room.status === 'در حال بازی'} className="rounded-xl bg-[hsl(var(--primary))] px-3 py-2 text-xs font-extrabold text-[hsl(var(--primary-foreground))] disabled:opacity-45">{join.isPending ? '...' : t('room.join')}</button>}
           {member && isFriendsRoom && waiting && <button data-testid={`button-share-room-${room.id}`} onClick={() => setShareOpen(true)} className={`inline-flex items-center gap-1.5 rounded-xl ${ghost} px-3 py-2 text-xs font-bold ${meta}`}><Share2 size={13} />{t('rooms.share_room')}</button>}

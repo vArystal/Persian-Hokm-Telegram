@@ -16,6 +16,7 @@ const EN: Record<string, string> = {
   'common.blue': 'Blue',
   'common.red': 'Red',
   'common.online': 'Online',
+  'common.player': 'Player',
   'common.offline': 'Disconnected',
   'common.cards': 'cards',
   'common.coins': 'coins',
@@ -710,6 +711,7 @@ const EN: Record<string, string> = {
 /** Phase 21: hand-written fa strings for keys added after the fa catalog was
  * generated. Merged over the generated file so we never edit generated code. */
 const FA_EXTRA: Record<string, string> = {
+  'common.player': 'بازیکن',
   'table.your_turn': 'نوبت تو',
   'table.loading_title': 'میدان حکم',
   'table.leave': 'ترک میز',
