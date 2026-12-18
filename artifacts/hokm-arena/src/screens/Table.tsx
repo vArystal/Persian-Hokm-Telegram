@@ -18,6 +18,7 @@ import {
   Swords,
   Trophy,
   Users,
+  X,
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -123,6 +124,7 @@ export function Table() {
   // CP51: a dropped stream used to retry a dead ticket every 5s forever while the banner spun. Attempts now back off,
   // a polling fallback keeps the table fresh after the third failure, and the player can force a reconnect.
   const [reconnectNonce, setReconnectNonce] = useState(0);
+  const [chatOpen, setChatOpen] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>();
   const [leaving, setLeaving] = useState(false);
   const table = tableQuery.data;
@@ -494,8 +496,55 @@ export function Table() {
     </Panel>
   );
 
+  // CP52: the chat is reachable from a floating button on every screen size, sliding up over the table instead of
+  // living only at the bottom of the rail where a phone player never scrolls.
+  const chatBody = (
+    <>
+      <div data-testid="chat-log" className="scrollbar-thin mb-3 max-h-56 space-y-2 overflow-y-auto">{chat.length === 0 && <div className="px-1 py-2 text-[10px] text-[hsl(var(--muted-foreground))]">{t('table.chat_empty')}</div>}{chat.map((item: any, index) => <div key={`${item.playerId}-${item.at}`} data-testid={`chat-message-${index}`} data-bubble-skin={item.playerId === myId ? equipped?.chatBubble : undefined} className="rounded-xl bg-[hsl(var(--muted))] px-3 py-2 text-xs"><span className="font-bold">{item.playerName}: </span>{item.text}</div>)}</div>
+      {quickPhrases.length > 0 && !isSpectator && (
+        <div data-testid="quick-phrases" className="mb-2 flex flex-wrap gap-1.5">
+          {quickPhrases.map((phrase: string, index: number) => (
+            <button key={index} data-testid={`button-phrase-${index}`} disabled={sendChat.isPending} onClick={() => sendQuickPhrase(index)} className="min-h-[36px] rounded-lg border border-[hsl(var(--accent)/.4)] bg-[hsl(var(--accent)/.1)] px-2 py-1 text-[10px] font-bold text-[hsl(var(--accent))] disabled:opacity-50">{phrase}</button>
+          ))}
+        </div>
+      )}
+      {!isSpectator && <div className="flex gap-2"><input data-testid="input-chat-message" value={message} onChange={(event) => setMessage(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && send()} placeholder={t('table.chat_placeholder')} className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 text-xs outline-none" /><button data-testid="button-send-chat" onClick={send} disabled={sendChat.isPending} aria-label={t('table.chat_send')} className="min-h-[44px] min-w-[44px] rounded-xl bg-[hsl(var(--secondary))] text-[hsl(var(--secondary-foreground))] disabled:opacity-50"><ArrowLeft size={15} /></button></div>}
+    </>
+  );
+
   return (
     <Shell onFeedback={(kind, text) => setFeedback({ kind, message: text })}>
+      {!chatOpen && (
+        <button
+          type="button"
+          data-testid="button-chat-open"
+          aria-label={t('table.chat_open')}
+          onClick={() => setChatOpen(true)}
+          className="fixed bottom-24 left-4 z-40 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] shadow-xl xl:bottom-6"
+        >
+          <MessageCircle size={22} />
+          {chat.length > 0 && <span className="absolute -right-1 -top-1 min-w-[20px] rounded-full bg-[hsl(var(--accent))] px-1 text-[10px] font-extrabold text-[hsl(var(--accent-foreground))]">{formatNumber(chat.length)}</span>}
+        </button>
+      )}
+      {chatOpen && (
+        <>
+          {/* Tapping anywhere outside closes the sheet; the explicit close button stays for one-handed use. */}
+          <button type="button" aria-label={t('table.chat_close')} data-testid="chat-scrim" onClick={() => setChatOpen(false)} className="fixed inset-0 z-40 bg-black/45" />
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('table.chat_title')}
+            data-testid="sheet-chat"
+            className="fixed inset-x-0 bottom-0 z-50 max-h-[72vh] overflow-y-auto rounded-t-3xl border-t border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 pb-6 shadow-2xl"
+          >
+            <div className="mb-2 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-extrabold"><MessageCircle size={16} className="text-[hsl(var(--accent))]" />{t('table.chat_title')}</div>
+              <button type="button" data-testid="button-chat-close" aria-label={t('table.chat_close')} onClick={() => setChatOpen(false)} className="flex h-[44px] w-[44px] items-center justify-center rounded-xl border border-[hsl(var(--border))] text-[hsl(var(--foreground))]"><X size={18} /></button>
+            </div>
+            {chatBody}
+          </section>
+        </>
+      )}
       {sseClosed && (
         <div data-testid="banner-sse-lost" role="status" className="fixed inset-x-0 top-0 z-40 flex flex-wrap items-center justify-center gap-2 bg-amber-500/95 px-4 py-1.5 text-[11px] font-extrabold text-amber-950 shadow-lg">
           <RefreshCw size={13} className="animate-spin" /> {t('table.sse_reconnecting')}
@@ -628,15 +677,7 @@ export function Table() {
           {trumpPanel}
           <Panel variant="surface" padding="p-4">
             <div className="mb-3 flex items-center justify-between"><div className="flex items-center gap-2 text-sm font-extrabold"><MessageCircle size={16} className="text-[hsl(var(--accent))]" />{t('table.chat_title')}</div><span className="text-[10px] text-[hsl(var(--muted-foreground))]">{t('table.live_badge')}</span></div>
-            <div className="scrollbar-thin mb-3 max-h-48 space-y-2 overflow-y-auto">{chat.length === 0 && <div className="px-1 py-2 text-[10px] text-[hsl(var(--muted-foreground))]">{t('table.chat_empty')}</div>}{chat.map((item: any, index) => <div key={`${item.playerId}-${item.at}`} data-testid={`chat-message-${index}`} data-bubble-skin={item.playerId === myId ? equipped?.chatBubble : undefined} className="rounded-xl bg-[hsl(var(--muted))] px-3 py-2 text-xs"><span className="font-bold">{item.playerName}: </span>{item.text}</div>)}</div>
-            {quickPhrases.length > 0 && !isSpectator && (
-              <div data-testid="quick-phrases" className="mb-2 flex flex-wrap gap-1.5">
-                {quickPhrases.map((phrase: string, index: number) => (
-                  <button key={index} data-testid={`button-phrase-${index}`} disabled={sendChat.isPending} onClick={() => sendQuickPhrase(index)} className="rounded-lg border border-[hsl(var(--accent)/.4)] bg-[hsl(var(--accent)/.1)] px-2 py-1 text-[10px] font-bold text-[hsl(var(--accent))] disabled:opacity-50">{phrase}</button>
-                ))}
-              </div>
-            )}
-            {!isSpectator && <div className="flex gap-2"><input data-testid="input-chat-message" value={message} onChange={(event) => setMessage(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && send()} placeholder={t('table.chat_placeholder')} className="min-w-0 flex-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-xs outline-none" /><button data-testid="button-send-chat" onClick={send} disabled={sendChat.isPending} className="rounded-xl bg-[hsl(var(--secondary))] px-3 text-[hsl(var(--secondary-foreground))] disabled:opacity-50"><ArrowLeft size={15} /></button></div>}
+            {chatBody}
           </Panel>
           <Panel variant="surface" padding="p-4">
             <div className="mb-3 flex items-center gap-2 text-sm font-extrabold"><Users size={16} className="text-[hsl(var(--primary))]" />{t('table.presence')}</div>
