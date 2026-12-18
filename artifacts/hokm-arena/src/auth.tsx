@@ -117,6 +117,19 @@ declare global {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [player, setPlayer] = useState<SessionPlayer | null>(null);
+/**
+ * Auth must never hold the app at the boot fan forever. A hung request (Render cold start, a dropped mobile
+ * connection) used to leave `status` at 'connecting' indefinitely, which is the endless spinner players saw after
+ * "Connection lost". Every bootstrap request now has a deadline and falls back to the next path.
+ */
+const AUTH_DEADLINE_MS = 9000;
+function withDeadline<T>(promise: Promise<T>, ms = AUTH_DEADLINE_MS): Promise<T | null> {
+  return Promise.race([
+    promise.catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), ms)),
+  ]);
+}
+
   const [status, setStatus] = useState<'connecting' | 'anonymous' | 'authenticated'>('connecting');
   const [telegramFailed, setTelegramFailed] = useState(false);
   const [needsNameChoice, setNeedsNameChoice] = useState(false);
@@ -154,7 +167,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (webApp?.initData) {
         try {
-          const result = await telegramAuth.mutateAsync({ data: { initData: webApp.initData } });
+          const result = await withDeadline(telegramAuth.mutateAsync({ data: { initData: webApp.initData } }));
+          if (!result) throw new Error('telegram auth timed out');
           if (!cancelled) {
             adoptSession(result.token, result.player as SessionPlayer);
             // New Telegram account: name was generated (HokmTestXXXXX) —
@@ -179,10 +193,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       try {
-        const me = await session.refetch();
+        const me = await withDeadline(session.refetch());
         if (!cancelled) {
-          if (me.data) setPlayer(me.data as SessionPlayer);
-          setStatus(me.data ? 'authenticated' : 'anonymous');
+          if (me?.data) setPlayer(me.data as SessionPlayer);
+          setStatus(me?.data ? 'authenticated' : 'anonymous');
         }
       } catch {
         if (!cancelled) setStatus('anonymous');
