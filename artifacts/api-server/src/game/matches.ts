@@ -229,8 +229,10 @@ export function createMatch(input: {
     throw new PlayError("A match needs exactly four players", 400);
   }
   const ordered = [...input.members].sort((a, b) => a.seat - b.seat);
-  const previousHakemSeat = input.previousHakemSeat ?? ordered.length - 1;
-  const hakemIndex = (previousHakemSeat + 1) % 4;
+  // The first hakem used to be seat 0 by construction, so whoever joined first was hakem in every fresh match.
+  // A real Hokm table cuts for hakem, so the opening seat is random and later hands rotate from it.
+  const previousHakemSeat = input.previousHakemSeat ?? Math.floor(Math.random() * ordered.length) - 1;
+  const hakemIndex = ((previousHakemSeat % 4) + 4 + 1) % 4;
 
   const players: MatchPlayer[] = ordered.map((member, index) => ({
     playerId: member.playerId,
