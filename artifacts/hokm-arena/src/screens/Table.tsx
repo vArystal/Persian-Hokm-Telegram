@@ -448,7 +448,7 @@ export function Table() {
           const offsets: Record<number, string> = { 0: 'translate-y-16', 1: '-translate-x-20', 2: '-translate-y-14', 3: 'translate-x-20' };
           return (
             <div key={`${played.playerId}-${played.card.id}`} className={`flex flex-col items-center gap-1 ${offsets[rel < 0 ? 2 : rel] ?? ''}`}>
-              <div className={`trick-card-pop relative flex h-[72px] w-[52px] items-center justify-center rounded-lg border bg-[#fbf7ed] text-[11px] font-extrabold shadow-lg ${played.card.color === 'red' ? 'text-[hsl(var(--suit-red))]' : 'text-[hsl(var(--suit-black))]'}`}>
+              <div className={`trick-card-pop relative flex h-[68px] w-[48px] items-center justify-center rounded-lg border bg-[#fbf7ed] text-[10px] font-extrabold shadow-lg ${played.card.color === 'red' ? 'text-[hsl(var(--suit-red))]' : 'text-[hsl(var(--suit-black))]'}`}>
                 <CardFace rank={played.card.rank} suit={played.card.suit} color={played.card.color} deck={deckOf(played.playerId)} testid={`trick-card-face-${played.card.id}`} indexClassName="text-[9px]" colorblindBadge={access.colorblind ? <SuitBadge suit={played.card.suit} className="mr-0.5 scale-[.7]" /> : null} />
               </div>
               <span className="max-w-12 truncate text-[8px] text-[hsl(var(--sidebar-foreground)/.6)]">{seat?.playerId === myId ? t('common.you') : played.playerName}</span>
@@ -677,9 +677,9 @@ export function Table() {
                   const hasLed = !!table?.ledSuit && hand.some((candidate: any) => candidate.suit === table?.ledSuit);
                   const legal = !table?.ledSuit || !hasLed || card.suit === table?.ledSuit;
                   const myMove = isMyTurn && !finished && !table?.awaitingTrump;
-                  const lift = myMove ? (legal ? -8 : 4) : 0;
+                  const lift = 0;
                   return (
-                  <button key={card.id} data-testid={`button-card-${index}`} disabled={finished || !isMyTurn || playCard.isPending || !!table?.awaitingTrump} onClick={() => { sfx.play('card'); setSelected(card.id); }} style={{ animationDelay: `${index * 45}ms`, '--arc-y': `${lift}px`, '--arc-r': '0deg' } as any} className={`card-deal playing-card relative flex h-[96px] w-[66px] shrink-0 flex-col items-center justify-between rounded-xl border-2 border-[hsl(var(--sidebar)/.18)] bg-[#fbf7ed] p-1.5 text-[hsl(var(--suit-black))] sm:h-[124px] sm:w-[86px] sm:p-2 ${card.color === 'red' ? 'text-[hsl(var(--suit-red))]' : ''} ${selected === card.id ? 'selected' : ''} ${myMove && !legal ? 'opacity-60 grayscale-[.3]' : ''} disabled:cursor-not-allowed disabled:opacity-55`}>
+                  <button key={card.id} data-testid={`button-card-${index}`} disabled={finished || !isMyTurn || playCard.isPending || !!table?.awaitingTrump} onClick={() => { sfx.play('card'); setSelected(card.id); }} style={{ animationDelay: `${index * 45}ms`, '--arc-y': `${lift}px`, '--arc-r': '0deg' } as any} className={`card-deal playing-card relative flex h-[120px] w-[56px] shrink-0 flex-col items-center justify-between rounded-xl border-2 border-[hsl(var(--sidebar)/.18)] bg-[#fbf7ed] p-1.5 text-[hsl(var(--suit-black))] sm:h-[142px] sm:w-[68px] sm:p-2 ${card.color === 'red' ? 'text-[hsl(var(--suit-red))]' : ''} ${selected === card.id ? 'selected' : ''} ${myMove && !legal ? 'opacity-60 grayscale-[.3]' : ''} disabled:cursor-not-allowed disabled:opacity-55`}>
                     <CardFace rank={card.rank} suit={card.suit} color={card.color} deck={myDeck} testid={`card-face-${index}`} colorblindBadge={access.colorblind ? <SuitBadge suit={card.suit} /> : null} />
                   </button>
                   );
