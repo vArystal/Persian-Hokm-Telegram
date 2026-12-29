@@ -1058,3 +1058,18 @@ button:not(:disabled):active { transform: scale(.96); }
     border-radius: 0; overflow-y: auto;
   }
 }
+
+/* CP60: one-fan hand. The felt's content box is 318px at a 390px viewport and 268px at 340px, so a 13-card hand can
+   only be one row if the cards overlap. The overlap is derived from that width, each card keeps a readable rank
+   strip on its left, the first card sits on top (RTL tucks later cards behind it), and the selected card lifts above
+   everything. Nothing wraps, nothing is clipped, and the last card is whole. */
+.hand-fan {
+  display: flex; flex-wrap: nowrap; align-items: flex-end; justify-content: center;
+  width: 100%; max-width: 100%; overflow: visible; padding: 18px 2px 4px;
+  --overlap: -36px;
+}
+.hand-card { flex: 0 0 auto; margin-inline-start: var(--overlap); }
+.hand-card:first-child { margin-inline-start: 0; }
+.hand-card.selected, .hand-card:focus-visible { z-index: 90 !important; }
+@media (max-width: 359px) { .hand-fan { --overlap: -40px; } }
+@media (min-width: 640px) { .hand-fan { --overlap: -27px; } }
