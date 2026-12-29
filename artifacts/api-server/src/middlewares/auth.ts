@@ -4,6 +4,7 @@ import { verifySessionToken, type SessionPayload } from "../auth/tokens";
 import { consumeSseTicket } from "../lib/sse-tickets";
 import { env } from "../lib/env";
 import { checkChannelMembership } from "../lib/channel-membership";
+import { markSeen } from "../presence";
 import { validateTelegramInitDataDetailed } from "../auth/telegram";
 import { emitEvent } from "../lib/activity-events";
 import { touchPlayerLastSeen } from "../lib/persistence";
@@ -145,6 +146,10 @@ export async function requireAuth(
     req.player = player;
     req.session = payload;
     touchLastSeenThrottled(player.id);
+    // CP62: presence used to be written only by an SSE socket or a heartbeat, so a player who was actively using the
+    // room (creating it, joining it, polling state) showed as offline to everyone else. Any authenticated request is
+    // real liveness, so it refreshes presence too. Bots never authenticate, so they cannot leak in here.
+    markSeen(player.id);
     const path = req.path;
     const category = path.startsWith("/admin") ? "admin" : path.startsWith("/shop") || path.startsWith("/purchases") || path.startsWith("/vip") ? "purchase" : path.startsWith("/tables") || path.startsWith("/rooms") || path.startsWith("/quick-match") ? "game_action" : null;
     if (category) await emitEvent({ type: category, action: `${req.method} ${path}`, userId: player.id, telegramId: player.id.startsWith("tg-") ? player.id.slice(3) : undefined, username: player.handle, ip: req.ip, payload: req.body });
