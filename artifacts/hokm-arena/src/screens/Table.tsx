@@ -18,6 +18,7 @@ import {
   Swords,
   Trophy,
   Maximize2,
+  Minimize2,
   Users,
   X,
 } from 'lucide-react';
@@ -181,7 +182,6 @@ export function Table() {
       poll = setInterval(() => { void queryClient.invalidateQueries({ queryKey: getGetTableStateQueryKey(id) }); }, 6000);
     };
     const scheduleRetry = () => {
-      attempts += 1;
       if (attempts >= 3) startPolling();
       const delay = Math.min(15000, 2000 * 2 ** Math.min(attempts - 1, 3));
       retry = setTimeout(connect, delay);
@@ -189,13 +189,15 @@ export function Table() {
     const connect = async () => {
       const url = await sseTicketUrl(`/tables/${id}/events`);
       if (cancelled) return;
-      if (!url) { setSseClosed(true); scheduleRetry(); return; }
+      if (!url) { attempts += 1; if (attempts >= 2) setSseClosed(true); scheduleRetry(); return; }
       source = new EventSource(url);
       source.onopen = () => setSseClosed(false);
       source.onerror = () => {
         source?.close();
         source = null;
-        setSseClosed(true);
+        attempts += 1;
+        // One blip is not "connection lost": only a repeated failure earns the banner.
+        if (attempts >= 2) setSseClosed(true);
         if (!cancelled) scheduleRetry();
       };
       source.addEventListener('table-state', (event) => {
@@ -528,6 +530,17 @@ export function Table() {
 
   return (
     <Shell onFeedback={(kind, text) => setFeedback({ kind, message: text })}>
+      {immersive && (
+        <button
+          type="button"
+          data-testid="button-exit-fullscreen"
+          aria-label={t('table.exit_fullscreen')}
+          onClick={() => void toggleImmersive()}
+          className="fixed left-3 top-3 z-[70] flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card)/.95)] px-3 text-[11px] font-extrabold shadow-lg backdrop-blur"
+        >
+          <Minimize2 size={15} /> {t('table.exit_fullscreen')}
+        </button>
+      )}
       {!chatOpen && (
         <button
           type="button"
